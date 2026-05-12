@@ -1,0 +1,288 @@
+"""Assemble the final patched NDS ROM (autoload-extension design).
+
+Key insight discovered after multiple failed attempts:
+
+  The original "free space at ARM9+0x73AC1 (RAM 0x02073AC1)" is not actually
+  free — it's a 12-entry x 144-byte resource array, base 0x02073AC8, used by
+  FUN_0202B9D0 etc. (BMP/CHARA.R00 loader and friends). Putting our hook
+  there gets clobbered at runtime.
+
+  The clean solution: use the NDS autoload mechanism. We add a NEW autoload
+  entry that copies our hook code to RAM 0x023C0000 — which is past BSS_end
+  (0x021C2180), so BSS clear doesn't touch it. Concretely:
+
+    1. Append 424 bytes of hook init-data at the end of the existing
+       autoload init-data section (between the original last entry's data
+       and the autoload list).
+    2. Append a third entry to the autoload list:
+         { dest=0x023C0000, size=424, bss_size=0 }
+    3. Update the autoload table at RAM 0x02000B68:
+         +0x00 (list_start) from 0x020EC160 -> 0x020EC308
+         +0x04 (list_end)   from 0x020EC178 -> 0x020EC32C
+       (The init-data start at +0x08/0x0C and BSS_end at +0x10 are
+       unchanged — BSS_start = 0x020EBE00, BSS_end = 0x021C2180 stays
+       fixed; our growth is between init-data start and the moved list.)
+    4. Bump ARM9 size in NDS header by 436 bytes (424 + 12).
+    5. Patch Script_Launch[0] (RAM 0x0203FFE8) with `B 0x023C0000`.
+
+  At boot:
+    - BIOS copies extended ARM9 image from cart to RAM 0x02000000..
+    - Entry function calls FUN_020009FC (autoload walker) which copies our
+      hook bytes from RAM 0x020EC160 -> RAM 0x023C0000.
+    - BSS clear zeros 0x020EBE00..0x021C2180 (= original autoload init-data
+      area + BSS). Our hook at 0x023C0000 survives.
+    - Game runs normally; first Script_Launch hits our hook.
+
+Also adds the two NitroFS files /sou/script_en.bin and /sou/script_remap.bin
+(the hook does runtime translation by binary-searching the remap on every
+Script_Launch call).
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import struct
+import sys
+from pathlib import Path
+
+import ndspy.rom
+
+
+if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
+
+
+def _find_root(start: Path) -> Path:
+    for p in [start] + list(start.parents):
+        if (p / "roms" / "YNAJA4_00.nds").is_file():
+            return p
+    return start
+
+
+ROOT            = _find_root(Path(__file__).resolve().parents[1])
+ROM_PATH        = ROOT / "roms" / "YNAJA4_00.nds"
+SCRIPT_BIN      = ROOT / "translation_data" / "script_en.bin"
+REMAP_BIN       = ROOT / "translation_data" / "script_msg_remap.bin"
+HOOK_BIN        = ROOT / "translation_data" / "boot_hook.bin"
+PTR_PATCHES_BIN = ROOT / "translation_data" / "ptr_table_patches.bin"
+SL_REPLACE_BIN  = ROOT / "translation_data" / "script_launch_replacement.bin"
+PATCHED_ROM     = ROOT / "roms" / "YNAJA4_00_patched.nds"
+
+# ARM9 layout — original
+ARM9_RAM_BASE       = 0x02000000
+ORIG_ARM9_END_RAM   = 0x020EC178
+AUTOLOAD_TABLE_ADDR = 0x02000B68     # autoload metadata block (in ARM9 image)
+ORIG_LIST_START     = 0x020EC160
+ORIG_LIST_END       = 0x020EC178     # = ARM9 image end (fits at very end)
+INIT_DATA_START     = 0x020EBE00     # also = BSS_start
+
+# Hook destination RAM (in heap region, past BSS_end at 0x021C2180)
+HOOK_DEST_RAM       = 0x023C0000
+
+# Script_Launch site
+SCRIPT_LAUNCH       = 0x0203FFE8
+ORIG_FIRST_WORD     = 0xE92D4070     # `push {r4,r5,r6,lr}`
+
+# Translate_Script_To_TileIndices site (called directly by table-driven
+# render paths that bypass Script_Launch). We patch its first instruction
+# to branch to our second hook stub at TRANSLATE_HOOK_ADDR.
+TRANSLATE_SCRIPT_FN     = 0x02029CB4
+TRANSLATE_FIRST_WORD    = 0xE92D4FF8     # `push {r3-r11, lr}`
+TRANSLATE_HOOK_ADDR     = 0x023C0400     # must match build_boot_hook.py
+
+# FUN_0202603c (universal text renderer) — hooked to catch menu/item/job text
+TEXT_RENDER_FN          = 0x0202603C
+TEXT_RENDER_FIRST_WORD  = 0xE92D4FF0     # `push {r4-r11, lr}`
+TEXT_RENDER_HOOK_ADDR   = 0x023C0800     # must match build_boot_hook.py
+
+SCRIPT_DIR  = "sou"
+
+
+def round_up_to_4(n: int) -> int:
+    return (n + 3) & ~3
+
+
+def add_to_sou(rom: ndspy.rom.NintendoDSRom, name: str, data: bytes) -> int:
+    sub = rom.filenames.subfolder(SCRIPT_DIR)
+    if sub is None:
+        raise RuntimeError(f"/{SCRIPT_DIR}/ folder not found")
+    full_path = f"{SCRIPT_DIR}/{name}"
+    existing = rom.filenames.idOf(full_path)
+    if existing is not None:
+        rom.files[existing] = data
+        return existing
+    new_fid = sub.firstID + len(sub.files)
+    if new_fid != len(rom.files):
+        raise RuntimeError(f"new fid {new_fid} != len(rom.files) {len(rom.files)}")
+    rom.files.append(data)
+    sub.files.append(name)
+    return new_fid
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--rom",         type=Path, default=ROM_PATH)
+    ap.add_argument("--script-bin",  type=Path, default=SCRIPT_BIN)
+    ap.add_argument("--remap-bin",   type=Path, default=REMAP_BIN)
+    ap.add_argument("--hook-bin",    type=Path, default=HOOK_BIN)
+    ap.add_argument("--out",         type=Path, default=PATCHED_ROM)
+    args = ap.parse_args()
+
+    for f in [args.rom, args.script_bin, args.remap_bin, args.hook_bin]:
+        if not f.is_file():
+            print(f"ERROR: {f} not found"); return 1
+    if not SL_REPLACE_BIN.is_file():
+        print(f"ERROR: {SL_REPLACE_BIN} not found - run build_boot_hook.py"); return 1
+
+    print(f"Loading {args.rom} ...")
+    rom = ndspy.rom.NintendoDSRom.fromFile(str(args.rom))
+    arm9 = bytearray(rom.arm9)
+    orig_arm9_size = len(arm9)
+    if orig_arm9_size != (ORIG_ARM9_END_RAM - ARM9_RAM_BASE):
+        print(f"ERROR: ARM9 size 0x{orig_arm9_size:x} != expected 0x{ORIG_ARM9_END_RAM-ARM9_RAM_BASE:x}")
+        return 1
+
+    # Pad files to 4-byte boundary
+    script_blob = args.script_bin.read_bytes()
+    script_blob = script_blob + b"\x00" * (round_up_to_4(len(script_blob)) - len(script_blob))
+    remap_blob  = args.remap_bin.read_bytes()
+    remap_blob  = remap_blob  + b"\x00" * (round_up_to_4(len(remap_blob))  - len(remap_blob))
+    hook_blob   = args.hook_bin.read_bytes()
+    hook_blob   = hook_blob   + b"\x00" * (round_up_to_4(len(hook_blob))   - len(hook_blob))
+
+    print(f"Hook stub:   {len(hook_blob):>9,} bytes")
+    print(f"Script blob: {len(script_blob):>9,} bytes")
+    print(f"Remap table: {len(remap_blob):>9,} bytes")
+
+    # ── 1. Verify the autoload table is where we expect ──
+    table_off = AUTOLOAD_TABLE_ADDR - ARM9_RAM_BASE
+    cur_list_start = struct.unpack_from("<I", arm9, table_off + 0x00)[0]
+    cur_list_end   = struct.unpack_from("<I", arm9, table_off + 0x04)[0]
+    if cur_list_start != ORIG_LIST_START or cur_list_end != ORIG_LIST_END:
+        print(f"ERROR: autoload table mismatch: list_start=0x{cur_list_start:08x} "
+              f"list_end=0x{cur_list_end:08x}; expected 0x{ORIG_LIST_START:08x}/0x{ORIG_LIST_END:08x}")
+        return 1
+    print(f"  [1] Autoload table OK at ARM9+0x{table_off:x}: "
+          f"list 0x{cur_list_start:08x}..0x{cur_list_end:08x}")
+
+    # ── 2. Insert hook init-data + extended list at end of ARM9 image ──
+    # New layout (last bytes of extended ARM9 image):
+    #   ARM9+0xEBE00..0xEC100  : entry 0 init  (768 b, unchanged)
+    #   ARM9+0xEC100..0xEC160  : entry 1 init  (96  b, unchanged)
+    #   ARM9+0xEC160..0xEC308  : NEW entry 2 init = hook bytes (424 b)
+    #   ARM9+0xEC308..0xEC32C  : list (3 entries x 12 b = 36 b)
+    list_start_off = ORIG_LIST_START - ARM9_RAM_BASE   # 0xEC160
+    list_end_off   = ORIG_LIST_END   - ARM9_RAM_BASE   # 0xEC178
+
+    # Save the old list (24 bytes), then rewrite the trailing region.
+    old_list_bytes = bytes(arm9[list_start_off:list_end_off])
+    if len(old_list_bytes) != 24:
+        print(f"ERROR: old list is {len(old_list_bytes)} bytes, expected 24"); return 1
+
+    # Truncate ARM9 to the position where the list starts; everything after
+    # gets reconstructed below.
+    arm9 = arm9[:list_start_off]
+
+    # 2a. Append hook bytes at this position (= becomes init-data for entry 2)
+    arm9.extend(hook_blob)
+
+    # 2b. Append the new list (3 entries: existing 2 + new one for hook)
+    new_list = bytearray()
+    new_list.extend(old_list_bytes)              # entries 0 and 1 unchanged
+    new_list.extend(struct.pack("<III",          # new entry 2
+                                HOOK_DEST_RAM,    # dest
+                                len(hook_blob),   # size
+                                0))               # bss_size
+    arm9.extend(new_list)
+    new_list_start_ram = list_start_off + len(hook_blob) + ARM9_RAM_BASE
+    new_list_end_ram   = new_list_start_ram + len(new_list)
+
+    print(f"  [2] Inserted {len(hook_blob)} bytes hook init-data at ARM9+0x{list_start_off:x}")
+    print(f"      Appended new list (3 entries, {len(new_list)} bytes) at ARM9+0x{list_start_off+len(hook_blob):x}")
+    print(f"      New list bounds: 0x{new_list_start_ram:08x}..0x{new_list_end_ram:08x}")
+    print(f"      ARM9 size: 0x{orig_arm9_size:x} -> 0x{len(arm9):x} (+0x{len(arm9)-orig_arm9_size:x})")
+
+    # ── 3. Update autoload table to point at new list ──
+    struct.pack_into("<I", arm9, table_off + 0x00, new_list_start_ram)
+    struct.pack_into("<I", arm9, table_off + 0x04, new_list_end_ram)
+    print(f"  [3] Updated autoload table: list_start={new_list_start_ram:08x}, "
+          f"list_end={new_list_end_ram:08x}")
+
+    # ── 4. Patch Script_Launch[0] with `B 0x023C0000` ──
+    # Need to recompute the B offset since target changed (was 0x02073AC4, now 0x023C0000).
+    sl_off = SCRIPT_LAUNCH - ARM9_RAM_BASE
+    cur = struct.unpack_from("<I", arm9, sl_off)[0]
+    if cur != ORIG_FIRST_WORD:
+        print(f"ERROR: Script_Launch[0] = 0x{cur:08x}, expected 0x{ORIG_FIRST_WORD:08x}"); return 1
+    pc_after = SCRIPT_LAUNCH + 8
+    rel = (HOOK_DEST_RAM - pc_after) >> 2
+    if rel < -(1 << 23) or rel >= (1 << 23):
+        print(f"ERROR: hook too far for B (rel={rel:+})"); return 1
+    branch_instr = 0xEA000000 | (rel & 0x00FFFFFF)
+    struct.pack_into("<I", arm9, sl_off, branch_instr)
+    print(f"  [4] Script_Launch[0] (ARM9+0x{sl_off:x}) "
+          f"0x{cur:08x} -> 0x{branch_instr:08x}  (B 0x{HOOK_DEST_RAM:08x})")
+
+    # ── 4b. Patch Translate_Script_To_TileIndices[0] with B to second hook ──
+    t_off = TRANSLATE_SCRIPT_FN - ARM9_RAM_BASE
+    cur_t = struct.unpack_from("<I", arm9, t_off)[0]
+    if cur_t != TRANSLATE_FIRST_WORD:
+        print(f"ERROR: Translate[0] = 0x{cur_t:08x}, expected 0x{TRANSLATE_FIRST_WORD:08x}")
+        return 1
+    pc_after_t = TRANSLATE_SCRIPT_FN + 8
+    rel_t = (TRANSLATE_HOOK_ADDR - pc_after_t) >> 2
+    if rel_t < -(1 << 23) or rel_t >= (1 << 23):
+        print(f"ERROR: translate hook too far for B (rel={rel_t:+})"); return 1
+    branch_t = 0xEA000000 | (rel_t & 0x00FFFFFF)
+    struct.pack_into("<I", arm9, t_off, branch_t)
+    print(f"  [4b] Translate_Script_To_TileIndices[0] (ARM9+0x{t_off:x}) "
+          f"0x{cur_t:08x} -> 0x{branch_t:08x}  (B 0x{TRANSLATE_HOOK_ADDR:08x})")
+
+    # ── 5. Patch FUN_0202603c[0] (universal text renderer) with B to hook 3 ──
+    tr_off = TEXT_RENDER_FN - ARM9_RAM_BASE
+    cur_tr = struct.unpack_from("<I", arm9, tr_off)[0]
+    if cur_tr != TEXT_RENDER_FIRST_WORD:
+        print(f"ERROR: FUN_0202603c[0] = 0x{cur_tr:08x}, expected 0x{TEXT_RENDER_FIRST_WORD:08x}")
+        return 1
+    pc_after_tr = TEXT_RENDER_FN + 8
+    rel_tr = (TEXT_RENDER_HOOK_ADDR - pc_after_tr) >> 2
+    if rel_tr < -(1 << 23) or rel_tr >= (1 << 23):
+        print(f"ERROR: text render hook too far for B (rel={rel_tr:+})"); return 1
+    branch_tr = 0xEA000000 | (rel_tr & 0x00FFFFFF)
+    struct.pack_into("<I", arm9, tr_off, branch_tr)
+    print(f"  [5] FUN_0202603c[0] (ARM9+0x{tr_off:x}) "
+          f"0x{cur_tr:08x} -> 0x{branch_tr:08x}  (B 0x{TEXT_RENDER_HOOK_ADDR:08x})")
+
+    # ── 5b. Apply Category B pointer table patches ──
+    if PTR_PATCHES_BIN.is_file():
+        patches_data = PTR_PATCHES_BIN.read_bytes()
+        n_patches = struct.unpack_from("<I", patches_data, 0)[0]
+        for i in range(n_patches):
+            off = 4 + i * 8
+            arm9_off = struct.unpack_from("<I", patches_data, off)[0]
+            new_addr = struct.unpack_from("<I", patches_data, off + 4)[0]
+            if arm9_off + 4 <= len(arm9):
+                struct.pack_into("<I", arm9, arm9_off, new_addr)
+        print(f"  [5b] Applied {n_patches} Category B pointer table patches")
+    else:
+        print(f"  [5b] No pointer patches file found (skipped)")
+
+    rom.arm9 = bytes(arm9)
+
+    # ── 6. Add /sou/script_en.bin and /sou/script_remap.bin ──
+    fid_script = add_to_sou(rom, "script_en.bin", script_blob)
+    fid_remap  = add_to_sou(rom, "script_remap.bin", remap_blob)
+    print(f"  [6] /sou/script_en.bin    -> file id {fid_script}")
+    print(f"      /sou/script_remap.bin -> file id {fid_remap}")
+
+    # ── 6. Save ──
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    rom.saveToFile(str(args.out))
+    out_size = args.out.stat().st_size
+    print()
+    print(f"Wrote {args.out} ({out_size:,} bytes / {out_size/1024/1024:.2f} MB)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,13 @@
+# Script-encoding category map — user-confirmed 2026-04-26.
+# Columns: start_code  end_code  category  notes
+# Ranges are inclusive. Codes outside any listed range are treated as ASCII/other.
+# Punctuation/symbols can appear anywhere; the kanji range is just where they cluster.
+start	end	category	notes
+0x90.0x80	0x91.0x19	kata-half	group A 6x12 half-width katakana
+0x92.0x11	0x92.0x63	hiragana	group B 12x12; gojuuon order from あ
+0x92.0x65	0x93.0x3A	kata-full	group B 12x12 full-width katakana
+0x94.0x15	0x9D.0x2F	kanji	group B 12x12 CJK ideographs
+# Deprecated codepoints (legacy slots, may still appear in script bytecode):
+0x92.0x61	0x92.0x61	deprecated	legacy slot
+0x93.0x37	0x93.0x37	deprecated	legacy slot
+0x93.0x38	0x93.0x38	deprecated	legacy slot

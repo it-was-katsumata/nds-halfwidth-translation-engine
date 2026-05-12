@@ -1,0 +1,15 @@
+# Default-deny: only track what's explicitly allowed below.
+# This keeps the project layout private and makes accidental commits
+# of new artifact directories impossible.
+/*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/analysis_findings.md
+!/requirements.txt
+!/src/
+!/docs/
+
+# Inside the allowed dirs, still skip Python cruft
+__pycache__/
+*.pyc
