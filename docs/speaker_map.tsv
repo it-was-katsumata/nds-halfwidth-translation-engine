@@ -1,0 +1,64 @@
+speaker_id	character	notes
+0x00	Player (Hachi)	Inner monologue, system narrator
+0x01	NPC (various)	Addresses player with -chan
+0x02	NPC	General advice
+0x03	NPC (shopper)	"I was thinking about buying this"
+0x04	Player (Hachi)	Narration, magazine articles, inner thoughts
+0x05	Takumi	TRAPNEST bass. Confirmed from dialog.
+0x06	Takumi	Job offer context (all members present)
+0x07	Takumi	Job offer: stylist for TRAPNEST
+0x08	Takumi	Job offer: hair/makeup for TRAPNEST
+0x09	Takumi	Job offer: stage design for TRAPNEST
+0x0a	Takumi	Job offer: guest for TRAPNEST live
+0x0b	Takumi	Job offer: poster photos for TRAPNEST
+0x0c	Takumi	Job offer: interview for TRAPNEST
+0x11	NPC (various)	Mixed characters in different scenes
+0x1d	NPC	"Hey, Yasu-chan" - knows Yasu
+0x20	Nobu	Informal male, casual greetings
+0x21	Yasu	Philosophical questions, uses formal speech
+0x22	Nana O.	Calls player "Hachi-chan", asks personal questions
+0x23	Shin	Casual, young male speech
+0x24	Reira	Asks about music, uses "Hachi"
+0x25	Ren	Direct, terse questions
+0x26	Nana O.	Energetic, uses ♪
+0x27	Nobu	Questions about preferences
+0x28	Yasu	Practical/philosophical questions
+0x29	Shin	Going to work
+0x2a	Ren	Observant, quiet
+0x2b	Nobu	Supportive, visits at work
+0x2c	Nana O.	Cheering on
+0x2d	Takumi	Checking in from afar
+0x2e	Shin	Alarmed ("You okay!?")
+0x2f	Reira	Caring ("Take care of your body")
+0x30	NPC (shopper)	Looking for something specific
+0x31	NPC	Asking about places
+0x32	NPC (work)	Praising player's stage design
+0x33	Yasu	Self-introduction ("It's Yasu")
+0x34	Yasu	Job offer: stylist for BLAST
+0x35	Yasu	Job offer: hair/makeup for BLAST
+0x36	Yasu	Job offer: stage design for BLAST
+0x38	Yasu	Job offer: poster photos for BLAST
+0x39	Yasu	Job offer: interview for BLAST, praise
+0x3a	NPC (work)	Hair/makeup praise
+0x3f	NPC (work)	Stage design praise
+0x44	NPC	Farewell
+0x46-0x4b	NPCs	Various greetings (morning/hello/evening)
+0x4d	NPC (male)	"A young lady?"
+0x50	NPC	Date invitation
+0x52	Player (Hachi)	Coming home ("I'm home!♥")
+0x53-0x55	NPCs	Farewells
+0x57	NPC	Post-hangout farewell
+0x58-0x5c	NPCs	Work encouragement
+0x5d	NPC	Concern ("Hey, you okay?")
+0x5f	NPC (vendor)	Selling items
+0x60	NPC	Shopping invitation
+0x62	NPC (male)	Flirting
+0x63-0x68	Takumi	TRAPNEST job offers (alternate scene)
+0x7d	Phone	Phone call ("Hello? -san?")
+0x7e	Work boss	Work assignments, deadlines
+0x7f	NPC (formal)	Formal address ("Miss.")
+0x80-0x81	NPCs	Farewells
+0x83-0x8a	NPCs	Various social/work interactions
+0x8b	NPC (shopper)	"I've wanted this for a while"
+0x8c	Player (Hachi)	Excited ("Yatta!")
+0x8f	NPC	Job offer: stylist for live

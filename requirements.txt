@@ -1,0 +1,27 @@
+# Runtime dependencies for the translation pipeline.
+# Install with: pip install -r requirements.txt
+# Tested on Python 3.10+.
+
+# NDS ROM / NitroFS / overlay handling. Used by every script that touches
+# the .nds image directly (extract_nds, build_patched_rom, etc.).
+ndspy
+
+# Image I/O (1BPP sheet, glyph atlases, paired-sample renders, transcription
+# tool input). Used by extract_1bpp_font_sheet, dump_dialog_font,
+# build_glyph_atlas, compare_paired_samples, etc.
+Pillow
+
+# ARM assembler — turns the hook source string in build_boot_hook.py into
+# the bytes planted at 0x023C0000 by the autoload-extension patch. Only
+# build_boot_hook.py needs this; if you skip the runtime translation patch
+# you can omit it.
+keystone-engine
+
+# Numeric arrays for template-matching unknown glyphs against the 1BPP
+# font sheet. Only match_glyphs_to_jis.py needs this.
+numpy
+
+# Note: the Ollama-driven translation script (auto_translate_sheet_ollama.py)
+# uses only stdlib (urllib) and talks to a local Ollama HTTP service. No
+# extra Python package is required, but you do need an Ollama daemon
+# running with the model you want.

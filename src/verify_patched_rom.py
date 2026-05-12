@@ -1,0 +1,230 @@
+"""Static-only sanity checks for the patched ROM (runtime-translation design).
+
+Validates:
+  - The boot-hook stub is installed at ARM9+0x73AC4 and matches boot_hook.bin
+  - Script_Launch[0] is the expected `B hook` instruction
+  - /sou/script_en.bin and /sou/script_remap.bin both reachable in the FNT
+  - Their contents match the local files (mod 4-byte padding)
+  - The hook's literal pool embeds the expected addresses + sizes
+  - NDS header CRC is valid
+
+Exits non-zero if any check fails.
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import struct
+import sys
+from pathlib import Path
+
+import ndspy.rom
+
+
+if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
+
+
+def _find_root(start: Path) -> Path:
+    for p in [start] + list(start.parents):
+        if (p / "roms" / "YNAJA4_00_patched.nds").is_file():
+            return p
+    return start
+
+
+ROOT = _find_root(Path(__file__).resolve().parents[1])
+PATCHED_ROM  = ROOT / "roms" / "YNAJA4_00_patched.nds"
+ORIGINAL_ROM = ROOT / "roms" / "YNAJA4_00.nds"
+SCRIPT_BIN   = ROOT / "translation_data" / "script_en.bin"
+REMAP_BIN    = ROOT / "translation_data" / "script_msg_remap.bin"
+HOOK_BIN     = ROOT / "translation_data" / "boot_hook.bin"
+
+ARM9_RAM_BASE       = 0x02000000
+HOOK_RAM_ADDR       = 0x023C0000     # heap region; loaded via autoload entry
+SCRIPT_LAUNCH       = 0x0203FFE8
+NITROFS_OPEN        = 0x0201BF24
+MEM_FREE            = 0x0201C120
+SCRIPT_REGION_BASE  = 0x02300000
+REMAP_BASE          = 0x0234C000
+REGION_START        = 0x020658A0
+REGION_END          = 0x020EADF9
+AUTOLOAD_TABLE      = 0x02000B68
+
+
+class Check:
+    def __init__(self) -> None:
+        self.passed = 0
+        self.failed = 0
+
+    def __call__(self, name: str, ok: bool, detail: str = "") -> None:
+        mark = "[PASS]" if ok else "[FAIL]"
+        if ok:
+            self.passed += 1
+        else:
+            self.failed += 1
+        print(f"  {mark} {name}" + (f"  -- {detail}" if detail else ""))
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--rom",        type=Path, default=PATCHED_ROM)
+    ap.add_argument("--script-bin", type=Path, default=SCRIPT_BIN)
+    ap.add_argument("--remap-bin",  type=Path, default=REMAP_BIN)
+    ap.add_argument("--hook-bin",   type=Path, default=HOOK_BIN)
+    args = ap.parse_args()
+
+    if not args.rom.is_file():
+        print(f"ERROR: {args.rom} not found"); return 1
+
+    print(f"Verifying {args.rom}")
+    rom = ndspy.rom.NintendoDSRom.fromFile(str(args.rom))
+    arm9 = rom.arm9
+    chk = Check()
+
+    # 1. Hook stub bytes are now embedded in ARM9 image as autoload entry init-data
+    # (between the original list and the new list). Verify they're present in the
+    # ARM9 image at the new init-data location.
+    hook_init_off = 0xEC160   # where original list was; now hook init data
+    if args.hook_bin.is_file():
+        hook_bytes = args.hook_bin.read_bytes()
+        # Pad up to 4 to match what build_patched_rom does
+        pad = (4 - len(hook_bytes) % 4) % 4
+        hook_bytes_padded = hook_bytes + b"\x00" * pad
+        if hook_init_off + len(hook_bytes_padded) <= len(arm9):
+            rom_hook = bytes(arm9[hook_init_off:hook_init_off + len(hook_bytes_padded)])
+            chk(f"Hook init-data in ARM9 matches boot_hook.bin ({len(hook_bytes_padded)} bytes)",
+                rom_hook == hook_bytes_padded)
+        else:
+            chk(f"Hook init-data fits in ARM9", False,
+                f"need {len(hook_bytes_padded)}b at +0x{hook_init_off:x}, "
+                f"ARM9 only {len(arm9)}b")
+
+    # 2. Script_Launch[0] replacement
+    sl_word = struct.unpack_from("<I", arm9, SCRIPT_LAUNCH - ARM9_RAM_BASE)[0]
+    expected_rel = (HOOK_RAM_ADDR - (SCRIPT_LAUNCH + 8)) >> 2
+    expected_word = 0xEA000000 | (expected_rel & 0x00FFFFFF)
+    chk(f"Script_Launch[0] = B 0x{HOOK_RAM_ADDR:08x}",
+        sl_word == expected_word,
+        f"got 0x{sl_word:08x}, expected 0x{expected_word:08x}")
+
+    # 2b. Autoload table updated to point at the new (extended) list
+    table_off = AUTOLOAD_TABLE - ARM9_RAM_BASE
+    new_list_start = struct.unpack_from("<I", arm9, table_off)[0]
+    new_list_end   = struct.unpack_from("<I", arm9, table_off + 4)[0]
+    expected_list_end = ARM9_RAM_BASE + len(arm9)
+    expected_list_start = expected_list_end - 36   # 3 entries * 12 b
+    chk(f"Autoload table list_start updated",
+        new_list_start == expected_list_start,
+        f"got 0x{new_list_start:08x}, expected 0x{expected_list_start:08x}")
+    chk(f"Autoload table list_end updated",
+        new_list_end == expected_list_end,
+        f"got 0x{new_list_end:08x}, expected 0x{expected_list_end:08x}")
+    # 2c. The new (third) autoload entry must point at HOOK_RAM_ADDR
+    new_entry_off = (expected_list_start + 24) - ARM9_RAM_BASE
+    e_dest = struct.unpack_from("<I", arm9, new_entry_off)[0]
+    e_size = struct.unpack_from("<I", arm9, new_entry_off + 4)[0]
+    e_bss  = struct.unpack_from("<I", arm9, new_entry_off + 8)[0]
+    chk(f"3rd autoload entry: dest=0x{HOOK_RAM_ADDR:08x}",
+        e_dest == HOOK_RAM_ADDR, f"got 0x{e_dest:08x}")
+    chk(f"3rd autoload entry: size > 0 and bss=0",
+        e_size > 0 and e_bss == 0,
+        f"size=0x{e_size:x}, bss=0x{e_bss:x}")
+
+    # 3. /sou/script_en.bin reachable + matches local
+    fid_script = rom.filenames.idOf("sou/script_en.bin")
+    chk("/sou/script_en.bin reachable", fid_script is not None,
+        f"file id = {fid_script}")
+    if fid_script is not None and args.script_bin.is_file():
+        local = args.script_bin.read_bytes()
+        rom_data = rom.files[fid_script]
+        chk("/sou/script_en.bin contents match local",
+            rom_data[:len(local)] == local,
+            f"rom={len(rom_data):,}b vs local={len(local):,}b")
+
+    # 4. /sou/script_remap.bin reachable + matches local
+    fid_remap = rom.filenames.idOf("sou/script_remap.bin")
+    chk("/sou/script_remap.bin reachable", fid_remap is not None,
+        f"file id = {fid_remap}")
+    if fid_remap is not None and args.remap_bin.is_file():
+        local = args.remap_bin.read_bytes()
+        rom_data = rom.files[fid_remap]
+        chk("/sou/script_remap.bin contents match local",
+            rom_data[:len(local)] == local,
+            f"rom={len(rom_data):,}b vs local={len(local):,}b")
+        # Sanity check the remap header
+        if len(local) >= 4:
+            count = struct.unpack_from("<I", local, 0)[0]
+            expected_size = 4 + count * 8
+            chk(f"Remap header count={count} matches file size",
+                expected_size <= len(local) <= expected_size + 3,
+                f"hdr says {expected_size}b, file is {len(local)}b")
+
+    # 5. Hook literal pool embeds the right constants
+    # (hook init-data is embedded at ARM9+0xEC160 — same place we wrote it)
+    hook_data = bytes(arm9[hook_init_off:hook_init_off + 2048])
+    expected_in_hook = {
+        "NitroFS_OpenReadAlloc":  NITROFS_OPEN,
+        "Mem_Free":               MEM_FREE,
+        "SCRIPT_REGION_BASE":     SCRIPT_REGION_BASE,
+        "REMAP_BASE":             REMAP_BASE,
+        "REGION_START":           REGION_START,
+        "REGION_END":             REGION_END,
+        "Script_Launch + 4":      SCRIPT_LAUNCH + 4,
+    }
+    for name, val in expected_in_hook.items():
+        encoded = struct.pack("<I", val)
+        chk(f"Hook literal pool embeds {name} (0x{val:08x})",
+            encoded in hook_data)
+
+    # 5a. Translate_Script_To_TileIndices[0] must be patched too
+    TRANSLATE_FN = 0x02029CB4
+    TRANSLATE_HOOK_ADDR = 0x023C0400
+    t_off = TRANSLATE_FN - ARM9_RAM_BASE
+    t_word = struct.unpack_from("<I", arm9, t_off)[0]
+    pc_after_t = TRANSLATE_FN + 8
+    rel_t = (TRANSLATE_HOOK_ADDR - pc_after_t) >> 2
+    expected_t = 0xEA000000 | (rel_t & 0x00FFFFFF)
+    chk(f"Translate_Script_To_TileIndices[0] = B 0x{TRANSLATE_HOOK_ADDR:08x}",
+        t_word == expected_t,
+        f"got 0x{t_word:08x}, expected 0x{expected_t:08x}")
+
+    # 5b. FUN_0202603c[0] (text renderer) must be patched
+    TEXT_RENDER_FN = 0x0202603C
+    TEXT_RENDER_HOOK_ADDR = 0x023C0800
+    tr_off = TEXT_RENDER_FN - ARM9_RAM_BASE
+    tr_word = struct.unpack_from("<I", arm9, tr_off)[0]
+    pc_after_tr = TEXT_RENDER_FN + 8
+    rel_tr = (TEXT_RENDER_HOOK_ADDR - pc_after_tr) >> 2
+    expected_tr = 0xEA000000 | (rel_tr & 0x00FFFFFF)
+    chk(f"FUN_0202603c[0] = B 0x{TEXT_RENDER_HOOK_ADDR:08x}",
+        tr_word == expected_tr,
+        f"got 0x{tr_word:08x}, expected 0x{expected_tr:08x}")
+
+    # 6. NDS header CRC
+    raw = args.rom.read_bytes()
+    expected_crc = struct.unpack_from("<H", raw, 0x15E)[0]
+
+    def crc16_modbus(buf: bytes) -> int:
+        crc = 0xFFFF
+        for b in buf:
+            crc ^= b
+            for _ in range(8):
+                if crc & 1:
+                    crc = (crc >> 1) ^ 0xA001
+                else:
+                    crc >>= 1
+        return crc & 0xFFFF
+    actual = crc16_modbus(raw[:0x15E])
+    chk(f"Header CRC valid (0x{expected_crc:04x})", actual == expected_crc,
+        f"computed 0x{actual:04x}")
+
+    print()
+    if chk.failed:
+        print(f"FAILED: {chk.failed} of {chk.passed + chk.failed} checks")
+        return 1
+    print(f"OK: all {chk.passed} checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
