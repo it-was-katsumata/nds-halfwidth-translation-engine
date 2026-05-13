@@ -190,12 +190,13 @@ def decode_bytes(buf: bytes, start: int, end: int,
             return a if _is_hiragana(a) else b
         return default
 
+    current_page = 0x90  # sticky page state (reset at message entry)
     while pos < end:
         b = buf[pos]
         if b == 0x00:
             break
         if b in (0x0A, 0x0D):
-            parts.append("\n")
+            parts.append("␤")
             tokens.append("LF")
             last_visible = ""
             at_line_start = True
@@ -209,6 +210,7 @@ def decode_bytes(buf: bytes, start: int, end: int,
         if 0x10 <= b <= 0x8F:
             tokens.append(f"r:{b:02x}")
             single_code = f"0x{b:02x}"
+            page_code   = f"0x{current_page:02x}.0x{b:02x}"
             two_code    = f"0x90.0x{b:02x}"
             if (single_code == OPEN_PAREN_CODE and at_line_start
                     and single_code in states):
@@ -221,8 +223,8 @@ def decode_bytes(buf: bytes, start: int, end: int,
             elif paren_state and single_code in states:
                 ch = states[single_code][1]
             else:
-                ch = lookup(single_code) or lookup(two_code)
-                ch = pick_variant(single_code, ch) or ch
+                ch = lookup(page_code) or lookup(single_code) or lookup(two_code)
+                ch = pick_variant(page_code, ch) or pick_variant(single_code, ch) or ch
             if ch:
                 parts.append(ch)
                 last_visible = ch
@@ -234,6 +236,7 @@ def decode_bytes(buf: bytes, start: int, end: int,
             pos += 1
             continue
         if 0x90 <= b <= 0xFF:
+            current_page = b  # update sticky page state
             # Per FUN_0202603C disassembly: bytes >= 0x90 are 2-byte glyph leads
             # — they configure iStack_30 for the NEXT byte's render and emit
             # nothing themselves. The next byte is the cell only if it's in

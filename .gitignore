@@ -9,6 +9,7 @@
 !/requirements.txt
 !/src/
 !/docs/
+!/translation_data/script_map.tsv
 
 # Inside the allowed dirs, still skip Python cruft
 __pycache__/
