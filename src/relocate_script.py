@@ -500,7 +500,7 @@ def relocate() -> int:
         if is_narr:
             en_text = clean_by_va.get(va, "")
             if en_text.strip():
-                en_text = _wrap(en_text, max_width=34, max_lines=9)
+                en_text, _ = _wrap(en_text, max_width=34, max_lines=9)
                 lines = en_text.split("\n")
                 lines = ["   " + ln for ln in lines]
                 en_text = "\n" + "\n".join(lines)
@@ -695,6 +695,7 @@ def relocate() -> int:
         0x0206A178: "Seiji",     0x0206A180: "Uehara",
         0x0206A188: "Yasu",      0x0206A190: "Ando",
         0x0206A198: "Narita",    0x0206A1A0: "Sakagami",
+        0x0206A1A8: "",          # "ちゃん" (-chan suffix, omit in EN)
         0x0206A1B0: "Shion",     0x0206A1B8: "Nobu",
         0x0206A1C0: "Naoki",     0x0206A1C8: "Yasu",
         0x0206A1D0: "Junko",     0x0206A1D8: "Miu",

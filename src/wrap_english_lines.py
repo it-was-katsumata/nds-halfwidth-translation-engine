@@ -102,19 +102,23 @@ def wrap_line(line: str, max_width: int) -> list[str]:
     return out
 
 
-def wrap_english(text: str, max_width: int, max_lines: int = 3) -> str:
+def wrap_english(text: str, max_width: int, max_lines: int = 3,
+                 va: str = "") -> tuple[str, bool]:
     """Wrap with ``\\n`` as the internal newline. Caller serialises to ``␤``.
 
     Reflows text: joins all translator-provided line breaks into a single
     paragraph, then wraps greedily to fill each row.  This maximises the
     amount of EN text visible in the 3-line dialog box.
+
+    Returns (wrapped_text, was_truncated).
     """
     text = normalise_newlines(text)
     single = " ".join(ln.strip() for ln in text.split("\n") if ln.strip())
     pieces = wrap_line(single, max_width)
-    if len(pieces) > max_lines:
+    truncated = len(pieces) > max_lines
+    if truncated:
         pieces = pieces[:max_lines]
-    return "\n".join(pieces)
+    return "\n".join(pieces), truncated
 
 
 def main() -> int:
@@ -145,6 +149,8 @@ def main() -> int:
     n_changed = 0
     n_long = 0
     long_examples: list[tuple[str, int, str]] = []
+    n_truncated = 0
+    truncated_examples: list[tuple[str, int, str, int]] = []
 
     for ln in lines[1:]:
         if not ln.strip():
@@ -184,20 +190,43 @@ def main() -> int:
             parts[i_en] = wrapped
             out_lines.append("\t".join(parts))
             continue
+        elif va_str >= "0x02074a" and va_str < "0x020795":
+            # Narration + emails: re-wrapped by relocate_script at width 34
+            width = 34
         elif va_str.startswith("0x02083"):
             width = 28
-        elif va_str.startswith("0x0207f"):
+        elif va_str >= "0x0207ca" and va_str < "0x0207ef":
+            # Item descriptions: narrow text area (14 on shop, 15 on inventory)
+            width = 14
+        elif va_str >= "0x0207ef" and va_str < "0x02080":
+            # Memo/character info: bottom screen memo view
             width = 32
-        max_lines = 8 if va_str.startswith("0x02083") or va_str.startswith("0x0207f") else 3
-        wrapped = wrap_english(old_en, width, max_lines)
+        if va_str >= "0x02074a" and va_str < "0x020795":
+            max_lines = 9  # narration/emails
+        elif va_str >= "0x0207ca" and va_str < "0x0207ef":
+            max_lines = 6  # item descriptions
+        elif va_str.startswith("0x02083") or (va_str >= "0x0207ef" and va_str < "0x02080"):
+            max_lines = 8  # notebook/memo
+        else:
+            max_lines = 3  # dialog
+        wrapped, truncated = wrap_english(old_en, width, max_lines,
+                                           va=va_str)
+        if truncated:
+            n_truncated += 1
+            text_norm = normalise_newlines(old_en)
+            single = " ".join(ln.strip() for ln in text_norm.split("\n") if ln.strip())
+            total_lines = len(wrap_line(single, width))
+            truncated_examples.append((va_str, max_lines, total_lines, old_en[:60]))
 
         # Sanity: any line over the hard limit?
-        for sub in wrapped.split("\n"):
-            if len(sub) > args.report_over:
-                n_long += 1
-                if len(long_examples) < 10:
-                    va = parts[i_va] if i_va >= 0 else "?"
-                    long_examples.append((va, len(sub), sub))
+        # Only report for default dialog — other ranges have their own widths.
+        if width == args.max_width:
+            for sub in wrapped.split("\n"):
+                if len(sub) > args.report_over:
+                    n_long += 1
+                    if len(long_examples) < 10:
+                        va = parts[i_va] if i_va >= 0 else "?"
+                        long_examples.append((va, len(sub), sub))
 
         # Serialise to TSV: real \n must NOT appear in the column. Use ␤.
         wrapped_tsv = wrapped.replace("\n", "␤")
@@ -217,6 +246,10 @@ def main() -> int:
         print(f"  First over-budget examples (manual review suggested):")
         for va, ln, txt in long_examples:
             print(f"    {va}  ({ln} chars)  {txt[:80]!r}")
+    if n_truncated:
+        print(f"  WARNING: {n_truncated} entries TRUNCATED (text exceeded max lines):")
+        for va, ml, total, txt in truncated_examples:
+            print(f"    {va}  ({total} lines, max {ml})  {txt!r}")
     return 0
 
 

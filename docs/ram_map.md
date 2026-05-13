@@ -422,6 +422,27 @@ Y position determined by the caller (lr value):
 Calls 3-4 in the original analysis format numeric values (stats, time)
 into a stack buffer (composed hours from FUN_0200ef7c).
 
+### Script region data ranges (text by screen type)
+
+These ranges within the script region (`0x020658A0..0x020EADF9`) contain
+text entries that render on specific game screens with different widths.
+The wrapper (`wrap_english_lines.py`) uses VA-based rules to apply the
+correct width and formatting for each range.
+
+| Range | Count | Screen | Wrap width | Notes |
+|-------|-------|--------|------------|-------|
+| `0x020658A0..0x0206605C` | 115 | Sevens card game dialogs | 38 (default) | Pass/ranking dialog, card game reactions. Start of script region. |
+| `0x020669B8..0x02066ED0` | 68 (+ 8 null) | Location info bubbles | Skip (preserve formatting) | 34 locations at `0x02066700` (stride 0x14, ptrs at +0x00/+0x0C), 8 status labels at `0x02066158`. |
+| `0x02066F1C..0x0206A244` | 43 | Character names | N/A (short strings) | Rearrange table at `0x02067094` (40 entries, 35 non-empty). 42 hardcoded in `CHAR_NAME_TRANSLATIONS` + "ちゃん" suffix (empty in EN). |
+| `0x02074AA8..0x0207941C` | 218 (+ 7 preambles) | Narration + emails | 34 chars, 9 lines + 3-space indent | 182-entry pointer table at `0x02073680` (`DAT_0202bb04`, index 0..0xB5). Read by `Narration_Question_Router` (0x0202B9D0). 7 preambles are positioning-only (0x0A/0x09 CMDs, no text). |
+| `0x0207CAC0..0x0207E70C` | 224 | Item descriptions | 14 chars, 6 lines | Shop screen 14 chars, inventory 15 chars — use 14 for both. |
+| `0x0207EF70..0x0207FCEC` | 89 | Memo / character info | 32 chars, 8 lines | Bottom screen memo notebook. No pointer table — reached by script parser only. |
+| `0x02080118..0x02080650` | 62 | Schedule events | Skip (preserve formatting) | Calendar grid entries from 3 Ghidra-verified tables: character events (`0x0207FF64`, 50 ptrs), band events (`0x0207FD58`, 5 ptrs), fixed DATs (6 ptrs). 61 table VAs + 1 script-only. |
+| `0x02082728..0x02083A58` | 184 | Job data + listings + constraints | 28 chars, 8 lines | Job table at `0x02082218` (54 entries × 0x18, fields +0x00/+0x10/+0x14 = 169 VAs). Also: status templates (`0x02081860`, 5), menu options (`0x02081854`, 3), day names (`0x020818A4`, 7), constraint msgs (6). |
+| `0x02084000..0x020E3FFF` | 5,228 | Main game dialog | 38 chars, 3 lines (default) | Conversations, events, phone calls, work scenes. Oracle has 6,165 entries; 937 excluded (116 CMD-prefix dupes, ~820 noise/data at conf 1-2, ~30 tiny fragments). Reached by script parser only (no pointer table). |
+| `0x020E42A4..0x020E4500` | 9 | Question bubbles | 16 chars, 2-3 lines | Multiple-choice overlay (54-entry table at `0x020E41C0`). Entries with CMD 0x0B prefix (2 of 9) limited to 2 lines |
+| `0x020E913C..0x020EADEF` | 18 | System / character input | 38 (default) | 3 name prompts (0x020E913C) + 15 reactions (0x020EA9B3). 82 oracle entries excluded: hiragana/katakana input grids + data fragments. |
+
 #### FUN_020355a4 — stats display (0x020355A4)
 
 3 calls: call 1 uses fixed ptr `0x0207CAB0`, call 3 reads from table at
@@ -458,10 +479,14 @@ pointers, each used by different rendering paths:
 
 1. ~~**The pre-processing stage**~~: RESOLVED. No pre-processing exists.
   ROM loader at `0x0201BF24` cart-reads LZSS data directly into `0x021C6F40`.
-2. **Calendar HUD text** (“1ヶ月目 01日(金) PM 08:00”): rendered using
-   pre-baked BG tiles, NOT the text rendering system. The characters ヶ月目,
-   日, day-of-week kanji, and AM/PM are embedded in graphics tilesets. Not
-   translatable through our text hooks — would require graphics file editing.
+2. **Pre-rendered UI text** (NOT in the script byte stream):
+   - Calendar HUD (“1ヶ月目 01日(金) PM 08:00”) — BG tiles
+   - Stylized menu buttons (title screen ribbons, quiz answer buttons)
+   - Field labels (“苗字”, “あだな”)
+   - Price/balance displays (“所持金 100000円”, “利用料金・・・3000円”)
+   All are pre-baked into graphics tilesets or rendered by UI compositors
+   that bypass our text hooks. Verified via DeSmuME tracing. Would require
+   graphics file editing (R00 redraw + LZSS recompression) to translate.
 3. **`01 00 1c` prefix entries**: Some script text entries have a 3-byte
    prefix (`01 00 1c`) that the parser processes as two separate text streams
    before reaching the main text. The static extractor captures the full entry
