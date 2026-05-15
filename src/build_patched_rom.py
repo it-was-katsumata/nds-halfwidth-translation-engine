@@ -95,6 +95,11 @@ TEXT_RENDER_FN          = 0x0202603C
 TEXT_RENDER_FIRST_WORD  = 0xE92D4FF0     # `push {r4-r11, lr}`
 TEXT_RENDER_HOOK_ADDR   = 0x023C0800     # must match build_boot_hook.py
 
+# FUN_02022688 (card game reaction display) — copies text to stack before render
+CARD_GAME_FN            = 0x02022688
+CARD_GAME_FIRST_WORD    = 0xE92D4008     # `push {r3, lr}`
+CARD_GAME_HOOK_ADDR     = 0x023C0C00     # must match build_boot_hook.py
+
 SCRIPT_DIR  = "sou"
 
 
@@ -252,6 +257,21 @@ def main() -> int:
     struct.pack_into("<I", arm9, tr_off, branch_tr)
     print(f"  [5] FUN_0202603c[0] (ARM9+0x{tr_off:x}) "
           f"0x{cur_tr:08x} -> 0x{branch_tr:08x}  (B 0x{TEXT_RENDER_HOOK_ADDR:08x})")
+
+    # ── 5c. Patch FUN_02022688[0] (card game) with B to hook 4 ──
+    cg_off = CARD_GAME_FN - ARM9_RAM_BASE
+    cur_cg = struct.unpack_from("<I", arm9, cg_off)[0]
+    if cur_cg != CARD_GAME_FIRST_WORD:
+        print(f"ERROR: FUN_02022688[0] = 0x{cur_cg:08x}, expected 0x{CARD_GAME_FIRST_WORD:08x}")
+        return 1
+    pc_after_cg = CARD_GAME_FN + 8
+    rel_cg = (CARD_GAME_HOOK_ADDR - pc_after_cg) >> 2
+    if rel_cg < -(1 << 23) or rel_cg >= (1 << 23):
+        print(f"ERROR: card game hook too far for B (rel={rel_cg:+})"); return 1
+    branch_cg = 0xEA000000 | (rel_cg & 0x00FFFFFF)
+    struct.pack_into("<I", arm9, cg_off, branch_cg)
+    print(f"  [5c] FUN_02022688[0] (ARM9+0x{cg_off:x}) "
+          f"0x{cur_cg:08x} -> 0x{branch_cg:08x}  (B 0x{CARD_GAME_HOOK_ADDR:08x})")
 
     # ── 5b. Apply Category B pointer table patches ──
     if PTR_PATCHES_BIN.is_file():

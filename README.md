@@ -14,7 +14,7 @@ The game uses custom script bytecode with a tile-based text encoding system.
 English text is rendered using the game's built-in halfwidth font (Group A,
 pages 0x90/0x91) — no VWF injection or font modification is needed.
 
-The patch uses a **"JP control flow, EN text bank"** architecture: three
+The patch uses a **"JP control flow, EN text bank"** architecture: four
 runtime ARM9 hooks redirect text rendering to a packed English text bank
 via binary-search remap, while the original Japanese bytecode handles all
 control flow unchanged. Category B pointer patches cover compositor-rendered
@@ -42,8 +42,11 @@ For technical details see:
 python src/populate_script_text.py
 ```
 
-**Input:** `roms/YNAJA4_00.nds` + `translation_data/script_map.tsv` (6,248 text entries)
+**Input:** `roms/YNAJA4_00.nds` + `translation_data/script_map.tsv` (6,850 text entries)
 **Output:** `translation_data/translated_clean_unified.tsv` with the `decoded` column filled from ROM
+
+If `translated_clean_unified.tsv` already exists, existing `english`
+translations are preserved — only the `decoded` column is regenerated.
 
 ### Step 2: Translate
 
@@ -85,7 +88,8 @@ for its game screen:
 | Job listings / notebook | 28 chars | 8 |
 | Memo (bottom screen) | 32 chars | 8 |
 | Narration / emails | 34 chars | 9 |
-| Location info | preserved | preserved |
+| Location info (bubble) | 15 chars | 6 |
+| Location names | preserved | — |
 | Schedule events | preserved | preserved |
 
 Truncation warnings are printed for any entry that exceeds its max lines.
@@ -96,7 +100,7 @@ Truncation warnings are printed for any entry that exceeds its max lines.
 python src/relocate_script.py
 ```
 
-**Input:** `roms/YNAJA4_00.nds`, `docs/user_encoding.tsv`, `translation_data/translated_wrapped.tsv`, `translation_data/static_strings_all_v3.tsv`
+**Input:** `roms/YNAJA4_00.nds`, `docs/user_encoding.tsv`, `translation_data/translated_wrapped.tsv`, `translation_data/script_map.tsv`
 **Output:** `translation_data/script_en.bin`, `script_msg_remap.bin`, `ptr_table_patches.bin`
 
 ### Step 5: Assemble ARM hook stubs
@@ -123,7 +127,7 @@ python src/build_patched_rom.py
 python src/verify_patched_rom.py
 ```
 
-Runs 21 static checks. Exit 0 on success.
+Runs 22 static checks. Exit 0 on success.
 
 ### Quick build (steps 3-7 in one go)
 

@@ -62,6 +62,31 @@ ROOT       = _find_root(Path(__file__).resolve().parents[1])
 DEFAULT_IN  = ROOT / "translation_data" / "translated_clean_unified.tsv"
 DEFAULT_OUT = ROOT / "translation_data" / "translated_wrapped.tsv"
 
+# Location-info bubble VAs — Ghidra-verified from ROM pointer tables.
+# These entries render inside the narrow location-info bubble (FUN_02027120)
+# and must be wrapped at 15 halfwidth chars.
+#
+# Source: struct at 0x02066700 (34 entries x 0x14, pointer at +0x0C)
+#         + status label table at 0x02066158 (8 entries x 4B pointer)
+#
+# The SAME struct has location NAMES at +0x00 — those render in a wider
+# label and must NOT be wrapped.  Zero overlap between the two sets.
+LOCATION_BUBBLE_VAS: frozenset[str] = frozenset({
+    # Info struct +0x0C (34 category / desc / combined entries)
+    "0x020660e8", "0x020660ec", "0x020660f0", "0x020660f4",
+    "0x020660f8", "0x020660fc", "0x020669b8", "0x020669bc",
+    "0x020669f0", "0x02066a08", "0x02066a50", "0x02066ac0",
+    "0x02066ad0", "0x02066b00", "0x02066b20", "0x02066bf0",
+    "0x02066c70", "0x02066cac", "0x02066cc4", "0x02066cdc",
+    "0x02066cf8", "0x02066d30", "0x02066d4c", "0x02066d68",
+    "0x02066da0", "0x02066dbc", "0x02066ddc", "0x02066dfc",
+    "0x02066e1c", "0x02066e3c", "0x02066e5c", "0x02066e80",
+    "0x02066ea4", "0x02066ed0",
+    # Status label table at 0x02066158 (8 open/closed/event labels)
+    "0x02066af0", "0x02066b30", "0x02066b40", "0x02066b50",
+    "0x02066b60", "0x02066b70", "0x02066b80", "0x02066ba0",
+})
+
 
 def normalise_newlines(text: str) -> str:
     """Collapse all newline/break encodings down to ``\\n``."""
@@ -121,6 +146,36 @@ def wrap_english(text: str, max_width: int, max_lines: int = 3,
     return "\n".join(pieces), truncated
 
 
+def wrap_preserve_breaks(text: str, max_width: int,
+                         max_lines: int = 6) -> tuple[str, bool]:
+    """Wrap each hard-break line independently at *max_width*.
+
+    Used for pre-formatted text like location-info bubbles where existing
+    ``␤`` marks semantic line breaks (e.g. ``Closed on Wed␤.Clothing``).
+    Those breaks are preserved; only individual segments that exceed
+    *max_width* are word-wrapped further.
+
+    Unlike ``wrap_english``, this does NOT call ``normalise_newlines``
+    (which strips ``/`` characters used as line-break markers).  Location
+    info entries use ``␤`` exclusively; a bare ``/`` is literal text
+    (e.g. ``Closed Sat/Sun``).
+
+    Returns (wrapped_text, was_truncated).
+    """
+    # Only convert ␤ to \n — preserve all other characters as-is.
+    text = text.replace("␤", "\n")
+    result: list[str] = []
+    for line in text.split("\n"):
+        if not line.strip():
+            result.append(line)
+            continue
+        result.extend(wrap_line(line, max_width))
+    truncated = len(result) > max_lines
+    if truncated:
+        result = result[:max_lines]
+    return "\n".join(result), truncated
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--input",  type=Path, default=DEFAULT_IN)
@@ -174,9 +229,26 @@ def main() -> int:
         va_str = parts[i_va] if i_va >= 0 else ""
         if va_str.startswith("0x020e4"):
             width = 16
+        elif va_str in LOCATION_BUBBLE_VAS:
+            # Location info bubbles (Ghidra-verified): wrap at 15 chars
+            # preserving existing ␤ hard breaks (semantic line separators
+            # like "Closed on Wed␤.Clothing").
+            wrapped, truncated = wrap_preserve_breaks(old_en, 15, max_lines=6)
+            if truncated:
+                n_truncated += 1
+                text_norm = normalise_newlines(old_en)
+                total_lines = sum(len(wrap_line(seg, 15))
+                                  for seg in text_norm.split("\n") if seg.strip())
+                truncated_examples.append((va_str, 6, total_lines, old_en[:60]))
+            wrapped_tsv = wrapped.replace("\n", "␤")
+            if wrapped_tsv != old_en:
+                n_changed += 1
+            parts[i_en] = wrapped_tsv
+            out_lines.append("\t".join(parts))
+            continue
         elif va_str.startswith("0x02066"):
-            # Location info bubbles: preserve formatting (leading ␤,
-            # dot prefixes, spacing) exactly as written.
+            # Location names + other location data: preserve formatting
+            # exactly as written (these render in wider labels, not bubbles).
             wrapped = old_en
             parts[i_en] = wrapped
             out_lines.append("\t".join(parts))
