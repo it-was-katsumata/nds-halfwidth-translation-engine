@@ -44,7 +44,7 @@ ROOT = _find_root(Path(__file__).resolve().parents[1])
 ROM_PATH      = ROOT / "roms" / "YNAJA4_00.nds"
 ENC_TSV       = ROOT / "docs" / "user_encoding.tsv"
 WRAPPED_TSV   = ROOT / "translation_data" / "translated_wrapped.tsv"
-STATIC_TSV    = ROOT / "translation_data" / "static_strings_all_v3.tsv"
+SCRIPT_MAP    = ROOT / "translation_data" / "script_map.tsv"
 
 OUT_BIN           = ROOT / "translation_data" / "script_en.bin"
 OUT_MSG_REMAP_BIN = ROOT / "translation_data" / "script_msg_remap.bin"
@@ -419,8 +419,8 @@ def relocate() -> int:
         print(f"ERROR: {ROM_PATH} not found"); return 1
     if not WRAPPED_TSV.is_file():
         print(f"ERROR: {WRAPPED_TSV} not found -- run wrap_english_lines.py first"); return 1
-    if not STATIC_TSV.is_file():
-        print(f"ERROR: {STATIC_TSV} not found"); return 1
+    if not SCRIPT_MAP.is_file():
+        print(f"ERROR: {SCRIPT_MAP} not found"); return 1
 
     nds = ROM_PATH.read_bytes()
     arm9_size = struct.unpack_from("<I", nds, 0x2C)[0]
@@ -428,19 +428,20 @@ def relocate() -> int:
     print(f"ARM9: {arm9_size} bytes at ROM 0x{ARM9_ROM_OFF:x}, RAM 0x{ARM9_RAM_BASE:08x}")
 
     # Build msg_by_va: ram_va -> {n_bytes, english}
-    _, static_rows  = parse_tsv(STATIC_TSV)
+    _, map_rows     = parse_tsv(SCRIPT_MAP)
     _, wrapped_rows = parse_tsv(WRAPPED_TSV)
     CLEAN_TSV = ROOT / "translation_data" / "translated_clean_unified.tsv"
     _, clean_rows   = parse_tsv(CLEAN_TSV)
-    static_by_va  = {int(r["ram_va"], 16): int(r["n_bytes"]) for r in static_rows}
+    map_by_va     = {int(r["ram_va"], 16): int(r["n_bytes"]) for r in map_rows
+                     if r.get("n_bytes", "").strip()}
     wrapped_by_va = {int(r["ram_va"], 16): r.get("english", "") for r in wrapped_rows}
     clean_by_va   = {int(r["ram_va"], 16): r.get("english", "") for r in clean_rows}
-    static_decoded = {int(r["ram_va"], 16): r.get("decoded", "") for r in static_rows}
+    map_decoded   = {int(r["ram_va"], 16): r.get("decoded", "") for r in map_rows}
 
     msg_by_va: dict[int, dict] = {}
-    for va, n in static_by_va.items():
+    for va, n in map_by_va.items():
         msg_by_va[va] = {"n_bytes": n, "english": wrapped_by_va.get(va, "")}
-    print(f"Message boundary oracle: {len(msg_by_va):,} rows")
+    print(f"Message boundary map: {len(msg_by_va):,} rows")
 
     # Region bounds
     sorted_vas = sorted(msg_by_va.keys())
@@ -453,7 +454,7 @@ def relocate() -> int:
     print(f"Script region: RAM 0x{region_start:08x}..0x{region_end:08x}  ({region_size:,} bytes)")
 
     # Detect bogus message starts (msg VA inside a control instruction's payload)
-    msg_n_by_offset = {(va - region_start): n for va, n in static_by_va.items()
+    msg_n_by_offset = {(va - region_start): n for va, n in map_by_va.items()
                        if region_start <= va < region_end}
     bogus = find_bogus_msg_starts(
         bytes(region_bytes), msg_n_by_offset, arm9, arm9_size,
@@ -490,7 +491,7 @@ def relocate() -> int:
     for va in sorted_vas:
         if 0x0207F000 <= va < 0x02080000:
             continue
-        dec = static_decoded.get(va, "")
+        dec = map_decoded.get(va, "")
         if dec.rstrip().endswith("␤"):
             narr_target_vas.add(va)
 
@@ -629,6 +630,37 @@ def relocate() -> int:
     if n_narr_added:
         print(f"Narration/question table: {n_narr_added} entries added to remap "
               f"(of {NARR_TABLE_LEN} total)")
+
+    # ── Missing-VA remap propagation ──────────────────────────────
+    # The translated_clean_unified.tsv may have entries that aren't in the
+    # oracle (and thus not in the remap).  Two cases:
+    #   1. Entries with dup_of_va — identical JP bytes at another location.
+    #   2. Entries that are CMD-prefix variants of an oracle entry (the
+    #      oracle captured the glyph-start VA, but not the prefix VA).
+    # The game can pass any of these VAs to the renderer, so every
+    # translated occurrence needs a remap entry.  For each missing VA,
+    # search from the primary (dup_of_va) or the entry's own VA + small
+    # deltas to find an existing remap hit.
+    n_dup_added = 0
+    for row in clean_rows:
+        entry_va = int(row["ram_va"], 16)
+        if entry_va in en_addr_by_va:
+            continue  # already in remap
+        en_text = row.get("english", "").strip()
+        if not en_text:
+            continue  # no translation
+        dup_of = row.get("dup_of_va", "").strip()
+        search_va = int(dup_of, 16) if dup_of else entry_va
+        # Try search_va and small deltas (CMD prefix offset, up to 10 bytes)
+        for delta in range(10):
+            if (search_va + delta) in en_addr_by_va:
+                en_addr = en_addr_by_va[search_va + delta]
+                msg_remap.append((entry_va, en_addr))
+                en_addr_by_va[entry_va] = en_addr
+                n_dup_added += 1
+                break
+    if n_dup_added:
+        print(f"Missing-VA remap propagation: {n_dup_added} remap entries added")
 
     # ── Part 1: Category A pointer table remap gap closure ──────────
     # Some Category A callers of FUN_0202603c read text pointers from

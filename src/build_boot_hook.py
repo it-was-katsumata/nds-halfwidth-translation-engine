@@ -58,7 +58,7 @@ HOOK_ADDR              = 0x023C0000
 NITROFS_OPEN_READ_ALLOC = 0x0201BF24
 MEM_FREE                = 0x0201C120
 SCRIPT_REGION_BASE      = 0x02300000
-REMAP_BASE              = 0x0234C000
+REMAP_BASE              = 0x02350000
 
 # ── Trace buffer (records every Script_Launch r0 the hook sees) ────────────
 # Layout at TRACE_BASE:
@@ -104,6 +104,16 @@ TEXT_RENDER_FN          = 0x0202603C
 TEXT_RENDER_NEXT        = 0x02026040     # +4
 TEXT_RENDER_FIRST_INSTR = 0xE92D4FF0     # push {r4-r11, lr}
 TEXT_RENDER_HOOK_ADDR   = 0x023C0800
+
+# FUN_02022688 — sevens card game reaction display. Receives a struct in r0
+# with text pointer at +0x04. Copies text to stack with a preamble (0x0A
+# 0x0A 0x09) and calls Draw_Translated_String. Without this hook, the text
+# is copied from the original JP address and rendered in Japanese because
+# the stack address fails Hook 2's bounds check.
+CARD_GAME_FN            = 0x02022688
+CARD_GAME_NEXT          = 0x0202268C     # +4
+CARD_GAME_FIRST_INSTR   = 0xE92D4008     # push {r3, lr}
+CARD_GAME_HOOK_ADDR     = 0x023C0C00
 
 
 HOOK_TEMPLATE = """
@@ -495,6 +505,60 @@ tr_fname_remap:
 """
 
 
+CARD_GAME_HOOK_TEMPLATE = """
+@ Hook 4: Sevens card game reaction display (FUN_02022688).
+@ r0 = struct pointer. *(r0+4) = text address in script region.
+@ We remap the text pointer before the function copies it to stack.
+
+push    {{r4, r5, r6, r7, r8, r9, lr}}
+
+@ Read text pointer from struct
+ldr     r1, [r0, #4]
+
+@ Bounds check
+ldr     r12, =0x{region_start:08x}
+cmp     r1, r12
+blo     cg_end_search
+ldr     r12, =0x{region_end:08x}
+cmp     r1, r12
+bhs     cg_end_search
+
+@ Binary search remap for r1
+ldr     r4, =0x{remap_dest:08x}
+ldr     r5, [r4], #4
+cmp     r5, #0
+beq     cg_end_search
+mov     r6, #0
+mov     r7, r5
+cg_search_loop:
+cmp     r6, r7
+bge     cg_end_search
+add     r8, r6, r7
+asr     r8, r8, #1
+add     r9, r4, r8, lsl #3
+ldr     lr, [r9]
+cmp     r1, lr
+beq     cg_search_found
+bhi     cg_search_higher
+mov     r7, r8
+b       cg_search_loop
+cg_search_higher:
+add     r6, r8, #1
+b       cg_search_loop
+cg_search_found:
+@ Patch the struct's text pointer to EN text bank address
+ldr     r1, [r9, #4]
+str     r1, [r0, #4]
+cg_end_search:
+pop     {{r4, r5, r6, r7, r8, r9, lr}}
+
+@ Replay displaced instruction and chain
+push    {{r3, lr}}
+ldr     r12, =0x{cg_cont:08x}
+bx      r12
+"""
+
+
 def round_up_to_4(n: int) -> int:
     return (n + 3) & ~3
 
@@ -587,8 +651,27 @@ def main() -> int:
     print(f"Hook 3 (TextRender):    {count3} statements -> {len(blob3)} bytes "
           f"(RAM 0x{TEXT_RENDER_HOOK_ADDR:08x}..0x{TEXT_RENDER_HOOK_ADDR+len(blob3):08x})")
 
+    # Pad blob3 up to CARD_GAME_HOOK_ADDR
+    if TEXT_RENDER_HOOK_ADDR + len(blob3) > CARD_GAME_HOOK_ADDR:
+        print(f"ERROR: hook 3 too large; bump CARD_GAME_HOOK_ADDR")
+        return 1
+    pad_len3 = CARD_GAME_HOOK_ADDR - (TEXT_RENDER_HOOK_ADDR + len(blob3))
+    blob3 = blob3 + b"\x00" * pad_len3
+
+    # Assemble Hook 4 (FUN_02022688 — sevens card game)
+    asm_src_cg = CARD_GAME_HOOK_TEMPLATE.format(
+        region_start=REGION_START,
+        region_end=REGION_END,
+        remap_dest=REMAP_BASE,
+        cg_cont=CARD_GAME_NEXT,
+    )
+    encoded4, count4 = k.asm(asm_src_cg, addr=CARD_GAME_HOOK_ADDR)
+    blob4 = bytes(encoded4)
+    print(f"Hook 4 (CardGame):      {count4} statements -> {len(blob4)} bytes "
+          f"(RAM 0x{CARD_GAME_HOOK_ADDR:08x}..0x{CARD_GAME_HOOK_ADDR+len(blob4):08x})")
+
     # Combined blob (autoload copies it as one block)
-    blob = blob1 + blob2 + blob3
+    blob = blob1 + blob2 + blob3 + blob4
     args.out.write_bytes(blob)
     print(f"Wrote {args.out} (combined {len(blob)} bytes)")
 
@@ -610,6 +693,16 @@ def main() -> int:
     out_t_replace = OUT_REPLACE_BIN.parent / "translate_replacement.bin"
     out_t_replace.write_bytes(struct.pack("<I", branch_instr_t))
     print(f"Wrote {out_t_replace}: B 0x{TRANSLATE_HOOK_ADDR:08x} (encoded 0x{branch_instr_t:08x})")
+
+    # Replacement for FUN_02022688[0] (card game):
+    pc_after_cg = CARD_GAME_FN + 8
+    rel_cg = (CARD_GAME_HOOK_ADDR - pc_after_cg) >> 2
+    if rel_cg < -(1 << 23) or rel_cg >= (1 << 23):
+        print(f"ERROR: card game hook too far for B"); return 1
+    branch_instr_cg = 0xEA000000 | (rel_cg & 0x00FFFFFF)
+    out_cg_replace = OUT_REPLACE_BIN.parent / "cardgame_replacement.bin"
+    out_cg_replace.write_bytes(struct.pack("<I", branch_instr_cg))
+    print(f"Wrote {out_cg_replace}: B 0x{CARD_GAME_HOOK_ADDR:08x} (encoded 0x{branch_instr_cg:08x})")
 
     # Replacement for FUN_0202603c[0]:
     pc_after_tr = TEXT_RENDER_FN + 8

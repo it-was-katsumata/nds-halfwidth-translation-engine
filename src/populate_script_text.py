@@ -1,20 +1,29 @@
-"""Decode JP text from ROM into the script map TSV.
+"""Populate the translation working file from the script map + ROM.
 
-Reads ``translation_data/script_map.tsv`` (metadata-only skeleton) and the
-original ROM, decodes the tile-encoded bytes at each ``ram_va`` address using
-the script decoder, and writes the result with the ``decoded`` column filled.
+Reads ``translation_data/script_map.tsv`` (metadata skeleton with empty
+``decoded`` and ``english`` columns), decodes each entry's JP text from
+the ROM using the script decoder, and writes the result.
 
-The ``english`` column is left empty for translators to fill in.
+If ``translated_clean_unified.tsv`` already exists, existing ``english``
+translations are preserved — only the ``decoded`` column is regenerated
+from ROM.  This lets the script be re-run safely after updating the
+skeleton (e.g. after adding new entries discovered via the oracle).
 
 Usage::
 
     python src/populate_script_text.py
 
+Inputs
+------
+- ``roms/YNAJA4_00.nds`` — original ROM
+- ``docs/user_encoding.tsv`` — tile encoding table
+- ``translation_data/script_map.tsv`` — metadata skeleton (6,870 entries)
+
 Output
 ------
-``translation_data/translated_clean_unified.tsv`` — same columns as the
-skeleton, with ``decoded`` populated from the ROM.  This is the working
-file for the translation pipeline.
+``translation_data/translated_clean_unified.tsv`` — working file for
+translators, with ``decoded`` populated from ROM and ``english`` either
+preserved from prior runs or left empty for new entries.
 """
 from __future__ import annotations
 
@@ -60,6 +69,22 @@ def main() -> int:
 
     enc_primary, enc_alternates, enc_states = load_encoding(ENC_TSV)
 
+    # ── Read existing translations (if any) ─────────────────────────
+    existing_en: dict[str, str] = {}
+    if OUTPUT.is_file():
+        ex_lines = OUTPUT.read_text(encoding="utf-8").splitlines()
+        ex_hdr = ex_lines[0].split("\t")
+        exi_va = ex_hdr.index("ram_va")
+        exi_en = ex_hdr.index("english") if "english" in ex_hdr else -1
+        for ln in ex_lines[1:]:
+            if not ln.strip():
+                continue
+            parts = ln.split("\t")
+            if exi_en >= 0 and len(parts) > exi_en and parts[exi_en].strip():
+                existing_en[parts[exi_va]] = parts[exi_en]
+        print(f"Existing translations found: {len(existing_en):,}")
+
+    # ── Read skeleton and decode ────────────────────────────────────
     with open(SKELETON, "r", encoding="utf-8") as f:
         lines = f.readlines()
 
@@ -67,9 +92,11 @@ def main() -> int:
     i_va = hdr.index("ram_va")
     i_nb = hdr.index("n_bytes")
     i_dec = hdr.index("decoded")
+    i_en = hdr.index("english")
 
     n_decoded = 0
     n_skip = 0
+    n_en_preserved = 0
     out_lines = [lines[0]]
 
     for line in lines[1:]:
@@ -97,10 +124,17 @@ def main() -> int:
             n_skip += 1
             continue
 
+        # Decode JP text from ROM
         raw = bytes(arm9[off:off + n_bytes])
         result = decode_bytes(raw, 0, len(raw),
                               enc_primary, enc_alternates, enc_states)
-        parts[i_dec] = result.text
+        parts[i_dec] = result.text.replace("\n", "␤")
+
+        # Preserve existing english translation
+        if va_str in existing_en:
+            parts[i_en] = existing_en[va_str]
+            n_en_preserved += 1
+
         out_lines.append("\t".join(parts) + "\n")
         n_decoded += 1
 
@@ -110,6 +144,7 @@ def main() -> int:
     print(f"Wrote {OUTPUT}")
     print(f"  Entries decoded: {n_decoded:,}")
     print(f"  Entries skipped: {n_skip:,}")
+    print(f"  Translations preserved: {n_en_preserved:,}")
     return 0
 
 

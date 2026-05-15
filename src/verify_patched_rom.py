@@ -45,7 +45,7 @@ SCRIPT_LAUNCH       = 0x0203FFE8
 NITROFS_OPEN        = 0x0201BF24
 MEM_FREE            = 0x0201C120
 SCRIPT_REGION_BASE  = 0x02300000
-REMAP_BASE          = 0x0234C000
+REMAP_BASE          = 0x02350000
 REGION_START        = 0x020658A0
 REGION_END          = 0x020EADF9
 AUTOLOAD_TABLE      = 0x02000B68
@@ -199,6 +199,18 @@ def main() -> int:
     chk(f"FUN_0202603c[0] = B 0x{TEXT_RENDER_HOOK_ADDR:08x}",
         tr_word == expected_tr,
         f"got 0x{tr_word:08x}, expected 0x{expected_tr:08x}")
+
+    # 5c. FUN_02022688[0] (card game) must be patched
+    CARD_GAME_FN = 0x02022688
+    CARD_GAME_HOOK_ADDR = 0x023C0C00
+    cg_off = CARD_GAME_FN - ARM9_RAM_BASE
+    cg_word = struct.unpack_from("<I", arm9, cg_off)[0]
+    pc_after_cg = CARD_GAME_FN + 8
+    rel_cg = (CARD_GAME_HOOK_ADDR - pc_after_cg) >> 2
+    expected_cg = 0xEA000000 | (rel_cg & 0x00FFFFFF)
+    chk(f"FUN_02022688[0] = B 0x{CARD_GAME_HOOK_ADDR:08x}",
+        cg_word == expected_cg,
+        f"got 0x{cg_word:08x}, expected 0x{expected_cg:08x}")
 
     # 6. NDS header CRC
     raw = args.rom.read_bytes()

@@ -180,11 +180,12 @@ The runtime translation patch grows the ARM9 image, appends a third autoload ent
 
 | RAM addr     | Size    | Source                                 | Purpose                                                                               |
 | ------------ | ------- | -------------------------------------- | ------------------------------------------------------------------------------------- |
-| `0x02300000` | ~290 KB | `/sou/script_en.bin` (NitroFS, lazy)   | Packed EN text bank (CMD prefix + EN glyphs + 0x00 0x00 per message). Loaded on first `Script_Launch` call (Phase 1). |
-| `0x0234C000` | ~59 KB  | `/sou/script_remap.bin` (NitroFS, lazy)| Sorted `(jp_va, en_va)` pair table (7,475 entries) for binary-search address translation. Includes message VAs, shifted bogus VAs, embedded-null segment VAs, CMD prefix VAs, narration pointer table entries, and job name VAs. |
+| `0x02300000` | ~312 KB | `/sou/script_en.bin` (NitroFS, lazy)   | Packed EN text bank (CMD prefix + EN glyphs + 0x00 0x00 per message). Loaded on first `Script_Launch` call (Phase 1). |
+| `0x02350000` | ~65 KB  | `/sou/script_remap.bin` (NitroFS, lazy)| Sorted `(jp_va, en_va)` pair table (8,326 entries) for binary-search address translation. Includes message VAs, shifted bogus VAs, embedded-null segment VAs, CMD prefix VAs, narration pointer table entries, and job name VAs. |
 | `0x023C0000` | 632 B   | `boot_hook.bin` (autoload init-data)   | Hook 1 (Script_Launch): file loading, r0 translation for narration, trace, chain.    |
 | `0x023C0400` | 156 B   | (within `boot_hook.bin`)               | Hook 2 (Translate_Script_To_TileIndices): bounds-check + remap redirect for dialog.  |
 | `0x023C0800` | 424 B   | (within `boot_hook.bin`)               | Hook 3 (FUN_0202603c): self-initializing (loads NitroFS files on first call), bounds-check + remap redirect for menu/item/job/question text. |
+| `0x023C0C00` | 148 B   | (within `boot_hook.bin`)               | Hook 4 (FUN_02022688): card game text — reads text ptr from struct at r0+4, remaps before stack copy. |
 | `0x023D0000` | 32 KB   | (zeroed at first hook call)            | Trace ring-buffer; 16-byte entries `(r0_in, r0_out, r1_mode, reserved)`. Magic `'TRC1'` at +0x0C. Decoder: `src/_diag_decode_trace.py`. |
 
 
@@ -229,6 +230,18 @@ all callers that pass direct script-region pointers (Category A). However, 6
 callers compose text into temporary buffers first (Category B) — for those,
 the source pointer tables must be patched to point to EN text. See the
 *Text rendering call graph* section for the full map.
+
+**Hook 4** — `B 0x023C0C00` planted at `FUN_02022688[0]` (`0x02022688`):
+
+1. Reads text pointer from struct at `*(r0+4)`.
+2. Bounds-check + binary-search remap; if found, patches the struct with EN address.
+3. Replays `PUSH {r3, lr}` and chains to `FUN_02022688 + 4`.
+
+`FUN_02022688` handles sevens card game reaction text. It copies text to a
+stack buffer with a preamble before calling `Draw_Translated_String`, so
+Hook 2 would see a stack address (not a script-region pointer). Hook 4
+intercepts at the function entry, remapping the source pointer in the
+struct BEFORE the copy happens.
 
 **Narration rendering — two distinct styles:**
 
@@ -432,16 +445,16 @@ correct width and formatting for each range.
 | Range | Count | Screen | Wrap width | Notes |
 |-------|-------|--------|------------|-------|
 | `0x020658A0..0x0206605C` | 115 | Sevens card game dialogs | 38 (default) | Pass/ranking dialog, card game reactions. Start of script region. |
-| `0x020669B8..0x02066ED0` | 68 (+ 8 null) | Location info bubbles | Skip (preserve formatting) | 34 locations at `0x02066700` (stride 0x14, ptrs at +0x00/+0x0C), 8 status labels at `0x02066158`. |
-| `0x02066F1C..0x0206A244` | 43 | Character names | N/A (short strings) | Rearrange table at `0x02067094` (40 entries, 35 non-empty). 42 hardcoded in `CHAR_NAME_TRANSLATIONS` + "ちゃん" suffix (empty in EN). |
-| `0x02074AA8..0x0207941C` | 218 (+ 7 preambles) | Narration + emails | 34 chars, 9 lines + 3-space indent | 182-entry pointer table at `0x02073680` (`DAT_0202bb04`, index 0..0xB5). Read by `Narration_Question_Router` (0x0202B9D0). 7 preambles are positioning-only (0x0A/0x09 CMDs, no text). |
+| `0x020669B8..0x02066ED0` | 71 | Location info bubbles | 15 chars (bubble) / skip (names) | 34 locations at `0x02066700` (stride 0x14): +0x00 = name ptrs (wider label, skip), +0x0C = info ptrs (bubble, 15 chars). 8 status labels at `0x02066158` (bubble). Wrapper uses Ghidra-verified `LOCATION_BUBBLE_VAS` set (42 VAs) to distinguish; `wrap_preserve_breaks` keeps existing `␤` hard breaks intact. |
+| `0x02066F1C..0x0206A244` | 38 | Character names | N/A (short strings) | Rearrange table at `0x02067094` (40 entries, 35 non-empty). 42 hardcoded in `CHAR_NAME_TRANSLATIONS` + "ちゃん" suffix (empty in EN). |
+| `0x02074AA8..0x0207941C` | 205 | Narration + emails | 34 chars, 9 lines + 3-space indent | 182-entry pointer table at `0x02073680` (`DAT_0202bb04`, index 0..0xB5). Read by `Narration_Question_Router` (0x0202B9D0). Preamble entries (leading `␤␤` positioning) are excluded — only content VAs are translated. |
 | `0x0207CAC0..0x0207E70C` | 224 | Item descriptions | 14 chars, 6 lines | Shop screen 14 chars, inventory 15 chars — use 14 for both. |
 | `0x0207EF70..0x0207FCEC` | 89 | Memo / character info | 32 chars, 8 lines | Bottom screen memo notebook. No pointer table — reached by script parser only. |
-| `0x02080118..0x02080650` | 62 | Schedule events | Skip (preserve formatting) | Calendar grid entries from 3 Ghidra-verified tables: character events (`0x0207FF64`, 50 ptrs), band events (`0x0207FD58`, 5 ptrs), fixed DATs (6 ptrs). 61 table VAs + 1 script-only. |
-| `0x02082728..0x02083A58` | 184 | Job data + listings + constraints | 28 chars, 8 lines | Job table at `0x02082218` (54 entries × 0x18, fields +0x00/+0x10/+0x14 = 169 VAs). Also: status templates (`0x02081860`, 5), menu options (`0x02081854`, 3), day names (`0x020818A4`, 7), constraint msgs (6). |
-| `0x02084000..0x020E3FFF` | 5,228 | Main game dialog | 38 chars, 3 lines (default) | Conversations, events, phone calls, work scenes. Oracle has 6,165 entries; 937 excluded (116 CMD-prefix dupes, ~820 noise/data at conf 1-2, ~30 tiny fragments). Reached by script parser only (no pointer table). |
-| `0x020E42A4..0x020E4500` | 9 | Question bubbles | 16 chars, 2-3 lines | Multiple-choice overlay (54-entry table at `0x020E41C0`). Entries with CMD 0x0B prefix (2 of 9) limited to 2 lines |
-| `0x020E913C..0x020EADEF` | 18 | System / character input | 38 (default) | 3 name prompts (0x020E913C) + 15 reactions (0x020EA9B3). 82 oracle entries excluded: hiragana/katakana input grids + data fragments. |
+| `0x02080118..0x02080650` | 63 | Schedule events | Skip (preserve formatting) | Calendar grid entries from 3 Ghidra-verified tables: character events (`0x0207FF64`, 50 ptrs), band events (`0x0207FD58`, 5 ptrs), fixed DATs (6 ptrs). |
+| `0x02082728..0x02083A58` | 192 | Job data + listings + constraints | 28 chars, 8 lines | Job table at `0x02082218` (54 entries × 0x18, fields +0x00/+0x10/+0x14 = 169 VAs). Also: status templates (`0x02081860`, 5), menu options (`0x02081854`, 3), day names (`0x020818A4`, 7), constraint msgs (6). |
+| `0x02084000..0x020E3FFF` | 5,824 | Main game dialog | 38 chars, 3 lines (default) | Conversations, events, phone calls, work scenes. Includes CMD-prefix and glyph-start variants of the same messages. Reached by script parser only (no pointer table). |
+| `0x020E42A4..0x020E4500` | 11 (9 unique) | Question bubbles | 16 chars, 2-3 lines | Multiple-choice overlay (54-entry table at `0x020E41C0`). 2 questions have CMD-prefix + glyph-start VA pairs. Entries with CMD 0x0B prefix limited to 2 lines. |
+| `0x020E913C..0x020EADEF` | 18 | System / character input | 38 (default) | 3 name prompts (0x020E913C) + 15 reactions (0x020EA9B3). |
 
 #### FUN_020355a4 — stats display (0x020355A4)
 
