@@ -312,7 +312,7 @@ def main() -> int:
     # These were recorded by breakpoint tracing during actual gameplay —
     # they're 100% real text stream positions within scripts.
     gameplay_targets: set[int] = set()
-    TRANSLATED_TSV = ROOT / "translation_data" / "translated_clean_unified.tsv"
+    TRANSLATED_TSV = ROOT / "translation_data" / "translated_script.tsv"
     if TRANSLATED_TSV.is_file():
         for ln in TRANSLATED_TSV.read_text(encoding="utf-8").splitlines()[1:]:
             parts = ln.split("\t")

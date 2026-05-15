@@ -430,7 +430,7 @@ def relocate() -> int:
     # Build msg_by_va: ram_va -> {n_bytes, english}
     _, map_rows     = parse_tsv(SCRIPT_MAP)
     _, wrapped_rows = parse_tsv(WRAPPED_TSV)
-    CLEAN_TSV = ROOT / "translation_data" / "translated_clean_unified.tsv"
+    CLEAN_TSV = ROOT / "translation_data" / "translated_script.tsv"
     _, clean_rows   = parse_tsv(CLEAN_TSV)
     map_by_va     = {int(r["ram_va"], 16): int(r["n_bytes"]) for r in map_rows
                      if r.get("n_bytes", "").strip()}
@@ -632,7 +632,7 @@ def relocate() -> int:
               f"(of {NARR_TABLE_LEN} total)")
 
     # ── Missing-VA remap propagation ──────────────────────────────
-    # The translated_clean_unified.tsv may have entries that aren't in the
+    # The translated_script.tsv may have entries that aren't in the
     # oracle (and thus not in the remap).  Two cases:
     #   1. Entries with dup_of_va — identical JP bytes at another location.
     #   2. Entries that are CMD-prefix variants of an oracle entry (the

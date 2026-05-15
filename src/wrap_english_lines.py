@@ -59,7 +59,7 @@ def _find_root(start: Path) -> Path:
 
 
 ROOT       = _find_root(Path(__file__).resolve().parents[1])
-DEFAULT_IN  = ROOT / "translation_data" / "translated_clean_unified.tsv"
+DEFAULT_IN  = ROOT / "translation_data" / "translated_script.tsv"
 DEFAULT_OUT = ROOT / "translation_data" / "translated_wrapped.tsv"
 
 # Location-info bubble VAs — Ghidra-verified from ROM pointer tables.
