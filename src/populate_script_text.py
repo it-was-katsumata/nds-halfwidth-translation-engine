@@ -4,7 +4,7 @@ Reads ``translation_data/script_map.tsv`` (metadata skeleton with empty
 ``decoded`` and ``english`` columns), decodes each entry's JP text from
 the ROM using the script decoder, and writes the result.
 
-If ``translated_clean_unified.tsv`` already exists, existing ``english``
+If ``translated_script.tsv`` already exists, existing ``english``
 translations are preserved — only the ``decoded`` column is regenerated
 from ROM.  This lets the script be re-run safely after updating the
 skeleton (e.g. after adding new entries discovered via the oracle).
@@ -21,7 +21,7 @@ Inputs
 
 Output
 ------
-``translation_data/translated_clean_unified.tsv`` — working file for
+``translation_data/translated_script.tsv`` — working file for
 translators, with ``decoded`` populated from ROM and ``english`` either
 preserved from prior runs or left empty for new entries.
 """
@@ -49,7 +49,7 @@ ROOT = _find_root(Path(__file__).resolve().parents[1])
 ROM_PATH = ROOT / "roms" / "YNAJA4_00.nds"
 ENC_TSV = ROOT / "docs" / "user_encoding.tsv"
 SKELETON = ROOT / "translation_data" / "script_map.tsv"
-OUTPUT = ROOT / "translation_data" / "translated_clean_unified.tsv"
+OUTPUT = ROOT / "translation_data" / "translated_script.tsv"
 
 ARM9_ROM_OFF = 0x4000
 ARM9_RAM_BASE = 0x02000000

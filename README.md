@@ -43,14 +43,14 @@ python src/populate_script_text.py
 ```
 
 **Input:** `roms/YNAJA4_00.nds` + `translation_data/script_map.tsv` (6,850 text entries)
-**Output:** `translation_data/translated_clean_unified.tsv` with the `decoded` column filled from ROM
+**Output:** `translation_data/translated_script.tsv` with the `decoded` column filled from ROM
 
-If `translated_clean_unified.tsv` already exists, existing `english`
+If `translated_script.tsv` already exists, existing `english`
 translations are preserved — only the `decoded` column is regenerated.
 
 ### Step 2: Translate
 
-Fill in the `english` column of `translation_data/translated_clean_unified.tsv`.
+Fill in the `english` column of `translation_data/translated_script.tsv`.
 
 **Important — dynamic placeholders:** Some entries contain placeholders that
 the game engine replaces with dynamic values at runtime. These MUST be
@@ -74,7 +74,7 @@ If a placeholder is removed, the dynamic value will not appear in-game.
 python src/wrap_english_lines.py
 ```
 
-**Input:** `translation_data/translated_clean_unified.tsv`
+**Input:** `translation_data/translated_script.tsv`
 **Output:** `translation_data/translated_wrapped.tsv`
 
 Applies VA-aware line wrapping — each text range gets the correct width

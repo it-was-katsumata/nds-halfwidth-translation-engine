@@ -43,7 +43,7 @@ def _find_root(start: Path) -> Path:
 ROOT = _find_root(Path(__file__).resolve().parents[1])
 ROM_PATH      = ROOT / "roms" / "YNAJA4_00.nds"
 ENC_TSV       = ROOT / "docs" / "user_encoding.tsv"
-TRANSLATED    = ROOT / "translation_data" / "translated_clean_unified.tsv"
+TRANSLATED    = ROOT / "translation_data" / "translated_script.tsv"
 V3_TSV        = ROOT / "translation_data" / "static_strings_all_v3.tsv"
 OUT_MODEL     = ROOT / "translation_data" / "glyph_trigram_model.json"
 OUT_SCORED    = ROOT / "translation_data" / "scored_v6.tsv"
