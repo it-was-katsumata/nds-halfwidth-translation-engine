@@ -87,6 +87,50 @@ LOCATION_BUBBLE_VAS: frozenset[str] = frozenset({
     "0x02066b60", "0x02066b70", "0x02066b80", "0x02066ba0",
 })
 
+# Schedule grid description VAs — Ghidra-verified from job table pointers.
+# These entries render in the 26-char schedule grid (FUN_02037d24) and must
+# be word-wrapped at 26 halfwidth chars.
+#
+# Source: job table at 0x02082218 (54 entries x 0x18)
+#         Field +0x14 (param_1=0): schedule descriptions v1 (54 ptrs)
+#         Field +0x10 (param_1=1): schedule descriptions v2 (54 ptrs)
+#
+# Verified via Job_Text_Lookup (FUN_0203cc98) decompilation in Ghidra.
+# The SAME table has job NAMES at +0x00 — those are inserted into dialog
+# via CMD 0x05 at 38-char width and must NOT be wrapped at 26.
+# Zero overlap between the two sets.
+JOB_SCHEDULE_VAS: frozenset[str] = frozenset({
+    # Field +0x14: schedule descriptions v1 (54 entries)
+    "0x02082a48", "0x02082a84", "0x02082a98", "0x02082aac",
+    "0x02082b6c", "0x02082b84", "0x02082bb4", "0x02082bcc",
+    "0x02082be4", "0x02082bfc", "0x02082c14", "0x02082c2c",
+    "0x02082c44", "0x02082c5c", "0x02082c74", "0x02082c90",
+    "0x02082cac", "0x02082cc8", "0x02082d1c", "0x02082d38",
+    "0x02082d54", "0x02082d70", "0x02082d8c", "0x02082da8",
+    "0x02082dc4", "0x02082de0", "0x02082dfc", "0x02082e18",
+    "0x02082e34", "0x02082e50", "0x02082e6c", "0x02082e88",
+    "0x02082ea4", "0x02082ec0", "0x02082edc", "0x02082ef8",
+    "0x02082f14", "0x02082f30", "0x02082f4c", "0x02082f6c",
+    "0x02082f8c", "0x02082fac", "0x02082fcc", "0x02082fec",
+    # Field +0x10: schedule descriptions v2 (54 entries)
+    "0x0208300c", "0x0208302c", "0x0208304c", "0x0208306c",
+    "0x0208308c", "0x020830ac", "0x020830cc", "0x020830ec",
+    "0x0208310c", "0x0208312c", "0x0208314c", "0x0208316c",
+    "0x0208318c", "0x020831ac", "0x020831cc", "0x020831ec",
+    "0x0208320c", "0x0208322c", "0x0208324c", "0x0208326c",
+    "0x0208328c", "0x020832ac", "0x020832cc", "0x020832ec",
+    "0x0208330c", "0x0208332c", "0x0208334c", "0x0208336c",
+    "0x0208338c", "0x020833ac", "0x020833f0", "0x02083414",
+    "0x0208345c", "0x02083480", "0x020834a4", "0x020834c8",
+    "0x020834ec", "0x02083510", "0x02083534", "0x02083558",
+    "0x0208357c", "0x020835a0", "0x02083630", "0x02083654",
+    "0x02083678", "0x0208369c", "0x020836c0", "0x020836e4",
+    "0x02083730", "0x02083758", "0x02083780", "0x020837a8",
+    "0x020837d0", "0x020837f8", "0x02083820", "0x02083848",
+    "0x02083870", "0x02083898", "0x020838c0", "0x020838e8",
+    "0x02083910", "0x02083938", "0x02083960", "0x02083988",
+})
+
 
 def normalise_newlines(text: str) -> str:
     """Collapse all newline/break encodings down to ``\\n``."""
@@ -253,19 +297,29 @@ def main() -> int:
             parts[i_en] = wrapped
             out_lines.append("\t".join(parts))
             continue
-        elif va_str.startswith("0x02080"):
-            # Schedule system: preserve formatting, no reflow.
-            # The grid compositor (FUN_02037d24) adds '\n' after each
-            # entry's null terminator automatically — do NOT add
-            # trailing ␤ here or it creates double newlines.
-            wrapped = old_en
-            parts[i_en] = wrapped
+        elif va_str.startswith("0x02080") or va_str in JOB_SCHEDULE_VAS:
+            # Schedule grid entries: 26-char grid via FUN_02037d24.
+            # Includes 0x02080xxx (character/band/fixed events) and
+            # job descriptions from table +0x10/+0x14 (JOB_SCHEDULE_VAS).
+            # Word-wrap preserving existing ␤ (rent trailing ␤, etc.).
+            wrapped, truncated = wrap_preserve_breaks(old_en, 26, max_lines=3)
+            if truncated:
+                n_truncated += 1
+                text_norm = old_en.replace("␤", "\n")
+                total_lines = sum(len(wrap_line(seg, 26))
+                                  for seg in text_norm.split("\n") if seg.strip())
+                truncated_examples.append((va_str, 3, total_lines, old_en[:60]))
+            wrapped_tsv = wrapped.replace("\n", "␤")
+            if wrapped_tsv != old_en:
+                n_changed += 1
+            parts[i_en] = wrapped_tsv
             out_lines.append("\t".join(parts))
             continue
         elif va_str >= "0x02074a" and va_str < "0x020795":
             # Narration + emails: re-wrapped by relocate_script at width 34
             width = 34
         elif va_str.startswith("0x02083"):
+            # Job help text, constraints, menu options (not in JOB_SCHEDULE_VAS)
             width = 28
         elif va_str >= "0x0207ca" and va_str < "0x0207ef":
             # Item descriptions: narrow text area (14 on shop, 15 on inventory)
@@ -278,7 +332,7 @@ def main() -> int:
         elif va_str >= "0x0207ca" and va_str < "0x0207ef":
             max_lines = 6  # item descriptions
         elif va_str.startswith("0x02083") or (va_str >= "0x0207ef" and va_str < "0x02080"):
-            max_lines = 8  # notebook/memo
+            max_lines = 8  # job help/constraints/menu / memo
         else:
             max_lines = 3  # dialog
         wrapped, truncated = wrap_english(old_en, width, max_lines,
