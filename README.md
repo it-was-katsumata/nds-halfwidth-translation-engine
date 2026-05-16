@@ -68,6 +68,16 @@ preserved exactly in the English translation:
 
 If a placeholder is removed, the dynamic value will not appear in-game.
 
+**Never place text directly after a placeholder without a space.** Some
+dynamic values include trailing spaces at runtime. Writing `[NAME]'s` or
+`[MONEY]yen` will produce visible gaps or broken wrapping. Always ensure
+a space or line break follows every placeholder.
+
+**Account for dynamic value length.** Placeholders expand to
+variable-length text at runtime. Job names inserted by `[NAME]` can be
+long. Keep surrounding text short enough that the longest possible
+expansion still fits within the screen width.
+
 ### Step 3: Wrap English text
 
 ```bash
@@ -85,12 +95,12 @@ for its game screen:
 | Dialog (default) | 38 chars | 3 |
 | Question bubbles | 16 chars | 3 |
 | Item descriptions | 14 chars | 6 |
-| Job listings / notebook | 28 chars | 8 |
+| Schedule grid | 26 chars | 3 |
+| Job listings / help | 28 chars | 8 |
 | Memo (bottom screen) | 32 chars | 8 |
 | Narration / emails | 34 chars | 9 |
 | Location info (bubble) | 15 chars | 6 |
 | Location names | preserved | — |
-| Schedule events | preserved | preserved |
 
 Truncation warnings are printed for any entry that exceeds its max lines.
 
@@ -147,6 +157,21 @@ changed through the text hook system:
 
 Translating these would require editing the R00 graphics files directly.
 See [docs/ram_map.md](docs/ram_map.md) for details.
+
+## Hardware testing
+
+The patched ROM has been tested on a Nintendo 3DS using TWiLight Menu++
+with the following settings:
+
+**Maximum constraint** (proves logic under hardware bottleneck):
+VRAM Mode: Original, CPU Speed: NTR (67 MHz), Card Read DMA: Off.
+
+**Timing verification** (realistic play conditions):
+VRAM Mode: Original, CPU Speed: NTR, Card Read DMA: On,
+Async Card Read: On.
+
+Initial scene, location visits, schedule grid, dialog, narration,
+location info bubbles, and card game text all render correctly.
 
 ## License
 
