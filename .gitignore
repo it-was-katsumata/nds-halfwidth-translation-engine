@@ -10,6 +10,7 @@
 !/src/
 !/docs/
 !/translation_data/script_map.tsv
+!/translation_data/sample_translated_script.tsv
 
 # Inside the allowed dirs, still skip Python cruft
 __pycache__/

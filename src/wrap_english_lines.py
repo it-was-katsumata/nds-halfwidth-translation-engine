@@ -220,15 +220,25 @@ def wrap_preserve_breaks(text: str, max_width: int,
     return "\n".join(result), truncated
 
 
+SAMPLE_IN  = ROOT / "translation_data" / "sample_translated_script.tsv"
+SAMPLE_OUT = ROOT / "translation_data" / "sample_wrapped.tsv"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--input",  type=Path, default=DEFAULT_IN)
     ap.add_argument("--output", type=Path, default=DEFAULT_OUT)
+    ap.add_argument("--sample", action="store_true",
+                    help="Use the sample translation file instead of the full one.")
     ap.add_argument("--max-width", type=int, default=38,
                     help="Max chars per rendered line (default 38).")
     ap.add_argument("--report-over", type=int, default=32,
                     help="Warn if any output line exceeds this many chars.")
     args = ap.parse_args()
+
+    if args.sample:
+        args.input = SAMPLE_IN
+        args.output = SAMPLE_OUT
 
     if not args.input.is_file():
         print(f"ERROR: {args.input} not found"); return 1
