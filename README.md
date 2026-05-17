@@ -8,6 +8,15 @@ This repository contains reverse-engineering tools and translation scripts. It d
 
 To use these tools, you must provide your own legally dumped copy of the game. We do not support or condone piracy.
 
+## Demo
+
+Gameplay footage from the patched ROM running on DeSmuME. Covers the
+intro sequence, dining, work shifts, calendar, job hunting, shopping,
+meeting characters, side jobs, sevens card game, interviews, and
+location info screens.
+
+[Watch demo gameplay (docs/demo_gameplay.mp4)](docs/demo_gameplay.mp4)
+
 ## Overview
 
 The game uses custom script bytecode with a tile-based text encoding system.
