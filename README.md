@@ -145,6 +145,21 @@ Runs 22 static checks. Exit 0 on success.
 python src/wrap_english_lines.py && python src/relocate_script.py && python src/build_boot_hook.py && python src/build_patched_rom.py && python src/verify_patched_rom.py
 ```
 
+### Sample build (no translation work needed)
+
+To try the patch with a small set of pre-translated early game screens:
+
+```bash
+python src/wrap_english_lines.py --sample && python src/relocate_script.py --sample && python src/build_boot_hook.py && python src/build_patched_rom.py && python src/verify_patched_rom.py
+```
+
+This uses `translation_data/sample_translated_script.tsv` (49 entries
+covering the intro scene, character names, location info, questions,
+job listings, and job help text) to produce a playable patched ROM
+without requiring a full translation file. The sample is included in
+the repository for reference and to validate the pipeline works
+end-to-end with a fresh ROM.
+
 ## Known untranslatable elements
 
 Some on-screen text is pre-rendered into graphics tilesets and cannot be

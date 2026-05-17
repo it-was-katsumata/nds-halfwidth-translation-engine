@@ -444,11 +444,18 @@ def find_bogus_msg_starts(region_bytes: bytes, msg_n_by_offset: dict[int, int],
 # Main entry
 # ---------------------------------------------------------------------------
 
-def relocate() -> int:
+SAMPLE_WRAPPED = ROOT / "translation_data" / "sample_wrapped.tsv"
+SAMPLE_CLEAN   = ROOT / "translation_data" / "sample_translated_script.tsv"
+
+
+def relocate(sample: bool = False) -> int:
+    wrapped_tsv = SAMPLE_WRAPPED if sample else WRAPPED_TSV
+    clean_tsv   = SAMPLE_CLEAN   if sample else (ROOT / "translation_data" / "translated_script.tsv")
+
     if not ROM_PATH.is_file():
         print(f"ERROR: {ROM_PATH} not found"); return 1
-    if not WRAPPED_TSV.is_file():
-        print(f"ERROR: {WRAPPED_TSV} not found -- run wrap_english_lines.py first"); return 1
+    if not wrapped_tsv.is_file():
+        print(f"ERROR: {wrapped_tsv} not found -- run wrap_english_lines.py first"); return 1
     if not SCRIPT_MAP.is_file():
         print(f"ERROR: {SCRIPT_MAP} not found"); return 1
 
@@ -459,9 +466,8 @@ def relocate() -> int:
 
     # Build msg_by_va: ram_va -> {n_bytes, english}
     _, map_rows     = parse_tsv(SCRIPT_MAP)
-    _, wrapped_rows = parse_tsv(WRAPPED_TSV)
-    CLEAN_TSV = ROOT / "translation_data" / "translated_script.tsv"
-    _, clean_rows   = parse_tsv(CLEAN_TSV)
+    _, wrapped_rows = parse_tsv(wrapped_tsv)
+    _, clean_rows   = parse_tsv(clean_tsv)
     map_by_va     = {int(r["ram_va"], 16): int(r["n_bytes"]) for r in map_rows
                      if r.get("n_bytes", "").strip()}
     wrapped_by_va = {int(r["ram_va"], 16): r.get("english", "") for r in wrapped_rows}
@@ -989,8 +995,10 @@ def relocate() -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.parse_args()
-    return relocate()
+    ap.add_argument("--sample", action="store_true",
+                    help="Use the sample translation file for a demo build.")
+    args = ap.parse_args()
+    return relocate(sample=args.sample)
 
 
 if __name__ == "__main__":
