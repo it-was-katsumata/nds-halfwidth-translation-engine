@@ -73,17 +73,30 @@ ASCII_FALLBACKS = {
     "ā": "a", "ē": "e", "ī": "i", "ō": "o", "ū": "u",
     "Á": "A", "É": "E", "Í": "I", "Ó": "O", "Ú": "U",
     "□": "?",
-    "♪": "~", "♫": "~", "♥": "~", "♡": "~",
-    "★": "*", "☆": "*",
+    "♫": "~", "♡": "~",
     "♀": "F", "♂": "M",
     "\U0001F322": "'",
     "　": " ",
 }
 
 
-def load_ascii_inv() -> dict[str, int]:
-    """char -> Group A page 0 cell byte (mirrors inject_translations.py)."""
-    inv: dict[str, int] = {}
+def load_ascii_inv() -> dict[str, int | tuple[int, int]]:
+    """char -> cell byte (page 0x90) or (page, cell) tuple for other pages.
+
+    Page 0x90 characters encode as a single cell byte (the leading 0x90
+    page select is emitted once at the start of encode_english).  Characters
+    on other pages encode as a two-byte (page_select, cell) pair.
+    """
+    # Special symbols on non-0x90 pages (Ghidra-verified from encoding table)
+    MULTI_PAGE_CHARS: dict[str, tuple[int, int]] = {
+        "♥": (0x97, 0x3B),
+        "♪": (0x93, 0x84),
+        "☆": (0x94, 0x10),
+        "★": (0x9B, 0x3E),
+        "◎": (0x9B, 0x40),
+    }
+
+    inv: dict[str, int | tuple[int, int]] = {}
     for ln in ENC_TSV.read_text(encoding="utf-8").splitlines():
         parts = ln.split("\t")
         if len(parts) < 2 or not parts[0].startswith("0x9"):
@@ -97,6 +110,11 @@ def load_ascii_inv() -> dict[str, int]:
             continue
         cell_byte = int(cell.split(".")[1], 16)
         inv.setdefault(raw, cell_byte)
+
+    # Add multi-page characters (these override any page-0x90 fallback)
+    for ch, page_cell in MULTI_PAGE_CHARS.items():
+        inv[ch] = page_cell
+
     return inv
 
 
@@ -154,12 +172,24 @@ def encode_english(text: str, inv: dict[str, int],
             i += 1
             continue
         if ch in inv:
-            out.append(inv[ch])
+            val = inv[ch]
+            if isinstance(val, tuple):
+                out.append(val[0])   # page select
+                out.append(val[1])   # cell byte
+                out.append(0x90)     # restore page 0x90 for following ASCII
+            else:
+                out.append(val)
             i += 1
             continue
         sub = ASCII_FALLBACKS.get(ch)
         if sub and sub in inv:
-            out.append(inv[sub])
+            val = inv[sub]
+            if isinstance(val, tuple):
+                out.append(val[0])
+                out.append(val[1])
+                out.append(0x90)
+            else:
+                out.append(val)
             i += 1
             continue
         unmapped.append(ch)
