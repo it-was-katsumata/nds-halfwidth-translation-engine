@@ -25,6 +25,9 @@ from lzss_compress import compress_with_header
 BASE = 0x02000000
 ST0_TABLE = 0x020E40F0
 ST1_TABLE = 0x020E8CA0
+LOC_COM_TABLE = 0x020DE024
+OSYARE_TABLE = 0x020E6094
+OSYARE_ENTRIES = 1396
 FONT_PATH = "C:/Windows/Fonts/arial.ttf"
 
 
@@ -305,6 +308,303 @@ def patch_st0(rom, arm9, orig_rom):
     print(f"  st0.R00: {len(orig_st0)} -> {len(new_st0)} bytes")
 
 
+# ── osyare.R00: fashion menu (embedded labels in 806-tile ANCG) ─────
+
+OSYARE_BUTTONS = [
+    (128, "Finish"),
+    (224, "Clothes"),
+    (320, "Makeup"),
+    (416, "Hair"),
+]
+
+
+def patch_osyare(rom, arm9, orig_rom):
+    """Patch osyare.R00 fashion menu buttons embedded in the large ANCG.
+
+    Unlike loc_com, these buttons share 終了 text across all blocks,
+    so per-pixel background detection fails. Use index-based clearing
+    instead (clear all text-stroke indices, preserve only frame/gradient).
+    """
+    orig_arm9 = orig_rom.arm9
+    orig_data = orig_rom.getFileByName("bmp/osyare.R00")
+    entries = [read_chunk_entry(orig_arm9, OSYARE_TABLE, i)
+               for i in range(OSYARE_ENTRIES)]
+
+    # Chunk 4 is the 806-tile ANCG
+    c4_o, c4_s = entries[4]
+    ancg, _ = decode_lzss_blob(bytes(orig_data[c4_o : c4_o + c4_s]))
+    tile_bytes = bytearray(ancg[8:])
+    ancg_header = ancg[:8]
+
+    # Osyare buttons are 64x96 px (8 tiles wide x 12 tall), NOT 192x32
+    W_TILES, H_TILES = 8, 12
+    W_PX, H_PX = 64, 96
+
+    def osy_to_pixels(block):
+        pixels = [[0] * W_PX for _ in range(H_PX)]
+        for t in range(96):
+            txo = (t % W_TILES) * 8
+            tyo = (t // W_TILES) * 8
+            tile = block[t * 32 : (t + 1) * 32]
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    bi = y * 4 + x // 2
+                    if bi < len(tile):
+                        pixels[tyo + y][txo + x] = tile[bi] & 0xF
+                        pixels[tyo + y][txo + x + 1] = (tile[bi] >> 4) & 0xF
+        return pixels
+
+    def osy_from_pixels(pixels):
+        out = bytearray(96 * 32)
+        for t in range(96):
+            txo = (t % W_TILES) * 8
+            tyo = (t // W_TILES) * 8
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    bi = y * 4 + x // 2
+                    lo = pixels[tyo + y][txo + x] & 0xF
+                    hi = pixels[tyo + y][txo + x + 1] & 0xF
+                    out[t * 32 + bi] = lo | (hi << 4)
+        return bytes(out)
+
+    # Per-pixel background across 4 buttons (correct layout now)
+    from collections import Counter
+    all_px = [osy_to_pixels(tile_bytes[s * 32 : (s + 96) * 32])
+              for s, _ in OSYARE_BUTTONS]
+    bg = [[0] * W_PX for _ in range(H_PX)]
+    for y in range(H_PX):
+        for x in range(W_PX):
+            vals = [px[y][x] for px in all_px]
+            bg[y][x] = Counter(vals).most_common(1)[0][0]
+
+    for btn_start, text in OSYARE_BUTTONS:
+        block = bytes(tile_bytes[btn_start * 32 : (btn_start + 96) * 32])
+        pixels = osy_to_pixels(block)
+
+        # Per-pixel clearing: replace kanji with background, keep shape
+        for y in range(H_PX):
+            for x in range(W_PX):
+                if pixels[y][x] == 0:
+                    continue
+                if pixels[y][x] != bg[y][x]:
+                    pixels[y][x] = bg[y][x]
+
+        # Render English text centered on the 64x96 button
+        f = ImageFont.truetype(FONT_PATH, 14)
+        bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
+        tw, th = bb[2] - bb[0], bb[3] - bb[1]
+        tx = (W_PX - tw) // 2 - bb[0]
+        ty = (H_PX - th) // 2 - bb[1]
+
+        edge_img = Image.new("L", (W_PX, H_PX), 255)
+        ImageDraw.Draw(edge_img).text((tx, ty), text, fill=0, font=f,
+                                      stroke_width=3, stroke_fill=0)
+        outline_img = Image.new("L", (W_PX, H_PX), 255)
+        ImageDraw.Draw(outline_img).text((tx, ty), text, fill=0, font=f,
+                                         stroke_width=2, stroke_fill=0)
+        fill_img = Image.new("L", (W_PX, H_PX), 255)
+        ImageDraw.Draw(fill_img).text((tx, ty), text, fill=0, font=f)
+
+        for y in range(H_PX):
+            for x in range(W_PX):
+                if pixels[y][x] == 0:
+                    continue
+                if fill_img.getpixel((x, y)) < 128:
+                    pixels[y][x] = 14
+                elif outline_img.getpixel((x, y)) < 128:
+                    pixels[y][x] = 6
+                elif edge_img.getpixel((x, y)) < 128:
+                    pixels[y][x] = 3
+
+        new_block = osy_from_pixels(pixels)
+        tile_bytes[btn_start * 32 : (btn_start + 96) * 32] = new_block
+        print(f"  osyare t{btn_start}: {text}")
+
+    # Recompress and rebuild
+    new_ancg = ancg_header + bytes(tile_bytes)
+    compressed = compress_with_header(new_ancg)
+
+    new_data = bytearray()
+    new_offsets = {}
+    for i in range(OSYARE_ENTRIES):
+        while len(new_data) % 4:
+            new_data.append(0)
+        new_offsets[i] = len(new_data)
+        o, s = entries[i]
+        if i == 4:
+            new_data.extend(compressed)
+        else:
+            new_data.extend(orig_data[o : o + s])
+
+    for i in range(OSYARE_ENTRIES):
+        o, s = entries[i]
+        new_size = len(compressed) if i == 4 else s
+        write_chunk_entry(arm9, OSYARE_TABLE, i, new_offsets[i], new_size)
+
+    rom.setFileByName("bmp/osyare.R00", bytes(new_data))
+    print(f"  osyare.R00: {len(orig_data):,} -> {len(new_data):,} bytes")
+
+
+# ── Generic: ARM9-table R00 files with 96-tile labels ───────────────
+
+def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
+                         table_addr: int, num_entries: int,
+                         labels_tsv: str, tile_count: int = 96,
+                         label_start: int = 0):
+    """Patch an R00 file using its ARM9 chunk table.
+
+    Generic version of patch_st0 — works for any R00 with a chunk table
+    and repeated same-sized ANCG label chunks.
+
+    label_start: first chunk index that is a label (skip header chunks).
+    """
+    import csv
+
+    orig_arm9 = orig_rom.arm9
+    orig_data = orig_rom.getFileByName(filepath)
+    entries = [read_chunk_entry(orig_arm9, table_addr, i) for i in range(num_entries)]
+
+    # Load translations
+    translations = {}
+    tsv_path = Path("translation_data") / labels_tsv
+    with open(tsv_path, encoding="utf-8") as f:
+        reader = csv.DictReader(f, delimiter="\t")
+        for row in reader:
+            translations[int(row["index"])] = row["english"]
+
+    # Find label chunk indices: ANCG with target tile count
+    label_chunk_indices = []
+    all_labels = []
+    for i in range(num_entries):
+        o, s = entries[i]
+        if o + s > len(orig_data) or s < 4:
+            continue
+        try:
+            dec, info = decode_lzss_blob(bytes(orig_data[o : o + s]))
+            if info.get("match") and dec[:4] == b"ANCG":
+                n_tiles = (len(dec) - 8) // 32
+                if n_tiles == tile_count and i >= label_start:
+                    label_chunk_indices.append(i)
+                    all_labels.append(dec)
+        except Exception:
+            pass
+
+    if not all_labels:
+        print(f"  WARNING: no {tile_count}-tile ANCG chunks in {filepath}")
+        return
+
+    # Per-pixel background detection, grouped by button shape.
+    # Short and long buttons have different frames/gradients, so we
+    # compute a separate background map for each shape group.
+    from collections import Counter
+    all_pixels = [st0_tiles_to_pixels(lb[8:]) for lb in all_labels]
+
+    # Group labels by shape (transparent pixel count)
+    shape_groups = {}
+    for li, px in enumerate(all_pixels):
+        n_trans = sum(1 for y in range(32) for x in range(192) if px[y][x] == 0)
+        shape_groups.setdefault(n_trans, []).append(li)
+
+    # Compute per-group background maps
+    label_bg = {}  # label_index -> bg_pixels
+    for shape_key, group_indices in shape_groups.items():
+        group_px = [all_pixels[i] for i in group_indices]
+        bg = [[0] * 192 for _ in range(32)]
+        for y in range(32):
+            for x in range(192):
+                vals = [px[y][x] for px in group_px]
+                bg[y][x] = Counter(vals).most_common(1)[0][0]
+        for li in group_indices:
+            label_bg[li] = bg
+
+    def render_button(text, orig_ancg_data, label_index):
+        """Render English text onto original button, preserving gradient BG.
+
+        Uses per-pixel background map (grouped by button shape): only
+        pixels that differ from the group mode get cleared. Preserves
+        the gradient, decorations, and button shape perfectly.
+        """
+        pixels = st0_tiles_to_pixels(orig_ancg_data[8:])
+        bg = label_bg[label_index]
+
+        # Replace only kanji pixels with the background value.
+        # KEEP original transparent pixels (idx 0) to preserve button shape.
+        for y in range(32):
+            for x in range(192):
+                if pixels[y][x] == 0:
+                    continue  # preserve button boundary
+                if pixels[y][x] != bg[y][x]:
+                    pixels[y][x] = bg[y][x]
+
+        f = ImageFont.truetype(FONT_PATH, 14)
+        bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
+        tw, th = bb[2] - bb[0], bb[3] - bb[1]
+        tx = (128 - tw) // 2
+        ty = (32 - th) // 2 - bb[1]
+
+        # Thinner layers for smaller font
+        edge_img = Image.new("L", (128, 32), 255)
+        ImageDraw.Draw(edge_img).text((tx, ty), text, fill=0, font=f,
+                                      stroke_width=3, stroke_fill=0)
+        outline_img = Image.new("L", (128, 32), 255)
+        ImageDraw.Draw(outline_img).text((tx, ty), text, fill=0, font=f,
+                                         stroke_width=2, stroke_fill=0)
+        fill_img = Image.new("L", (128, 32), 255)
+        ImageDraw.Draw(fill_img).text((tx, ty), text, fill=0, font=f)
+
+        text_x_start = 32
+        for y in range(32):
+            for x in range(128):
+                bx = text_x_start + x
+                if bx >= 192:
+                    continue
+                if pixels[y][bx] == 0:
+                    continue
+                if fill_img.getpixel((x, y)) < 128:
+                    pixels[y][bx] = 14
+                elif outline_img.getpixel((x, y)) < 128:
+                    pixels[y][bx] = 6
+                elif edge_img.getpixel((x, y)) < 128:
+                    pixels[y][bx] = 3
+        return pixels
+
+    # Render and compress each label
+    new_chunks = {}
+    for label_idx, chunk_idx in enumerate(label_chunk_indices):
+        text = translations.get(label_idx, None)
+        if text is None:
+            continue
+        pixels = render_button(text, all_labels[label_idx], label_idx)
+        tile_data = st0_pixels_to_tiles(pixels)
+        new_ancg = all_labels[label_idx][:8] + tile_data
+        new_chunks[chunk_idx] = compress_with_header(new_ancg)
+        if label_idx < 5 or label_idx >= len(label_chunk_indices) - 2:
+            print(f"  {filepath} [{label_idx:3d}]: {text}")
+        elif label_idx == 5:
+            print(f"  {filepath}  ... ({len(translations)} labels total)")
+
+    # Rebuild file with ARM9 table update
+    new_data = bytearray()
+    new_offsets = {}
+    for i in range(num_entries):
+        while len(new_data) % 4:
+            new_data.append(0)
+        new_offsets[i] = len(new_data)
+        o, s = entries[i]
+        if i in new_chunks:
+            new_data.extend(new_chunks[i])
+        else:
+            new_data.extend(orig_data[o : o + s])
+
+    for i in range(num_entries):
+        o, s = entries[i]
+        new_size = len(new_chunks[i]) if i in new_chunks else s
+        write_chunk_entry(arm9, table_addr, i, new_offsets[i], new_size)
+
+    rom.setFileByName(filepath, bytes(new_data))
+    print(f"  {filepath}: {len(orig_data):,} -> {len(new_data):,} bytes")
+
+
 # ── Main ────────────────────────────────────────────────────────────
 
 def main() -> int:
@@ -323,6 +623,14 @@ def main() -> int:
 
     print("\nPatching st0.R00 (quiz answers)...")
     patch_st0(rom, arm9, orig_rom)
+
+    print("\nPatching osyare.R00 (fashion menu)...")
+    patch_osyare(rom, arm9, orig_rom)
+
+    print("\nPatching loc_com.R00 (location buttons)...")
+    patch_r00_with_table(rom, arm9, orig_rom, "bmp/loc_com.R00",
+                         LOC_COM_TABLE, 111, "loc_com_labels.tsv",
+                         tile_count=96, label_start=4)
 
     rom.arm9 = bytes(arm9)
     rb = rom.save()
