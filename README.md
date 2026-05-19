@@ -140,7 +140,29 @@ python src/build_patched_rom.py
 **Input:** `roms/YNAJA4_00.nds`, `translation_data/boot_hook.bin`, `script_en.bin`, `script_msg_remap.bin`, `ptr_table_patches.bin`
 **Output:** `roms/YNAJA4_00_patched.nds`
 
-### Step 7: Verify
+### Step 7: Translate R00 graphics
+
+```bash
+python src/investigation/translate_r00_graphics.py
+```
+
+**Input:** `roms/YNAJA4_00_patched.nds` (from step 6), `roms/YNAJA4_00.nds` (original)
+**Output:** `roms/YNAJA4_00_patched.nds` (updated in place)
+
+Replaces pre-rendered Japanese button graphics with English equivalents
+in two NitroFS R00 files:
+
+| File | Elements | Labels |
+|------|----------|--------|
+| `bmp/st1.R00` | Character creation | Hair, Color, Fit, Color, Face, Skin |
+| `bmp/st0.R00` | Quiz answer buttons | Work, Play, Neither, Study, Sports, etc. (19 labels) |
+
+Each R00 file contains LZSS-compressed ANCG tile chunks indexed by an ARM9
+chunk table. The script decompresses the original tiles, renders English
+text using palette-matched 4bpp indices, recompresses, and updates the ARM9
+chunk table offsets so the game can locate the new data.
+
+### Step 8: Verify
 
 ```bash
 python src/verify_patched_rom.py
@@ -148,10 +170,10 @@ python src/verify_patched_rom.py
 
 Runs 22 static checks. Exit 0 on success.
 
-### Quick build (steps 3-7 in one go)
+### Quick build (steps 3-8 in one go)
 
 ```bash
-python src/wrap_english_lines.py && python src/relocate_script.py && python src/build_boot_hook.py && python src/build_patched_rom.py && python src/verify_patched_rom.py
+python src/wrap_english_lines.py && python src/relocate_script.py && python src/build_boot_hook.py && python src/build_patched_rom.py && python src/investigation/translate_r00_graphics.py && python src/verify_patched_rom.py
 ```
 
 ### Sample build (no translation work needed)
@@ -159,7 +181,7 @@ python src/wrap_english_lines.py && python src/relocate_script.py && python src/
 To try the patch with a small set of pre-translated early game screens:
 
 ```bash
-python src/wrap_english_lines.py --sample && python src/relocate_script.py --sample && python src/build_boot_hook.py && python src/build_patched_rom.py && python src/verify_patched_rom.py
+python src/wrap_english_lines.py --sample && python src/relocate_script.py --sample && python src/build_boot_hook.py && python src/build_patched_rom.py && python src/investigation/translate_r00_graphics.py && python src/verify_patched_rom.py
 ```
 
 This uses `translation_data/sample_translated_script.tsv` (49 entries
@@ -169,18 +191,29 @@ without requiring a full translation file. The sample is included in
 the repository for reference and to validate the pipeline works
 end-to-end with a fresh ROM.
 
+## Translated graphics
+
+Some on-screen text is pre-rendered into 4bpp tile graphics inside
+NitroFS R00 files and bypasses the text hook system. Step 7 replaces
+these with English equivalents by editing the tile data directly:
+
+| Screen | File | Labels translated |
+|--------|------|-------------------|
+| Character creation | `bmp/st1.R00` | Hair, Color, Fit, Color, Face, Skin |
+| Quiz answers | `bmp/st0.R00` | 19 answer buttons (Work, Play, Neither, etc.) |
+
 ## Known untranslatable elements
 
-Some on-screen text is pre-rendered into graphics tilesets and cannot be
-changed through the text hook system:
+The following on-screen text is pre-rendered into graphics and is not
+yet translated:
 
 - Calendar HUD ("1ヶ月目 01日(金) PM 08:00")
 - Title screen menu buttons
-- Field labels and quiz answer buttons
+- Character creation Back/OK buttons (complex multi-element sprites)
 - Price/balance displays ("所持金", "利用料金")
 
-Translating these would require editing the R00 graphics files directly.
-See [docs/ram_map.md](docs/ram_map.md) for details.
+See [docs/ram_map.md](docs/ram_map.md) for details on the R00 format and
+ARM9 chunk tables.
 
 ## Hardware testing
 

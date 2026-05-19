@@ -507,6 +507,55 @@ pointers, each used by different rendering paths:
    Known instances: 0x0208BC34→0x0208BC37, 0x0208C63C→0x0208C63F. Both the
    prefix VA and the +3 VA need remap entries.
 
+## R00 graphics chunk tables
+
+Pre-rendered button graphics are stored in NitroFS R00 files as sequences
+of LZSS-compressed chunks (tilemap, ANCG tile data, ANCL palette). The
+game locates chunks within each file via a table of `(u32 offset, u32 size)`
+entries baked into the ARM9 binary. When recompressing a chunk (e.g. after
+editing tile graphics), the table **must** be updated or the game will read
+wrong data and crash.
+
+| File | ARM9 table addr | Entries | ANCG indices | Content |
+|------|----------------|---------|--------------|---------|
+| `bmp/st1.R00` | `0x020E8CA0` | 3 | 1 | Character creation labels (Hair, Color, Fit, etc.) |
+| `bmp/st0.R00` | `0x020E40F0` | 26 | 7-25 | Quiz answer buttons (19 labels, 96 tiles each) |
+
+### st1.R00 chunk layout
+
+| Index | Content | Decoded size |
+|-------|---------|-------------|
+| 0 | Tilemap (Konami custom) | 15,616 B |
+| 1 | ANCG — 412 OBJ tiles (4bpp) | 13,192 B |
+| 2 | ANCL — 10 palettes (16 colors each) | 328 B |
+
+Label tile ranges in chunk 1: Hair(192), Color(200), Fit(208), Color(216),
+Face(224), Skin(232). Each label is 4×2 tiles (32×16 px). Single-kanji
+labels (Fit/Face/Skin) have transparent borders that are expanded to white
+for English text readability. Palette 3 (blue) is the active palette.
+
+### st0.R00 chunk layout
+
+| Index | Content | Decoded size |
+|-------|---------|-------------|
+| 0-2 | Tilemap + shared ANCG + ANCL | varies |
+| 3-6 | Frame ANCG + palette variants | varies |
+| 7-25 | 19 quiz answer ANCG chunks | 3,080 B each (96 tiles) |
+
+Each answer chunk contains 96 tiles arranged as 3 sprites × 32 tiles
+(3 × 64×32 px = 192×32 px total). Shared frame tiles (button border)
+are identical across all 19 answers; only the text tiles differ.
+Palette 1 from `bmp/mg_sel.R00` ANCL is the active palette (pink/amber).
+
+### LZSS format
+
+3-byte big-endian decompressed size header followed by bitstream:
+- Control byte ≥ 0: literal run of (ctrl+1) bytes
+- Control byte < 0: backref, length = ((ctrl & 0x7C) >> 2) + 3,
+  distance = ((ctrl & 3) << 8) | next_byte
+
+ARM9 decoder at `0x0201DD44`. Wrapper at `0x0201DDDC` (alloc + decompress).
+
 ## Notes
 
 - **Dump format:** for tools that expect `main_ram_4mb.bin`, the file must be **4,194,304** bytes with **offset 0 = VA `0x02000000`** (not a DeSmuME `.sav` with a 0xC6A0 prefix — that path is `src/inspect_ram_address.py`).
