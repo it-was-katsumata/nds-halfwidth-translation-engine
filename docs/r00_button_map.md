@@ -62,7 +62,7 @@ Single-chunk files embed labels at fixed tile offsets and are marked "?".
 | `mg3.R00` | 127K | `0x020EA17C` (251) | 123 of 64t | 64t | Minigame 3 | TODO |
 | `mg4.R00` | 101K | `0x020EB244` (110) | 45×64t + 9×256t | mixed | Minigame 4 | TODO |
 | `sound.R00` | 112K | `0x02079F74` (32) | 25 of 96t | 96t | Sound menu | TODO |
-| `osyare.R00` | 2.1M | — | 99† of 32t | 32t | Fashion/dressing | TODO |
+| `osyare.R00` | 2.1M | `0x020E6094` (1396) | 4 embedded in 806t | 8×12 layout | Fashion/dressing | **DONE** |
 | `st2.R00` | 14K | `0x020E8F70` (5) | 2 singles | 202t, 540t | Char creation 2 | TODO |
 | `st3.R00` | 122K | `0x020E97E4` (63) | 9×16t+10×288t+8×292t | mixed | Char creation 3 | TODO |
 | `note_chr.R00` | 214K | `0x0207EAC8` (12) | 1×182t (single) | 182t | Notebook chars | TODO |
@@ -187,10 +187,15 @@ interact with regularly.
 - st2: ARM9 table `0x020E8F70` (5 entries), 2 ANCG singles (202t, 540t)
 - st3: ARM9 table `0x020E97E4` (63 entries), 9×16t + 10×288t + 8×292t
 
-**`osyare.R00`** — Fashion/dressing room
-- No ARM9 table found (in-file headers)
-- 99 ANCG chunks of 32 tiles (frame detection)
-- Small label tiles for clothing items
+**`osyare.R00`** — Fashion/dressing room (DONE)
+- ARM9 chunk table: `0x020E6094` (1396 entries)
+- Chunk 4: 806-tile ANCG containing 4 embedded buttons at tile offsets
+  128/224/320/416 (96 tiles each, 8-wide × 12-tall layout)
+- Tiles 0-15 of each block: L/R UI labels (not button text)
+- Tiles 16-95: button content, kanji at y≈56 in pixel space
+- BG tilemap in chunk 3 positions tiles on screen (not OBJ sprites)
+- 199 additional 32-tile ANCG chunks are clothing textures (not text)
+- Labels: Clothes, Makeup, Hair, Finish
 
 **`note_chr.R00`** — Notebook character assets
 - ARM9 chunk table: `0x0207EAC8` (12 entries)

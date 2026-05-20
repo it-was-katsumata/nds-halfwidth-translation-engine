@@ -319,69 +319,58 @@ OSYARE_BUTTONS = [
 
 
 def patch_osyare(rom, arm9, orig_rom):
-    """Patch osyare.R00 fashion menu buttons embedded in the large ANCG.
+    """Patch osyare.R00 fashion menu buttons embedded in the 806-tile ANCG.
 
-    Unlike loc_com, these buttons share 終了 text across all blocks,
-    so per-pixel background detection fails. Use index-based clearing
-    instead (clear all text-stroke indices, preserve only frame/gradient).
+    Each button is 96 tiles at offsets 128/224/320/416 within chunk 4.
+    Tiles are arranged 8-wide (64x96 px). Tiles 0-15 are L/R UI labels;
+    tiles 16-95 are the button content with kanji text at y~56.
+    Per-pixel background detection across 4 buttons preserves the gradient.
     """
+    from collections import Counter
+
     orig_arm9 = orig_rom.arm9
     orig_data = orig_rom.getFileByName("bmp/osyare.R00")
     entries = [read_chunk_entry(orig_arm9, OSYARE_TABLE, i)
                for i in range(OSYARE_ENTRIES)]
 
-    # Chunk 4 is the 806-tile ANCG
     c4_o, c4_s = entries[4]
     ancg, _ = decode_lzss_blob(bytes(orig_data[c4_o : c4_o + c4_s]))
     tile_bytes = bytearray(ancg[8:])
     ancg_header = ancg[:8]
 
-    # Osyare buttons are 64x96 px (8 tiles wide x 12 tall), NOT 192x32
-    W_TILES, H_TILES = 8, 12
+    W_T, H_T = 8, 12  # tile layout: 8 wide, 12 tall
     W_PX, H_PX = 64, 96
+    btn_starts = [s for s, _ in OSYARE_BUTTONS]
 
-    def osy_to_pixels(block):
+    def read_btn_pixels(btn_start):
         pixels = [[0] * W_PX for _ in range(H_PX)]
-        for t in range(96):
-            txo = (t % W_TILES) * 8
-            tyo = (t // W_TILES) * 8
-            tile = block[t * 32 : (t + 1) * 32]
+        for t in range(16, 96):
+            ti = btn_start + t
+            col = (t % W_T) * 8
+            row = (t // W_T) * 8
+            tile = tile_bytes[ti * 32 : (ti + 1) * 32]
             for y in range(8):
                 for x in range(0, 8, 2):
                     bi = y * 4 + x // 2
                     if bi < len(tile):
-                        pixels[tyo + y][txo + x] = tile[bi] & 0xF
-                        pixels[tyo + y][txo + x + 1] = (tile[bi] >> 4) & 0xF
+                        pixels[row + y][col + x] = tile[bi] & 0xF
+                        pixels[row + y][col + x + 1] = (tile[bi] >> 4) & 0xF
         return pixels
 
-    def osy_from_pixels(pixels):
-        out = bytearray(96 * 32)
-        for t in range(96):
-            txo = (t % W_TILES) * 8
-            tyo = (t // W_TILES) * 8
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    bi = y * 4 + x // 2
-                    lo = pixels[tyo + y][txo + x] & 0xF
-                    hi = pixels[tyo + y][txo + x + 1] & 0xF
-                    out[t * 32 + bi] = lo | (hi << 4)
-        return bytes(out)
-
-    # Per-pixel background across 4 buttons (correct layout now)
-    from collections import Counter
-    all_px = [osy_to_pixels(tile_bytes[s * 32 : (s + 96) * 32])
-              for s, _ in OSYARE_BUTTONS]
+    # Per-pixel background: mode across all 4 buttons
+    all_px = [read_btn_pixels(s) for s in btn_starts]
     bg = [[0] * W_PX for _ in range(H_PX)]
     for y in range(H_PX):
         for x in range(W_PX):
             vals = [px[y][x] for px in all_px]
             bg[y][x] = Counter(vals).most_common(1)[0][0]
 
-    for btn_start, text in OSYARE_BUTTONS:
-        block = bytes(tile_bytes[btn_start * 32 : (btn_start + 96) * 32])
-        pixels = osy_to_pixels(block)
+    f = ImageFont.truetype(FONT_PATH, 14)
 
-        # Per-pixel clearing: replace kanji with background, keep shape
+    for btn_start, text in OSYARE_BUTTONS:
+        pixels = read_btn_pixels(btn_start)
+
+        # Clear kanji: replace pixels that differ from background
         for y in range(H_PX):
             for x in range(W_PX):
                 if pixels[y][x] == 0:
@@ -389,21 +378,21 @@ def patch_osyare(rom, arm9, orig_rom):
                 if pixels[y][x] != bg[y][x]:
                     pixels[y][x] = bg[y][x]
 
-        # Render English text centered on the 64x96 button
-        f = ImageFont.truetype(FONT_PATH, 14)
-        bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
+        # Render English text centered at y=62 (where kanji sits)
+        bb = ImageDraw.Draw(Image.new("L", (W_PX, H_PX))).textbbox(
+            (0, 0), text, font=f)
         tw, th = bb[2] - bb[0], bb[3] - bb[1]
         tx = (W_PX - tw) // 2 - bb[0]
-        ty = (H_PX - th) // 2 - bb[1]
+        ty = 62 - th // 2 - bb[1]
 
+        fill_img = Image.new("L", (W_PX, H_PX), 255)
+        ImageDraw.Draw(fill_img).text((tx, ty), text, fill=0, font=f)
+        out_img = Image.new("L", (W_PX, H_PX), 255)
+        ImageDraw.Draw(out_img).text((tx, ty), text, fill=0, font=f,
+                                     stroke_width=2, stroke_fill=0)
         edge_img = Image.new("L", (W_PX, H_PX), 255)
         ImageDraw.Draw(edge_img).text((tx, ty), text, fill=0, font=f,
                                       stroke_width=3, stroke_fill=0)
-        outline_img = Image.new("L", (W_PX, H_PX), 255)
-        ImageDraw.Draw(outline_img).text((tx, ty), text, fill=0, font=f,
-                                         stroke_width=2, stroke_fill=0)
-        fill_img = Image.new("L", (W_PX, H_PX), 255)
-        ImageDraw.Draw(fill_img).text((tx, ty), text, fill=0, font=f)
 
         for y in range(H_PX):
             for x in range(W_PX):
@@ -411,13 +400,23 @@ def patch_osyare(rom, arm9, orig_rom):
                     continue
                 if fill_img.getpixel((x, y)) < 128:
                     pixels[y][x] = 14
-                elif outline_img.getpixel((x, y)) < 128:
+                elif out_img.getpixel((x, y)) < 128:
                     pixels[y][x] = 6
                 elif edge_img.getpixel((x, y)) < 128:
                     pixels[y][x] = 3
 
-        new_block = osy_from_pixels(pixels)
-        tile_bytes[btn_start * 32 : (btn_start + 96) * 32] = new_block
+        # Write back to tiles 16-95
+        for t in range(16, 96):
+            ti = btn_start + t
+            col = (t % W_T) * 8
+            row = (t // W_T) * 8
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    bi = y * 4 + x // 2
+                    lo = pixels[row + y][col + x] & 0xF
+                    hi = pixels[row + y][col + x + 1] & 0xF
+                    tile_bytes[ti * 32 + bi] = lo | (hi << 4)
+
         print(f"  osyare t{btn_start}: {text}")
 
     # Recompress and rebuild
@@ -612,25 +611,32 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--rom-in", default="roms/YNAJA4_00_patched.nds")
     parser.add_argument("--rom-out", default="roms/YNAJA4_00_patched.nds")
+    parser.add_argument("--skip", nargs="*", default=[],
+                        help="Skip specific patches: st1 st0 osyare loc_com")
     args = parser.parse_args()
+    skip = set(args.skip)
 
     rom = ndspy.rom.NintendoDSRom.fromFile(args.rom_in)
     arm9 = bytearray(rom.arm9)
     orig_rom = ndspy.rom.NintendoDSRom.fromFile("roms/YNAJA4_00.nds")
 
-    print("Patching st1.R00 (character creation)...")
-    patch_st1(rom, arm9, orig_rom)
+    if "st1" not in skip:
+        print("Patching st1.R00 (character creation)...")
+        patch_st1(rom, arm9, orig_rom)
 
-    print("\nPatching st0.R00 (quiz answers)...")
-    patch_st0(rom, arm9, orig_rom)
+    if "st0" not in skip:
+        print("\nPatching st0.R00 (quiz answers)...")
+        patch_st0(rom, arm9, orig_rom)
 
-    print("\nPatching osyare.R00 (fashion menu)...")
-    patch_osyare(rom, arm9, orig_rom)
+    if "osyare" not in skip:
+        print("\nPatching osyare.R00 (fashion menu)...")
+        patch_osyare(rom, arm9, orig_rom)
 
-    print("\nPatching loc_com.R00 (location buttons)...")
-    patch_r00_with_table(rom, arm9, orig_rom, "bmp/loc_com.R00",
-                         LOC_COM_TABLE, 111, "loc_com_labels.tsv",
-                         tile_count=96, label_start=4)
+    if "loc_com" not in skip:
+        print("\nPatching loc_com.R00 (location buttons)...")
+        patch_r00_with_table(rom, arm9, orig_rom, "bmp/loc_com.R00",
+                             LOC_COM_TABLE, 111, "loc_com_labels.tsv",
+                             tile_count=96, label_start=4)
 
     rom.arm9 = bytes(arm9)
     rb = rom.save()
