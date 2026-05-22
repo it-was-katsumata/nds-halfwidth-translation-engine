@@ -55,7 +55,7 @@ Single-chunk files embed labels at fixed tile offsets and are marked "?".
 | `map.R00` | 121K | `0x02066580` (48) | 34 of 64t | 64t | Map labels | TODO |
 | `market.R00` | 19K | `0x020E9310` (6) | 2 singles | 232t, 740t | Flea market | TODO |
 | `job.R00` | 717K | `0x02081E40` (123) | 58 of 96t | 96t | Job listing | TODO |
-| `scenario_chr.R00` | 1.0M | — | 98† of 96t | 96t | Scenario chars | TODO |
+| `scenario_chr.R00` | 1.0M | `0x02067224` (614) | 606 of 96t + 208t (L/R) | 96t | Scenario/HUD | **DONE** |
 | `mg_rslt.R00` | 74K | `0x020EAB50` (37) | 8×96t + 20×128t | mixed | Minigame results | TODO |
 | `mg1.R00` | 832K | — | 88†×96t + 10†×48t | mixed | Card game | TODO |
 | `mg0.R00` | 37K | `0x02064DA4` (19) | 3×64t + 4×128t | mixed | Minigame 0 | TODO |
@@ -157,10 +157,13 @@ interact with regularly.
 
 ### Lower priority
 
-**`scenario_chr.R00`** — Scenario character sprites
-- No ARM9 table found (in-file headers)
-- 98 ANCG chunks of 96 tiles each (frame detection)
-- May contain character name labels or speech indicators
+**`scenario_chr.R00`** — Scenario dialogue buttons + L/R HUD labels (DONE)
+- ARM9 chunk table: `0x02067224` (614 entries)
+- 606 ANCG chunks of 96 tiles each (577 unique dialogue choice buttons)
+- Chunk 1: 208-tile ANCG with L/R HUD labels (System/Notebook) at
+  tiles 32-63 and 80-111 (8x4 = 64x32 OBJ sprites), loaded to Sub OBJ
+  VRAM offset 0 by FUN_0202ae68
+- Labels: Talk, Quit, Refuse, OK, plus 573 dialogue choices
 
 **`mg1.R00`** — Card game (Sevens)
 - No ARM9 table found (in-file headers)

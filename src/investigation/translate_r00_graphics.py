@@ -28,6 +28,8 @@ ST1_TABLE = 0x020E8CA0
 LOC_COM_TABLE = 0x020DE024
 OSYARE_TABLE = 0x020E6094
 OSYARE_ENTRIES = 1396
+SCENARIO_CHR_TABLE = 0x02067224
+SCENARIO_CHR_ENTRIES = 614
 FONT_PATH = "C:/Windows/Fonts/arial.ttf"
 
 
@@ -604,6 +606,226 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
     print(f"  {filepath}: {len(orig_data):,} -> {len(new_data):,} bytes")
 
 
+# ── scenario_chr.R00: L/R HUD labels + character labels ─────────────
+
+def patch_scenario_chr(rom, arm9, orig_rom):
+    """Patch scenario_chr.R00 L/R HUD labels embedded in chunk 1 (208-tile ANCG).
+
+    L text: tiles 32-63 (8x4 = 64x32 sprite, OAM tile 0x10)
+    R text: tiles 80-111 (8x4 = 64x32 sprite, OAM tile 0x28)
+    Loaded to Sub OBJ VRAM offset 0 by FUN_0202ae68.
+    """
+    orig_arm9 = orig_rom.arm9
+    orig_data = orig_rom.getFileByName("bmp/scenario_chr.R00")
+    tbl_off = SCENARIO_CHR_TABLE - BASE
+    entries = [read_chunk_entry(orig_arm9, SCENARIO_CHR_TABLE, i)
+               for i in range(SCENARIO_CHR_ENTRIES)]
+
+    c1_o, c1_s = entries[1]
+    ancg, _ = decode_lzss_blob(bytes(orig_data[c1_o : c1_o + c1_s]))
+    tile_bytes = bytearray(ancg[8:])
+    ancg_header = ancg[:8]
+
+    W_T, W_PX, H_PX = 8, 64, 32
+
+    def write_sprite(start, px):
+        for t in range(32):
+            ti = start + t
+            col = (t % W_T) * 8
+            row = (t // W_T) * 8
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    bi = y * 4 + x // 2
+                    lo = px[row + y][col + x] & 0xF
+                    hi = px[row + y][col + x + 1] & 0xF
+                    tile_bytes[ti * 32 + bi] = lo | (hi << 4)
+
+    f = ImageFont.truetype(FONT_PATH, 12)
+    labels = [(32, "System"), (80, "Notebook")]
+
+    for start, text in labels:
+        # Read original tiles
+        px = [[0] * W_PX for _ in range(H_PX)]
+        for t in range(32):
+            ti = start + t
+            col = (t % W_T) * 8
+            row = (t // W_T) * 8
+            tile = tile_bytes[ti * 32 : (ti + 1) * 32]
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    bi = y * 4 + x // 2
+                    if bi < len(tile):
+                        px[row + y][col + x] = tile[bi] & 0xF
+                        px[row + y][col + x + 1] = (tile[bi] >> 4) & 0xF
+
+        # Render text right-aligned, white fill + black outline
+        bb = ImageDraw.Draw(Image.new("L", (W_PX, H_PX))).textbbox(
+            (0, 0), text, font=f)
+        tw, th = bb[2] - bb[0], bb[3] - bb[1]
+        tx = W_PX - tw - 2 - bb[0]
+        ty = 21 - th // 2 - bb[1]
+
+        fill_img = Image.new("L", (W_PX, H_PX), 255)
+        ImageDraw.Draw(fill_img).text((tx, ty), text, fill=0, font=f)
+        out_img = Image.new("L", (W_PX, H_PX), 255)
+        ImageDraw.Draw(out_img).text((tx, ty), text, fill=0, font=f,
+                                     stroke_width=1, stroke_fill=0)
+
+        for y in range(H_PX):
+            for x in range(W_PX):
+                if fill_img.getpixel((x, y)) < 128:
+                    px[y][x] = 15
+                elif out_img.getpixel((x, y)) < 128:
+                    px[y][x] = 1
+
+        write_sprite(start, px)
+        print(f"  scenario_chr: {text}")
+
+    # ── Also patch 96-tile dialogue choice buttons ──
+    import csv
+
+    new_c1 = compress_with_header(ancg_header + bytes(tile_bytes))
+
+    # Load button translations
+    translations = {}
+    tsv_path = Path("translation_data") / "scenario_chr_labels.tsv"
+    if tsv_path.exists():
+        with open(tsv_path, encoding="utf-8") as ftsv:
+            reader = csv.DictReader(ftsv, delimiter="\t")
+            for row in reader:
+                translations[int(row["index"])] = row["english"]
+
+    # Find all 96-tile ANCG label chunks and render English
+    label_chunks = []
+    all_labels = []
+    for i in range(SCENARIO_CHR_ENTRIES):
+        o, s = entries[i]
+        if o + s > len(orig_data) or s < 4:
+            continue
+        try:
+            dec, info = decode_lzss_blob(bytes(orig_data[o : o + s]))
+            if info.get("match") and dec[:4] == b"ANCG":
+                n_tiles = (len(dec) - 8) // 32
+                if n_tiles == 96:
+                    label_chunks.append(i)
+                    all_labels.append(dec)
+        except Exception:
+            pass
+
+    new_label_compressed = {}
+    if all_labels and translations:
+        from collections import Counter
+        all_pixels = [st0_tiles_to_pixels(lb[8:]) for lb in all_labels]
+
+        shape_groups = {}
+        for li, px in enumerate(all_pixels):
+            n_trans = sum(1 for y in range(32) for x in range(192)
+                         if px[y][x] == 0)
+            shape_groups.setdefault(n_trans, []).append(li)
+
+        label_bg = {}
+        for shape_key, group_indices in shape_groups.items():
+            group_px = [all_pixels[i] for i in group_indices]
+            bg = [[0] * 192 for _ in range(32)]
+            for y in range(32):
+                for x in range(192):
+                    vals = [px[y][x] for px in group_px]
+                    bg[y][x] = Counter(vals).most_common(1)[0][0]
+            for li in group_indices:
+                label_bg[li] = bg
+
+        btn_font = ImageFont.truetype(FONT_PATH, 14)
+
+        for label_idx, chunk_idx in enumerate(label_chunks):
+            text = translations.get(label_idx, None)
+            if text is None:
+                continue
+            pixels = st0_tiles_to_pixels(all_labels[label_idx][8:])
+            bg = label_bg[label_idx]
+            for y in range(32):
+                for x in range(192):
+                    if pixels[y][x] == 0:
+                        continue
+                    if pixels[y][x] != bg[y][x]:
+                        pixels[y][x] = bg[y][x]
+
+            bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
+                (0, 0), text, font=btn_font)
+            tw, th = bb[2] - bb[0], bb[3] - bb[1]
+            tx = (128 - tw) // 2
+            ty = (32 - th) // 2 - bb[1]
+
+            fill_img = Image.new("L", (128, 32), 255)
+            ImageDraw.Draw(fill_img).text((tx, ty), text, fill=0,
+                                          font=btn_font)
+            outline_img = Image.new("L", (128, 32), 255)
+            ImageDraw.Draw(outline_img).text((tx, ty), text, fill=0,
+                                             font=btn_font, stroke_width=2,
+                                             stroke_fill=0)
+            edge_img = Image.new("L", (128, 32), 255)
+            ImageDraw.Draw(edge_img).text((tx, ty), text, fill=0,
+                                          font=btn_font, stroke_width=3,
+                                          stroke_fill=0)
+
+            text_x_start = 32
+            for y in range(32):
+                for x in range(128):
+                    bx = text_x_start + x
+                    if bx >= 192:
+                        continue
+                    if pixels[y][bx] == 0:
+                        continue
+                    if fill_img.getpixel((x, y)) < 128:
+                        pixels[y][bx] = 14
+                    elif outline_img.getpixel((x, y)) < 128:
+                        pixels[y][bx] = 6
+                    elif edge_img.getpixel((x, y)) < 128:
+                        pixels[y][bx] = 3
+
+            tile_data = st0_pixels_to_tiles(pixels)
+            new_ancg_btn = all_labels[label_idx][:8] + tile_data
+            new_label_compressed[chunk_idx] = compress_with_header(new_ancg_btn)
+
+        printed = 0
+        for li in range(len(label_chunks)):
+            t = translations.get(li)
+            if t and printed < 5:
+                print(f"  scenario_chr [{li}]: {t}")
+                printed += 1
+            elif printed == 5:
+                print(f"  scenario_chr  ... ({len(translations)} labels total)")
+                printed += 1
+
+    # ── Single rebuild of scenario_chr.R00 ──
+    new_data = bytearray()
+    new_offsets = {}
+    for i in range(SCENARIO_CHR_ENTRIES):
+        while len(new_data) % 4:
+            new_data.append(0)
+        new_offsets[i] = len(new_data)
+        o, s = entries[i]
+        if i == 1:
+            new_data.extend(new_c1)
+        elif i in new_label_compressed:
+            new_data.extend(new_label_compressed[i])
+        else:
+            new_data.extend(orig_data[o : o + s])
+
+    for i in range(SCENARIO_CHR_ENTRIES):
+        o, s = entries[i]
+        if i == 1:
+            new_size = len(new_c1)
+        elif i in new_label_compressed:
+            new_size = len(new_label_compressed[i])
+        else:
+            new_size = s
+        write_chunk_entry(arm9, SCENARIO_CHR_TABLE, i,
+                          new_offsets[i], new_size)
+
+    rom.setFileByName("bmp/scenario_chr.R00", bytes(new_data))
+    print(f"  scenario_chr.R00: {len(orig_data):,} -> {len(new_data):,} bytes")
+
+
 # ── Main ────────────────────────────────────────────────────────────
 
 def main() -> int:
@@ -631,6 +853,10 @@ def main() -> int:
     if "osyare" not in skip:
         print("\nPatching osyare.R00 (fashion menu)...")
         patch_osyare(rom, arm9, orig_rom)
+
+    if "scenario_chr" not in skip:
+        print("\nPatching scenario_chr.R00 (L/R labels + dialogue buttons)...")
+        patch_scenario_chr(rom, arm9, orig_rom)
 
     if "loc_com" not in skip:
         print("\nPatching loc_com.R00 (location buttons)...")

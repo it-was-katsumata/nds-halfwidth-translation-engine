@@ -201,6 +201,9 @@ these with English equivalents by editing the tile data directly:
 |--------|------|-------------------|
 | Character creation | `bmp/st1.R00` | Hair, Color, Fit, Color, Face, Skin |
 | Quiz answers | `bmp/st0.R00` | 19 answer buttons (Work, Play, Neither, etc.) |
+| Location buttons | `bmp/loc_com.R00` | 107 action/menu buttons (Go Shopping, etc.) |
+| Fashion menu | `bmp/osyare.R00` | Clothes, Makeup, Hair, Finish |
+| Dialogue choices | `bmp/scenario_chr.R00` | 577 dialogue choice buttons + L/R HUD labels |
 
 ## Known untranslatable elements
 
