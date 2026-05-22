@@ -465,17 +465,33 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
     orig_data = orig_rom.getFileByName(filepath)
     entries = [read_chunk_entry(orig_arm9, table_addr, i) for i in range(num_entries)]
 
-    # Load translations
+    # Load translations, skipping already-English labels
     translations = {}
+    skip_english = set()
     tsv_path = Path("translation_data") / labels_tsv
     with open(tsv_path, encoding="utf-8") as f:
         reader = csv.DictReader(f, delimiter="\t")
         for row in reader:
-            translations[int(row["index"])] = row["english"]
+            idx = int(row["index"])
+            jp = row.get("japanese", "")
+            en = row["english"]
+            if jp and not any(0x3040 <= ord(c) <= 0x30FF or
+                              0x4E00 <= ord(c) <= 0x9FFF or
+                              0x3400 <= ord(c) <= 0x4DBF for c in jp):
+                skip_english.add(idx)
+            else:
+                translations[idx] = en
+    if skip_english:
+        print(f"  {filepath}: skipping {len(skip_english)} already-English labels")
 
-    # Find label chunk indices: ANCG with target tile count
+    # Find label chunk indices: ANCG with target tile count.
+    # Deduplicate to match the dump tool's TSV indexing: identical tile
+    # data maps to the same TSV index, duplicates reuse the first's translation.
     label_chunk_indices = []
     all_labels = []
+    seen_tiles = {}       # tile_data_bytes -> unique_index
+    chunk_to_unique = {}  # label_seq -> unique_index (TSV row)
+    unique_count = 0
     for i in range(num_entries):
         o, s = entries[i]
         if o + s > len(orig_data) or s < 4:
@@ -485,8 +501,16 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
             if info.get("match") and dec[:4] == b"ANCG":
                 n_tiles = (len(dec) - 8) // 32
                 if n_tiles == tile_count and i >= label_start:
+                    seq = len(label_chunk_indices)
                     label_chunk_indices.append(i)
                     all_labels.append(dec)
+                    td = dec[8:]
+                    if td in seen_tiles:
+                        chunk_to_unique[seq] = seen_tiles[td]
+                    else:
+                        seen_tiles[td] = unique_count
+                        chunk_to_unique[seq] = unique_count
+                        unique_count += 1
         except Exception:
             pass
 
@@ -569,10 +593,14 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
                     pixels[y][bx] = 3
         return pixels
 
-    # Render and compress each label
+    # Render and compress each label (use unique index for TSV lookup)
+    n_dupes = len(label_chunk_indices) - unique_count
+    if n_dupes > 0:
+        print(f"  {filepath}: {len(label_chunk_indices)} chunks, {unique_count} unique, {n_dupes} duplicates")
     new_chunks = {}
     for label_idx, chunk_idx in enumerate(label_chunk_indices):
-        text = translations.get(label_idx, None)
+        tsv_idx = chunk_to_unique[label_idx]
+        text = translations.get(tsv_idx, None)
         if text is None:
             continue
         pixels = render_button(text, all_labels[label_idx], label_idx)
@@ -580,7 +608,7 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
         new_ancg = all_labels[label_idx][:8] + tile_data
         new_chunks[chunk_idx] = compress_with_header(new_ancg)
         if label_idx < 5 or label_idx >= len(label_chunk_indices) - 2:
-            print(f"  {filepath} [{label_idx:3d}]: {text}")
+            print(f"  {filepath} [{label_idx:3d}->tsv{tsv_idx}]: {text}")
         elif label_idx == 5:
             print(f"  {filepath}  ... ({len(translations)} labels total)")
 
@@ -686,18 +714,32 @@ def patch_scenario_chr(rom, arm9, orig_rom):
 
     new_c1 = compress_with_header(ancg_header + bytes(tile_bytes))
 
-    # Load button translations
+    # Load button translations, skipping already-English labels
     translations = {}
+    scn_skip_en = set()
     tsv_path = Path("translation_data") / "scenario_chr_labels.tsv"
     if tsv_path.exists():
         with open(tsv_path, encoding="utf-8") as ftsv:
             reader = csv.DictReader(ftsv, delimiter="\t")
             for row in reader:
-                translations[int(row["index"])] = row["english"]
+                idx = int(row["index"])
+                jp = row.get("japanese", "")
+                en = row["english"]
+                if jp and not any(0x3040 <= ord(c) <= 0x30FF or
+                                  0x4E00 <= ord(c) <= 0x9FFF or
+                                  0x3400 <= ord(c) <= 0x4DBF for c in jp):
+                    scn_skip_en.add(idx)
+                else:
+                    translations[idx] = en
+        if scn_skip_en:
+            print(f"  scenario_chr buttons: skipping {len(scn_skip_en)} already-English labels")
 
-    # Find all 96-tile ANCG label chunks and render English
+    # Find all 96-tile ANCG label chunks, deduplicating to match TSV indices
     label_chunks = []
     all_labels = []
+    scn_seen_tiles = {}
+    scn_chunk_to_unique = {}
+    scn_unique_count = 0
     for i in range(SCENARIO_CHR_ENTRIES):
         o, s = entries[i]
         if o + s > len(orig_data) or s < 4:
@@ -707,10 +749,21 @@ def patch_scenario_chr(rom, arm9, orig_rom):
             if info.get("match") and dec[:4] == b"ANCG":
                 n_tiles = (len(dec) - 8) // 32
                 if n_tiles == 96:
+                    seq = len(label_chunks)
                     label_chunks.append(i)
                     all_labels.append(dec)
+                    td = dec[8:]
+                    if td in scn_seen_tiles:
+                        scn_chunk_to_unique[seq] = scn_seen_tiles[td]
+                    else:
+                        scn_seen_tiles[td] = scn_unique_count
+                        scn_chunk_to_unique[seq] = scn_unique_count
+                        scn_unique_count += 1
         except Exception:
             pass
+    scn_dupes = len(label_chunks) - scn_unique_count
+    if scn_dupes > 0:
+        print(f"  scenario_chr buttons: {len(label_chunks)} chunks, {scn_unique_count} unique, {scn_dupes} duplicates")
 
     new_label_compressed = {}
     if all_labels and translations:
@@ -737,7 +790,8 @@ def patch_scenario_chr(rom, arm9, orig_rom):
         btn_font = ImageFont.truetype(FONT_PATH, 14)
 
         for label_idx, chunk_idx in enumerate(label_chunks):
-            text = translations.get(label_idx, None)
+            tsv_idx = scn_chunk_to_unique[label_idx]
+            text = translations.get(tsv_idx, None)
             if text is None:
                 continue
             pixels = st0_tiles_to_pixels(all_labels[label_idx][8:])
@@ -788,9 +842,10 @@ def patch_scenario_chr(rom, arm9, orig_rom):
 
         printed = 0
         for li in range(len(label_chunks)):
-            t = translations.get(li)
+            ui = scn_chunk_to_unique[li]
+            t = translations.get(ui)
             if t and printed < 5:
-                print(f"  scenario_chr [{li}]: {t}")
+                print(f"  scenario_chr [{li}->tsv{ui}]: {t}")
                 printed += 1
             elif printed == 5:
                 print(f"  scenario_chr  ... ({len(translations)} labels total)")
