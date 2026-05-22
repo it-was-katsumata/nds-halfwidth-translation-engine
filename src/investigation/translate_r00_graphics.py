@@ -864,6 +864,36 @@ def main() -> int:
                              LOC_COM_TABLE, 111, "loc_com_labels.tsv",
                              tile_count=96, label_start=4)
 
+    if "shop" not in skip:
+        print("\nPatching shop.R00 (shop items)...")
+        patch_r00_with_table(rom, arm9, orig_rom, "bmp/shop.R00",
+                             0x020810DC, 231, "shop_labels.tsv",
+                             tile_count=96, label_start=0)
+
+    if "job" not in skip:
+        print("\nPatching job.R00 (job listings)...")
+        patch_r00_with_table(rom, arm9, orig_rom, "bmp/job.R00",
+                             0x02081E40, 123, "job_labels.tsv",
+                             tile_count=96, label_start=0)
+
+    if "note" not in skip:
+        print("\nPatching note.R00 (notebook tabs)...")
+        patch_r00_with_table(rom, arm9, orig_rom, "bmp/note.R00",
+                             0x0207E99C, 25, "note_labels.tsv",
+                             tile_count=96, label_start=0)
+
+    if "sound" not in skip:
+        print("\nPatching sound.R00 (sound menu)...")
+        patch_r00_with_table(rom, arm9, orig_rom, "bmp/sound.R00",
+                             0x02079F74, 32, "sound_labels.tsv",
+                             tile_count=96, label_start=0)
+
+    if "map" not in skip:
+        print("\nPatching map.R00 (map locations)...")
+        patch_r00_with_table(rom, arm9, orig_rom, "bmp/map.R00",
+                             0x02066580, 48, "map_labels.tsv",
+                             tile_count=64, label_start=0)
+
     rom.arm9 = bytes(arm9)
     rb = rom.save()
     with open(args.rom_out, "wb") as f:
