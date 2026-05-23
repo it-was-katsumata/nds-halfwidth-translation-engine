@@ -90,6 +90,26 @@ def inventory_chunks(arm9: bytes, file_data: bytes, table_addr: int,
     return chunks
 
 
+def _tile_layout(tile_count: int):
+    """Return (n_sprites, tiles_per_sprite, sprite_w_tiles, sprite_h_tiles) for a given tile count."""
+    if tile_count == 64:
+        # 8x8 grid = 64x64 px
+        return 1, 64, 8, 8
+    elif tile_count == 128:
+        # 2 sprites of 64 tiles (8x8 each) = 128x64 px
+        return 2, 64, 8, 8
+    elif tile_count == 96:
+        # 3 sprites of 32 tiles (8x4 each) = 192x32 px
+        return 3, 32, 8, 4
+    elif tile_count == 256:
+        # 4 sprites of 64 tiles (8x8 each) = 256x64 px
+        return 4, 64, 8, 8
+    else:
+        # Generic: single block, 8 tiles wide
+        h = tile_count // 8
+        return 1, tile_count, 8, h
+
+
 def dump_labels(chunks, out_dir: Path, tile_count: int = 96):
     """Dump label chunks as batched images, 8 per page."""
     labels = [(i, dec) for i, o, s, dec, nt in chunks
@@ -108,19 +128,24 @@ def dump_labels(chunks, out_dir: Path, tile_count: int = 96):
     scale = 2
     per_page = 8
 
+    n_sprites, tiles_per_sprite, sw, sh = _tile_layout(tile_count)
+    # Pixel dimensions per label
+    w_px = n_sprites * sw * 8  # total width in pixels
+    h_px = sh * 8              # total height in pixels
+
     for page in range(0, len(unique), per_page):
         batch = unique[page : page + per_page]
-        w_label = 192 * scale
-        h_label = 32 * scale
+        w_label = w_px * scale
+        h_label = h_px * scale
         img = Image.new("L", (w_label + 40, h_label * len(batch)), 30)
 
         for li, (chunk_idx, dec) in enumerate(batch):
             td = dec[8:]
-            for sprite in range(3):
-                for t in range(32):
-                    ti = sprite * 32 + t
-                    txo = sprite * 64 + (t % 8) * 8
-                    tyo = (t // 8) * 8
+            for sprite in range(n_sprites):
+                for t in range(tiles_per_sprite):
+                    ti = sprite * tiles_per_sprite + t
+                    txo = sprite * (sw * 8) + (t % sw) * 8
+                    tyo = (t // sw) * 8
                     tile = td[ti * 32 : (ti + 1) * 32]
                     for y in range(8):
                         for x in range(0, 8, 2):
@@ -137,7 +162,7 @@ def dump_labels(chunks, out_dir: Path, tile_count: int = 96):
 
             draw = ImageDraw.Draw(img)
             label_num = page + li
-            draw.text((w_label + 2, li * h_label + 10), str(label_num), fill=200)
+            draw.text((w_label + 2, li * h_label + h_label // 2 - 5), str(label_num), fill=200)
 
         img.save(out_dir / f"page_{page // per_page:03d}.png")
 
@@ -183,7 +208,7 @@ def main():
 
     # Dump
     stem = name.replace(".R00", "").replace(".r00", "")
-    out_dir = Path(f"translation_data/r00_tile_dumps/{stem}_batch")
+    out_dir = Path(f"translation_data/r00_tile_dumps/{stem}_{target_count}t_batch")
     unique = dump_labels(chunks, out_dir, target_count)
     n_pages = (len(unique) + 7) // 8
     print(f"Dumped {len(unique)} unique labels ({n_pages} pages) to {out_dir}/")

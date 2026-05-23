@@ -63,8 +63,8 @@ Single-chunk files embed labels at fixed tile offsets and are marked "?".
 | `mg4.R00` | 101K | `0x020EB244` (110) | 45×64t + 9×256t | mixed | Minigame 4 | TODO |
 | `sound.R00` | 112K | `0x02079F74` (32) | 25 of 96t | 96t | Sound menu | TODO |
 | `osyare.R00` | 2.1M | `0x020E6094` (1396) | 4 embedded in 806t | 8×12 layout | Fashion/dressing | **DONE** |
-| `st2.R00` | 14K | `0x020E8F70` (5) | 2 singles | 202t, 540t | Char creation 2 | TODO |
-| `st3.R00` | 122K | `0x020E97E4` (63) | 9×16t+10×288t+8×292t | mixed | Char creation 3 | TODO |
+| `st2.R00` | 14K | `0x020E8F70` (5) | 6 embedded in 202t | 8×4 OBJ | Name input | **DONE** |
+| `st3.R00` | 122K | `0x020E97E4` (63) | 9×16t+10×288t+8×292t | mixed | Char creation 3 | BG tileset (complex) |
 | `note_chr.R00` | 214K | `0x0207EAC8` (12) | 1×182t (single) | 182t | Notebook chars | TODO |
 | `item.R00` | 1.1M | — | 100† of 384t | 384t | Item icons | likely images |
 | `touch.R00` | 2K | `0x020EB960` (3) | 1×80t (single) | 80t | Button frames | no text |
@@ -186,9 +186,26 @@ interact with regularly.
 - 25 ANCG chunks of 96 tiles (standard button format)
 - Likely contains: song/BGM names
 
-**`st2.R00`** / **`st3.R00`** — Additional character creation screens
-- st2: ARM9 table `0x020E8F70` (5 entries), 2 ANCG singles (202t, 540t)
-- st3: ARM9 table `0x020E97E4` (63 entries), 9×16t + 10×288t + 8×292t
+**`st2.R00`** — Name input screen (DONE)
+- ARM9 table `0x020E8F70` (5 entries)
+- Chunk 0: compound resource (palettes + tilemap for keyboard BG)
+- Chunk 1: 202-tile ANCG with 6 labels (8×4 = 64×32 OBJ sprites at
+  tiles 0/32/64/96/128/160) + 10 UI elements (tiles 192-201)
+- Chunk 2: ANCL (6 palettes for labels)
+- Chunk 3: 540-tile ANCG (BG tileset for kana keyboard)
+- Chunk 4: ANCL (5 palettes for keyboard BG)
+- Labels: Last Name, First Name, Nickname, Clear All, Back, Confirm
+
+**`st3.R00`** — Character profiles (BG tileset, complex)
+- ARM9 table `0x020E97E4` (63 entries)
+- Chunks 0,1,6: compound resources (palettes + tilemaps)
+- Chunks 2,4,7: large BG tilesets (1562t, 448t, 404t)
+- Chunks 9-25 (odd): 9 face portraits (16t each, no text)
+- Chunks 27-61 (odd): 10×288t + 8×292t character profile BG tilesets
+  (all unique, each has its own ANCL palette in the even-numbered chunk
+  following it). 292t chunks have 4 extra tiles vs 288t.
+- Text is baked into BG tilesets and assembled via tilemap — requires
+  tilemap-based rendering to translate
 
 **`osyare.R00`** — Fashion/dressing room (DONE)
 - ARM9 chunk table: `0x020E6094` (1396 entries)

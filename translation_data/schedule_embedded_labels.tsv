@@ -1,0 +1,7 @@
+index	chunk	tile_start	tile_count	tiles_wide	tiles_tall	japanese	english	notes
+0	4	224	16	8	2	戻る	Back	B button icon (t224) + return text label (t232) as 8x2 block
+1	4	280	16	8	2	決定	OK	Confirm button: bar top (t280) + 決定 text (t288) as 8x2 block
+2	4	72	40	2	5	ハッピー	Happy	Vertical katakana mood label col 1 (stamp selector)
+3	4	74	40	2	5	ノーマル	Normal	Vertical katakana mood label col 2 (stamp selector)
+4	4	78	40	2	5	ワルイ	Bad	Vertical katakana mood label col 4 (stamp selector)
+5	1	16	4	4	1	日(	Day(	Date display fragment in schedule top bar
