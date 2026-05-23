@@ -277,6 +277,122 @@ def patch_st2(rom, arm9, orig_rom):
     print(f"  st2.R00: {len(orig_st2)} -> {len(new_st2)} bytes")
 
 
+# ── title.R00: title screen menu buttons ──────────────────────────
+
+TITLE_TABLE = 0x02079648
+TITLE_LABELS = [
+    (0,   "New Game"),
+    (96,  "Continue"),
+    (192, "Extras"),
+    (288, "Options"),
+    (384, "Album"),
+    (480, "Sound"),
+    (576, "Mini Game"),
+]
+
+
+def patch_title(rom, arm9, orig_rom):
+    """Patch title.R00 menu buttons embedded in the 768-tile ANCG (chunk 2).
+
+    The 768 tiles contain 8 button blocks of 96 tiles each (192x32 px),
+    using the standard 3-sprite OBJ layout. Block 7 is UI icons (B + Back)
+    which we skip. Blocks 0-6 are menu buttons.
+    """
+    from collections import Counter
+
+    orig_arm9 = orig_rom.arm9
+    orig_data = orig_rom.getFileByName("bmp/title.R00")
+    entries = [read_chunk_entry(orig_arm9, TITLE_TABLE, i) for i in range(4)]
+
+    c2_o, c2_s = entries[2]
+    ancg, _ = decode_lzss_blob(bytes(orig_data[c2_o:c2_o + c2_s]))
+    tile_bytes = bytearray(ancg[8:])
+    ancg_header = ancg[:8]
+
+    # Extract each 96-tile block as pixel arrays for background detection
+    blocks = []
+    for bi in range(7):
+        block_data = tile_bytes[bi * 96 * 32:(bi + 1) * 96 * 32]
+        blocks.append(tiles_to_pixels(block_data, 96))
+
+    # Compute shared background (mode across all 7 buttons)
+    bg = [[0] * 192 for _ in range(32)]
+    for y in range(32):
+        for x in range(192):
+            vals = [px[y][x] for px in blocks]
+            bg[y][x] = Counter(vals).most_common(1)[0][0]
+
+    f = ImageFont.truetype(FONT_PATH, 14)
+
+    for tile_start, text in TITLE_LABELS:
+        bi = tile_start // 96
+        pixels = blocks[bi]
+
+        # Clear kanji: replace differing pixels with background
+        for y in range(32):
+            for x in range(192):
+                if pixels[y][x] == 0:
+                    continue
+                if pixels[y][x] != bg[y][x]:
+                    pixels[y][x] = bg[y][x]
+
+        # Render English text in center text area (skip left/right decoration)
+        bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
+        tw, th = bb[2] - bb[0], bb[3] - bb[1]
+        tx = (128 - tw) // 2
+        ty = (32 - th) // 2 - bb[1]
+
+        edge_img = Image.new("L", (128, 32), 255)
+        ImageDraw.Draw(edge_img).text((tx, ty), text, fill=0, font=f,
+                                      stroke_width=3, stroke_fill=0)
+        outline_img = Image.new("L", (128, 32), 255)
+        ImageDraw.Draw(outline_img).text((tx, ty), text, fill=0, font=f,
+                                         stroke_width=2, stroke_fill=0)
+        fill_img = Image.new("L", (128, 32), 255)
+        ImageDraw.Draw(fill_img).text((tx, ty), text, fill=0, font=f)
+
+        text_x_start = 32
+        for y in range(32):
+            for x in range(128):
+                bx = text_x_start + x
+                if bx >= 192:
+                    continue
+                if pixels[y][bx] == 0:
+                    continue
+                if fill_img.getpixel((x, y)) < 128:
+                    pixels[y][bx] = 14
+                elif outline_img.getpixel((x, y)) < 128:
+                    pixels[y][bx] = 6
+                elif edge_img.getpixel((x, y)) < 128:
+                    pixels[y][bx] = 3
+
+        # Write pixels back to tile_bytes
+        new_block = pixels_to_tiles(pixels, 96)
+        tile_bytes[bi * 96 * 32:(bi + 1) * 96 * 32] = new_block
+        print(f"  title block[{bi}]: {text}")
+
+    new_ancg = ancg_header + bytes(tile_bytes)
+    compressed = compress_with_header(new_ancg)
+
+    new_data = bytearray()
+    new_offsets = {}
+    for i, (o, s) in enumerate(entries):
+        while len(new_data) % 4:
+            new_data.append(0)
+        new_offsets[i] = len(new_data)
+        if i == 2:
+            new_data.extend(compressed)
+        else:
+            new_data.extend(orig_data[o:o + s])
+
+    for i, (o, s) in enumerate(entries):
+        new_size = len(compressed) if i == 2 else s
+        write_chunk_entry(arm9, TITLE_TABLE, i, new_offsets[i], new_size)
+
+    rom.setFileByName("bmp/title.R00", bytes(new_data))
+    print(f"  title.R00: {len(orig_data):,} -> {len(new_data):,} bytes")
+
+
 # ── Shared embedded-label rebuild helper ───────────────────────────
 
 def _patch_embedded(rom, arm9, orig_rom, filepath, table_addr, num_entries,
@@ -1133,8 +1249,12 @@ def main() -> int:
     arm9 = bytearray(rom.arm9)
     orig_rom = ndspy.rom.NintendoDSRom.fromFile("roms/YNAJA4_00.nds")
 
+    if "title" not in skip:
+        print("Patching title.R00 (title screen menu)...")
+        patch_title(rom, arm9, orig_rom)
+
     if "st1" not in skip:
-        print("Patching st1.R00 (character creation)...")
+        print("\nPatching st1.R00 (character creation)...")
         patch_st1(rom, arm9, orig_rom)
 
     if "st2" not in skip:

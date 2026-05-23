@@ -47,10 +47,15 @@ map 5 (studio NOIZE, AKINDO, etc.), scenario_chr 2 (OK, S), loc_com 1.
 | mg4.R00 | 9 (256t) | 0 | 0 | 0x020EB244 (110) | patch_r00_with_table | mg4_256_labels.tsv |
 | endsel.R00 | 31+31 | 2 | 0 | 0x020EBB9C (69) | patch_r00_with_table | endsel_256/128_labels.tsv |
 | mg_rslt.R00 | 8+10 | 0 | 10 | 0x020EAB50 (37) | patch_r00_with_table | mg_rslt_96/128_labels.tsv |
+| title.R00 | 7 | 0 | 0 | 0x02079648 (4) | patch_title | (hardcoded) |
 
-## In progress
+## Summary
 
-None currently — all standard 96-tile and 64-tile files are done.
+**1,655 total labels** across 21 R00 files (24 patch operations).
+51 already-English labels preserved, 170 duplicate chunks handled via
+dedup. Generalized tile layout supports 48t, 64t, 96t, 128t, and 256t
+formats. 5 files deferred (complex BG tileset reconstruction needed),
+2 files skipped (no translatable UI text).
 
 ## Integration notes
 
@@ -115,7 +120,7 @@ tilemap assembly.
 
 | File | Challenge |
 |------|-----------|
-| title.R00 | 768t tileset with menu labels assembled via tilemap |
+| ~~title.R00~~ | ~~DONE~~ — 7 buttons in 768t ANCG, standard 96t layout |
 | option.R00 | Non-ANCG format (custom encoding) |
 | st3.R00 | 18 profile BG tilesets (288t/292t) assembled via tilemap |
 | schedule.R00 moods | Vertical katakana mood labels (Happy/Normal/Bad, 2x5 tiles) |
@@ -124,6 +129,7 @@ tilemap assembly.
 ## Testing checklist
 
 When testing the patched ROM:
+- [ ] Title screen: New Game/Continue/Extras/Options/Album/Sound/Mini Game (title)
 - [ ] Location screens: action buttons in English (loc_com)
 - [ ] Quiz screen: answer buttons in English (st0)
 - [ ] Character creation: labels in English (st1)
