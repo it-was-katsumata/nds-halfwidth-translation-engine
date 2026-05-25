@@ -170,6 +170,13 @@ python src/verify_patched_rom.py
 
 Runs 22 static checks. Exit 0 on success.
 
+For live in-game introspection (reading VRAM/OAM/IO during a specific
+scene, sampling tile layouts, screenshotting a patched render), use
+[py-desmume](https://github.com/SkyTemple/py-desmume) — see
+[docs/py_desmume_workflow.md](docs/py_desmume_workflow.md). PyNDS was
+the previous tool here but only reaches main RAM, so it can't see GPU
+state; do not use it for new work.
+
 ### Quick build (steps 3-8 in one go)
 
 ```bash
@@ -204,6 +211,7 @@ these with English equivalents by editing the tile data directly:
 | Location buttons | `bmp/loc_com.R00` | 107 action/menu buttons (Go Shopping, etc.) |
 | Fashion menu | `bmp/osyare.R00` | Clothes, Makeup, Hair, Finish |
 | Dialogue choices | `bmp/scenario_chr.R00` | 577 dialogue choice buttons + L/R HUD labels |
+| System menu | `bmp/st3.R00` (chunk 7) | Save, Options, Quit Game, Back |
 
 ## Known untranslatable elements
 

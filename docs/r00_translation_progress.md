@@ -48,6 +48,7 @@ map 5 (studio NOIZE, AKINDO, etc.), scenario_chr 2 (OK, S), loc_com 1.
 | endsel.R00 | 31+31 | 2 | 0 | 0x020EBB9C (69) | patch_r00_with_table | endsel_256/128_labels.tsv |
 | mg_rslt.R00 | 8+10 | 0 | 10 | 0x020EAB50 (37) | patch_r00_with_table | mg_rslt_96/128_labels.tsv |
 | title.R00 | 7 | 0 | 0 | 0x02079648 (4) | patch_title | (hardcoded) |
+| st3.R00 sysmenu | 4 | 0 | 0 | 0x020E97E4 (63) | patch_st3_sysmenu | (hardcoded) |
 
 ## Summary
 
@@ -72,11 +73,26 @@ Custom 8-wide tile layout (64x96 px), BG tilemap-based. Text at y=62.
 Uses per-pixel background from 4-button comparison.
 
 ### scenario_chr.R00 (L/R HUD labels)
-Chunk 1 has 208-tile ANCG with L/R labels at tiles 32-63 and 80-111.
-These are 8x4 = 64x32 OBJ sprites. Right-aligned text, white fill +
-black outline. Loaded to Sub OBJ VRAM offset 0 by FUN_0202ae68.
-Combined with 96-tile button rebuild in single pass. Button handler
-also deduplicates (29 duplicate chunks across 606 total).
+Chunk 1 has 208-tile ANCG. Each L/R badge is composed of TWO adjacent
+OAM sprites forming a 96×32 assembled canvas:
+  - L: tiles 32-63 (64×32 main) + tiles 64-79 (32×32 decoration end)
+  - R: tiles 80-111 (64×32 main) + tiles 112-127 (32×32 R badge end)
+
+Original Japanese layout:
+  - L: [L badge x=0-22] [シ ス テ ム kanji x=22-80] [pill end x=80-96]
+  - R: [pill start x=0-8] [手 帳 kanji x=8-72] [R badge x=72-96]
+
+`patch_scenario_chr()` reads both sprites into one 96×32 canvas and
+samples a per-row modal from palette 6-12 (the pink-pill stripe
+gradient).  Ink pixels (palette 1-5, 13-15) inside the badge-bounded
+text zone are replaced with the row modal so the horizontal stripe
+gradient is preserved end-to-end — the prior aggressive zero-fill that
+destroyed the pill background is gone, and the leftover ム at the right
+edge of the L decoration sprite is cleared. English text is rendered
+centered in the text zone (palette 14 fill, 6 outline, 3 edge halo).
+Loaded to Sub OBJ VRAM offset 0 by FUN_0202ae68. Combined with 96-tile
+button rebuild in single pass. Button handler also deduplicates (29
+duplicate chunks across 606 total).
 
 ### st2.R00 (name input labels)
 Chunk 1 has 202-tile ANCG with 6 embedded button labels at tile offsets
@@ -86,7 +102,27 @@ tileset for the name input keyboard screen (decorative elements + kana
 grid), assembled via tilemap in compound chunk 0.
 Labels: Last Name, First Name, Nickname, Clear All, Back, Confirm
 
-### st3.R00 (character profiles — BG tileset, complex)
+### st3.R00 chunk 7 (system menu — DONE)
+SUB engine OBJ sprites (Save / Options / Quit Game / Back). Each large
+button = 3 OBJ sprites of 8×4 tiles side-by-side (192×32 px), Back =
+8×4 + 4×4 + 1×4 (104×32 px). OBJ 1D mapping with boundary multiplier 2:
+OAM tile_idx × 2 = real chunk-7 tile. Tile ranges in the 404-tile chunk:
+  - 0-15: L button indicator (4×4 sprite, palette 2)
+  - 16-31: R button indicator (palette 2)
+  - 32-63: duplicate L/R copies positioned offscreen (Y=252)
+  - 64-159: Save button (palette 4, orange)
+  - 160-255: Options (palette 3, blue)
+  - 256-351: Quit Game (palette 3, blue)
+  - 352-403: Back (palette 5, blue)
+
+`_clear_and_render_sysmenu_button()` reads all sprites into one canvas,
+clears only the text-color pixels (palette 1-5 and 13-15) inside the
+`text_x_range` for that button — leaving the icon and decorative end
+caps untouched — fills them with the per-row gradient mode, and renders
+English text centered in the range. Full derivation, OAM/VRAMCNT dump,
+and verification workflow in [st3_sysmenu_notes.md](st3_sysmenu_notes.md).
+
+### st3.R00 character profiles (BG tileset, complex — deferred)
 63 chunks total. Structure:
 - Chunks 0,1,6: compound resources (palettes + tilemaps)
 - Chunks 2,4,7: large BG tilesets (1562t, 448t, 404t)
@@ -122,7 +158,7 @@ tilemap assembly.
 |------|-----------|
 | ~~title.R00~~ | ~~DONE~~ — 7 buttons in 768t ANCG, standard 96t layout |
 | option.R00 | Non-ANCG format (custom encoding) |
-| st3.R00 | 18 profile BG tilesets (288t/292t) assembled via tilemap |
+| st3.R00 profiles | 18 profile BG tilesets (288t/292t) assembled via tilemap (sysmenu in chunk 7 is DONE) |
 | schedule.R00 moods | Vertical katakana mood labels (Happy/Normal/Bad, 2x5 tiles) |
 | market.R00 extras | Money/Month labels in 740t BG tileset, needs tilemap |
 

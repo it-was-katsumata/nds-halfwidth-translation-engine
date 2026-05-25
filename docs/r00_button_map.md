@@ -196,16 +196,27 @@ interact with regularly.
 - Chunk 4: ANCL (5 palettes for keyboard BG)
 - Labels: Last Name, First Name, Nickname, Clear All, Back, Confirm
 
-**`st3.R00`** — Character profiles (BG tileset, complex)
+**`st3.R00`** — System menu (sysmenu DONE) + character profiles (deferred)
 - ARM9 table `0x020E97E4` (63 entries)
 - Chunks 0,1,6: compound resources (palettes + tilemaps)
-- Chunks 2,4,7: large BG tilesets (1562t, 448t, 404t)
+- Chunk 2: 1562-tile ANCG (deferred — character profile BG)
+- Chunk 4: 448-tile ANCG (deferred)
+- **Chunk 7: 404-tile ANCG — system menu buttons (DONE)**. SUB engine OBJ
+  sprites (not BG). Each large button = 3 OBJ sprites of 8×4 tiles
+  side-by-side (192×32 px). Back button = 8×4 + 4×4 + 1×4 sprites
+  (104×32 px). 1D OBJ mapping with boundary multiplier 2 (OAM tile_idx ×
+  2 = real chunk-7 tile). Tile ranges: 0-15 L indicator, 16-31 R, 32-63
+  duplicate L/R copies (offscreen at Y=252), 64-159 Save (orange,
+  palette 4), 160-255 Options (blue, palette 3), 256-351 Quit Game
+  (blue, palette 3), 352-403 Back (palette 5). See
+  [st3_sysmenu_notes.md](st3_sysmenu_notes.md) for the OAM/VRAMCNT dump,
+  derivation, and rendering algorithm.
 - Chunks 9-25 (odd): 9 face portraits (16t each, no text)
 - Chunks 27-61 (odd): 10×288t + 8×292t character profile BG tilesets
   (all unique, each has its own ANCL palette in the even-numbered chunk
   following it). 292t chunks have 4 extra tiles vs 288t.
-- Text is baked into BG tilesets and assembled via tilemap — requires
-  tilemap-based rendering to translate
+- Profile text is baked into BG tilesets and assembled via tilemap —
+  requires tilemap-based rendering to translate (still deferred)
 
 **`osyare.R00`** — Fashion/dressing room (DONE)
 - ARM9 chunk table: `0x020E6094` (1396 entries)
