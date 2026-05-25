@@ -1044,39 +1044,42 @@ MAP_UI_CHUNK = 5
 #   Back: SUB OAM sprites 8/9/10, tiles 76/92/100, real 152/184/200
 # Each sprite group has varying widths (8w+4w+Nw tiles, h=4).
 MAP_UI_BUTTONS = [
-    # (en_text, chunk_tile_start, sprite_specs, font_size)
-    # System: on-screen L button uses sprites idx 20+21 (MAIN OAM),
-    # combined 128×32 px from chunk-5 tiles 0-63. Previously patched
-    # only tiles 0-31 → leftover "テム" katakana on right half.
-    ("System",   0,   [(8, 4), (8, 4)], 14),         # 128×32 px (L)
-    # Notebook: separate sprite reads tiles 48-79 (8w×4h = 64×32 px).
-    # font_size 14 makes "Notebook" too wide (~60px) for 43-px bbox →
-    # "N" + "k" clipped → "oteboo". Use font 11 to fit cleanly.
-    ("Notebook", 48,  [(8, 4)], 11),                 # 64×32 px (R)
-    ("Move",     96,  [(8, 4), (4, 4), (2, 4)], 14), # 112×32 px (A)
-    ("Back",     152, [(8, 4), (4, 4), (1, 4)], 14), # 104×32 px (B)
+    # (en_text, chunk_tile_start, sprite_specs, font_size, keep_left, keep_right, tight)
+    # keep_left/right are pixel ranges left untouched so the L/R/A/B icons
+    # and pill end decorations stay intact.
+    # tight=True clamps the clear zone tight around the text bbox so the
+    # surrounding pill background isn't flattened.
+    ("System",   0,   [(8, 4)],                       11, 22, 62, False),  # L 64×32
+    ("Notebook", 48,  [(8, 4)],                       10,  2, 56, False),  # R 64×32
+    ("Move",     96,  [(8, 4), (4, 4), (2, 4)],       12,  6, 78, True),   # A 112×32
+    ("Back",     152, [(8, 4), (4, 4), (1, 4)],       12, 26, 100, True),  # B 104×32
 ]
 
 
 def patch_map_ui_buttons(rom, arm9, orig_rom):
-    """Patch map.R00 chunk 5 — Back + Move buttons.
+    """Patch map.R00 chunk 5 — L (System), R (Notebook), Move, Back.
 
-    Each button is a single 8w × 4h sprite (64×32 px) starting at the
-    given chunk-tile index.  The B/A icon in the leftmost ~18 px is
-    preserved; only the JP text region is replaced with English.
-
-    See `patch_map_L_overlay` for the canvas-build/write pattern.
+    Each button is rendered into a per-row-modal canvas that preserves
+    the pill gradient.  Read the chunk tile data from the ORIGINAL ROM
+    (not the cumulative patched input) so that re-running this patcher
+    can't accumulate stale text fragments in tile regions outside the
+    new English text bbox.
     """
+    orig_arm9 = orig_rom.arm9
+    orig_data = bytes(orig_rom.getFileByName("bmp/map.R00"))
+    orig_entries = [read_chunk_entry(orig_arm9, MAP_TABLE, i)
+                    for i in range(48)]
+    oc_o, oc_s = orig_entries[MAP_UI_CHUNK]
+    orig_ancg, _ = decode_lzss_blob(orig_data[oc_o:oc_o + oc_s])
+    ancg_header = orig_ancg[:8]
+    tile_bytes = bytearray(orig_ancg[8:])
+
     cur_data = bytes(rom.getFileByName("bmp/map.R00"))
     entries = [read_chunk_entry(arm9, MAP_TABLE, i) for i in range(48)]
-    c_o, c_s = entries[MAP_UI_CHUNK]
-    ancg, _ = decode_lzss_blob(cur_data[c_o:c_o + c_s])
-    ancg_header = ancg[:8]
-    tile_bytes = bytearray(ancg[8:])
 
     from collections import Counter
 
-    for en_text, tile_start, sprite_specs, font_size in MAP_UI_BUTTONS:
+    for en_text, tile_start, sprite_specs, font_size, keep_L, keep_R, tight in MAP_UI_BUTTONS:
         canvas_w = sum(w * 8 for w, _ in sprite_specs)
         canvas_h = sprite_specs[0][1] * 8
         canvas = [[0] * canvas_w for _ in range(canvas_h)]
@@ -1098,38 +1101,73 @@ def patch_map_ui_buttons(rom, arm9, orig_rom):
             cur_tile += n_tiles
             cur_x += w_t * 8
 
-        # Surgical clear: preserve B/A icon (X 0-17) + button frame
-        # (top 3 px, bottom 4 px, right 3 px).  Clear JP text area with
-        # PER-ROW modal sampled from a narrow band immediately OUTSIDE
-        # text_x_range, so the horizontal stripe gradient is preserved
-        # row-by-row instead of being flattened to a single bg index.
-        TX_START, TX_END = 18, canvas_w - 3
-        TY_START, TY_END = 3, canvas_h - 4
-        sample_left_start = max(0, TX_START - 10)
-        sample_right_end = min(canvas_w, TX_END + 10)
-        for y in range(TY_START, TY_END):
-            vals = [canvas[y][x] for x in range(sample_left_start, TX_START)
-                    if canvas[y][x] != 0]
-            vals += [canvas[y][x] for x in range(TX_END, sample_right_end)
-                     if canvas[y][x] != 0]
-            fill = Counter(vals).most_common(1)[0][0] if vals else 7
-            for x in range(TX_START, TX_END):
-                v = canvas[y][x]
-                if v != 0 and v != fill:
-                    canvas[y][x] = fill
+        # Per-row modal sampled from palette 6-12 (pink-pill gradient).
+        # Rows with no gradient pixels (top/bottom yellow borders, blank
+        # rows above and below the pill) are left untouched so the pill
+        # frame is preserved.
+        bg_row = [0] * canvas_h
+        for y in range(canvas_h):
+            grad = [canvas[y][x] for x in range(canvas_w)
+                    if 6 <= canvas[y][x] <= 12]
+            if grad:
+                bg_row[y] = Counter(grad).most_common(1)[0][0]
+            else:
+                bg_row[y] = 0
 
-        # Render English text centered.
+        # Compute text position first so the clear zone can be tightened
+        # around the actual glyph bbox.  Vertical centering is biased a
+        # couple px UP from the canvas center because in-game the pill
+        # display crops the bottom of the sprite slightly.
+        text_w = keep_R - keep_L
         f = ImageFont.truetype(FONT_PATH, font_size)
         bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), en_text, font=f)
         tw, th = bb[2] - bb[0], bb[3] - bb[1]
-        tx = TX_START + ((TX_END - TX_START) - tw) // 2
-        ty = TY_START + ((TY_END - TY_START) - th) // 2 - bb[1]
-        img = Image.new("L", (canvas_w, canvas_h), 255)
-        ImageDraw.Draw(img).text((tx, ty), en_text, fill=0, font=f)
-        for y in range(TY_START, TY_END):
-            for x in range(TX_START, TX_END):
-                if img.getpixel((x, y)) < 128:
-                    canvas[y][x] = 1  # dark text glyph
+        tx = keep_L + (text_w - tw) // 2 - bb[0]
+        ty = canvas_h // 2 - th // 2 - bb[1] - 3
+
+        if tight:
+            # Clamp the clear zone to the text bbox plus a 2-px margin so
+            # the pill background outside the text stays untouched.
+            text_left = max(keep_L, tx + bb[0] - 2)
+            text_right = min(keep_R, tx + bb[0] + tw + 2)
+            text_top = max(0, ty + bb[1] - 1)
+            text_bot = min(canvas_h, ty + bb[1] + th + 1)
+        else:
+            text_left, text_right = keep_L, keep_R
+            text_top, text_bot = 0, canvas_h
+
+        for y in range(text_top, text_bot):
+            if bg_row[y] == 0:
+                continue
+            for x in range(text_left, text_right):
+                v = canvas[y][x]
+                if v == 0:
+                    continue
+                if 6 <= v <= 12:
+                    continue
+                canvas[y][x] = bg_row[y]
+
+        fill_img = Image.new("L", (canvas_w, canvas_h), 255)
+        ImageDraw.Draw(fill_img).text((tx, ty), en_text, fill=0, font=f)
+        out_img = Image.new("L", (canvas_w, canvas_h), 255)
+        ImageDraw.Draw(out_img).text((tx, ty), en_text, fill=0, font=f,
+                                     stroke_width=1, stroke_fill=0)
+        edge_img = Image.new("L", (canvas_w, canvas_h), 255)
+        ImageDraw.Draw(edge_img).text((tx, ty), en_text, fill=0, font=f,
+                                      stroke_width=2, stroke_fill=0)
+
+        for y in range(text_top, text_bot):
+            if bg_row[y] == 0:
+                continue
+            for x in range(text_left, text_right):
+                if canvas[y][x] == 0:
+                    continue
+                if fill_img.getpixel((x, y)) < 128:
+                    canvas[y][x] = 14
+                elif out_img.getpixel((x, y)) < 128:
+                    canvas[y][x] = 6
+                elif edge_img.getpixel((x, y)) < 128:
+                    canvas[y][x] = 3
 
         # Write canvas back to chunk tile bytes.
         cur_tile = tile_start
@@ -2353,26 +2391,61 @@ def patch_osyare(rom, arm9, orig_rom):
                         pixels[row + y][col + x + 1] = (tile[bi] >> 4) & 0xF
         return pixels
 
-    # Per-pixel background: mode across all 4 buttons
+    # Consensus-based template treatment.  The BG tilemap recombines
+    # the 96 stored tiles into the horizontal pill via flips and
+    # repetition (see tools/decode_osyare_tilemap.py), so we can't paste
+    # a 192x32 horizontal template directly into the 64x96 stored grid.
+    # Instead, we use the 4 sibling buttons as their own "template":
+    #   * A pixel that is IDENTICAL across all 4 buttons is by
+    #     definition decoration/outline (kanji glyph shapes differ from
+    #     button to button, so any consensus value cannot be kanji).
+    #   * A pixel inside the pill body that DIFFERS across the 4 buttons
+    #     can only be kanji ink — flatten it to the solid fill colour.
+    # Result: clean solid-pink pill with all original decorations
+    # preserved and zero kanji bleed-through, matching the loc_com LONG
+    # template look without needing to reverse-engineer the tilemap.
+    SOLID_FILL = 11  # bright solid pink (palette 11 of osyare bg pal)
+
     all_px = [read_btn_pixels(s) for s in btn_starts]
-    bg = [[0] * W_PX for _ in range(H_PX)]
+
+    # consensus[y][x] is the shared value across all 4 buttons (None
+    # if they disagree); body_mask[y][x] is True if at least one
+    # button has a non-zero pixel here (i.e., the position is inside
+    # the union pill silhouette and must be filled).
+    consensus = [[None] * W_PX for _ in range(H_PX)]
+    body_mask = [[False] * W_PX for _ in range(H_PX)]
     for y in range(H_PX):
         for x in range(W_PX):
-            vals = [px[y][x] for px in all_px]
-            bg[y][x] = Counter(vals).most_common(1)[0][0]
+            v0 = all_px[0][y][x]
+            if any(px[y][x] != 0 for px in all_px):
+                body_mask[y][x] = True
+            if v0 != 0 and all(px[y][x] == v0 for px in all_px):
+                consensus[y][x] = v0
 
     f = ImageFont.truetype(FONT_PATH, 14)
 
     for btn_start, text in OSYARE_BUTTONS:
-        pixels = read_btn_pixels(btn_start)
-
-        # Clear kanji: replace pixels that differ from background
+        pixels = [[0] * W_PX for _ in range(H_PX)]
         for y in range(H_PX):
             for x in range(W_PX):
-                if pixels[y][x] == 0:
+                if not body_mask[y][x]:
                     continue
-                if pixels[y][x] != bg[y][x]:
-                    pixels[y][x] = bg[y][x]
+                # Inside the pill body: keep the cross-button consensus
+                # (decoration / outline / shared gradient) if any, else
+                # fall back to the solid fill colour.  This wipes every
+                # per-button-unique pixel (kanji ink) in one pass.
+                if consensus[y][x] is not None:
+                    pixels[y][x] = consensus[y][x]
+                else:
+                    pixels[y][x] = SOLID_FILL
+
+        # Now flatten any remaining gradient stripes that survived as
+        # consensus pixels (all 4 buttons share the stripe at that
+        # position) so the body reads as a single clean pink block.
+        for y in range(H_PX):
+            for x in range(W_PX):
+                if 6 <= pixels[y][x] <= 12:
+                    pixels[y][x] = SOLID_FILL
 
         # Render English text centered at y=62 (where kanji sits)
         bb = ImageDraw.Draw(Image.new("L", (W_PX, H_PX))).textbbox(
@@ -2386,20 +2459,18 @@ def patch_osyare(rom, arm9, orig_rom):
         out_img = Image.new("L", (W_PX, H_PX), 255)
         ImageDraw.Draw(out_img).text((tx, ty), text, fill=0, font=f,
                                      stroke_width=2, stroke_fill=0)
-        edge_img = Image.new("L", (W_PX, H_PX), 255)
-        ImageDraw.Draw(edge_img).text((tx, ty), text, fill=0, font=f,
-                                      stroke_width=3, stroke_fill=0)
 
+        # Text colors match the loc_com LONG template treatment:
+        # white fill (palette 15) + dark outline (palette 1) for max
+        # contrast against the flattened pink fill.
         for y in range(H_PX):
             for x in range(W_PX):
                 if pixels[y][x] == 0:
                     continue
                 if fill_img.getpixel((x, y)) < 128:
-                    pixels[y][x] = 14
+                    pixels[y][x] = 15
                 elif out_img.getpixel((x, y)) < 128:
-                    pixels[y][x] = 6
-                elif edge_img.getpixel((x, y)) < 128:
-                    pixels[y][x] = 3
+                    pixels[y][x] = 1
 
         # Write back to tiles 16-95
         for t in range(16, 96):
@@ -2440,6 +2511,81 @@ def patch_osyare(rom, arm9, orig_rom):
     print(f"  osyare.R00: {len(orig_data):,} -> {len(new_data):,} bytes")
 
 
+# ── Custom 96-tile button templates ────────────────────────────────
+# Two user-supplied pill designs, quantized once against the reference
+# loc_com palette (palette 0 of bmp/loc_com.R00 chunk 3, the standard
+# pink-pill palette).
+#   short: the compact 2-per-row pill used in menus like "What to do"
+#   long:  the wide 1-per-row pill used in menus like Sleep sub-menu
+# The game picks short vs long per-button based on its layout in the
+# OAM bytecode (paired-in-row → short, solo-in-row → long).
+_BUTTON_TEMPLATE_CACHE = {}
+_BUTTON_TEMPLATE_REF_PAL = [
+    (0, 248, 248), (80, 24, 40), (72, 56, 64), (216, 24, 80),
+    (224, 48, 104), (192, 72, 104), (248, 48, 112), (240, 64, 120),
+    (240, 88, 136), (248, 120, 152), (216, 144, 168), (248, 152, 176),
+    (248, 168, 184), (240, 192, 200), (248, 216, 224), (248, 248, 248),
+]
+
+
+def _load_template(kind):
+    """Load and quantize a button template PNG into a 32×192 palette
+    index canvas.  kind is "short" or "long".  Pixels that are pure
+    black or pure white in the source are treated as transparent.  The
+    button is scaled to height 32 keeping its native aspect ratio and
+    centered in the 192-wide canvas (no horizontal stretching)."""
+    if kind in _BUTTON_TEMPLATE_CACHE:
+        return _BUTTON_TEMPLATE_CACHE[kind]
+    import numpy as np
+    filename = "short_button_template.png" if kind == "short" \
+        else "long_button_template.png"
+    path = Path("translation_data") / filename
+    if not path.exists():
+        _BUTTON_TEMPLATE_CACHE[kind] = None
+        return None
+    src = Image.open(path).convert("RGBA")
+    arr = np.array(src, dtype=np.int32)
+    is_black = (arr[..., 0] < 20) & (arr[..., 1] < 20) & (arr[..., 2] < 20)
+    is_white = (arr[..., 0] > 250) & (arr[..., 1] > 250) & (arr[..., 2] > 250)
+    content = (arr[..., 3] > 0) & ~is_black & ~is_white
+    ys, xs = np.where(content)
+    if len(ys) == 0:
+        _BUTTON_TEMPLATE_CACHE[kind] = None
+        return None
+    y0, y1 = int(ys.min()), int(ys.max()) + 1
+    x0, x1 = int(xs.min()), int(xs.max()) + 1
+    cropped = src.crop((x0, y0, x1, y1))
+    scale = 32 / cropped.size[1]
+    new_w = max(1, int(cropped.size[0] * scale))
+    # Cap the long template at 192 wide (the canvas width).  Short
+    # template is naturally narrower so this cap is a no-op for it.
+    if new_w > 192:
+        new_w = 192
+    resized = cropped.resize((new_w, 32), Image.LANCZOS)
+    canvas = Image.new("RGBA", (192, 32), (0, 0, 0, 0))
+    canvas.paste(resized, ((192 - new_w) // 2, 0), resized)
+    arr = np.array(canvas, dtype=np.int32)
+    pal_arr = np.array(_BUTTON_TEMPLATE_REF_PAL, dtype=np.int32)
+    pal_idx = [[0] * 192 for _ in range(32)]
+    for y in range(32):
+        for x in range(192):
+            r, g, b, a = arr[y, x]
+            if a < 100:
+                pal_idx[y][x] = 0
+                continue
+            if r < 20 and g < 20 and b < 20:
+                pal_idx[y][x] = 0
+                continue
+            if r > 250 and g > 250 and b > 250:
+                pal_idx[y][x] = 0
+                continue
+            diffs = pal_arr[1:] - np.array([r, g, b])
+            dists = (diffs ** 2).sum(axis=1)
+            pal_idx[y][x] = int(dists.argmin()) + 1
+    _BUTTON_TEMPLATE_CACHE[kind] = pal_idx
+    return pal_idx
+
+
 # ── Generic: ARM9-table R00 files with 96-tile labels ───────────────
 
 def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
@@ -2470,6 +2616,7 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
     translations = {}
     skip_english = set()
     tsv_path = Path("translation_data") / labels_tsv
+    jp_char_counts = {}
     with open(tsv_path, encoding="utf-8") as f:
         reader = csv.DictReader(f, delimiter="\t")
         for row in reader:
@@ -2482,6 +2629,11 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
                 skip_english.add(idx)
             else:
                 translations[idx] = en
+            jp_char_counts[idx] = sum(
+                1 for c in jp
+                if (0x3040 <= ord(c) <= 0x30FF) or (0x4E00 <= ord(c) <= 0x9FFF)
+                or (0x3400 <= ord(c) <= 0x4DBF)
+            )
     if skip_english:
         print(f"  {filepath}: skipping {len(skip_english)} already-English labels")
 
@@ -2529,19 +2681,16 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
 
     # PER-PIXEL SHARED BACKGROUND 2026-05-25:
     # Compute the modal pixel value at each (x, y) across ALL chunks.
-    # Pill decoration (outline, gradient, frame) is CONSISTENT across
-    # chunks → mode picks the decoration value → pixel preserved.
-    # Kanji text VARIES per chunk (different labels) → mode picks
-    # the dominant non-kanji value → kanji cleared on replace.
-    # This preserves the full button frame (all palette ranges) while
-    # removing the per-label kanji.  Previous per-row-modal approaches
-    # destroyed the pill outline because they treated all palette 1-5
-    # and 13-15 as "text ink", but the pill outline ALSO uses those
-    # ranges.  Per-pixel mode sidesteps this because the outline is
-    # spatially consistent, not palette-range-defined.
+    # Filter to palette 6-12 (the pill gradient range) so kanji ink doesn't
+    # corrupt the modal at positions where letters overlap.  Fall back to
+    # any-non-zero only if no gradient pixel exists at that position.
     shared_bg = [[0] * w_px for _ in range(h_px)]
     for y in range(h_px):
         for x in range(w_px):
+            grad = [px[y][x] for px in all_pixels if 6 <= px[y][x] <= 12]
+            if grad:
+                shared_bg[y][x] = Counter(grad).most_common(1)[0][0]
+                continue
             vals = [px[y][x] for px in all_pixels if px[y][x] != 0]
             if vals:
                 shared_bg[y][x] = Counter(vals).most_common(1)[0][0]
@@ -2549,19 +2698,98 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
     # No per-label classification needed — shared_bg handles both
     # button and overlay cases automatically (see comment above).
 
-    # Text area: for 96t buttons, skip the left decoration sprite (32px).
-    # For other sizes, use the full width.
+    # Text area: for 96t buttons, the decoration extends inside the
+    # left/right sprites (lavender cap circles at x<24 and x>168, then
+    # red dots roughly at x=28-50 and x=142-164).  text_x_start / text_w
+    # below are the DEFAULT for non-template chunks.  Per-template text
+    # zones (short vs long) override these inside render_button when the
+    # bg is replaced by a template.
     if tile_count == 96:
-        text_x_start = 32
-        text_w = 128
+        text_x_start = 50
+        text_w = 66
     else:
         text_x_start = 0
         text_w = w_px
 
-    font_size = min(14, h_px - 4)
+    # Per-template text zones (inside the pill interior, between caps).
+    # Both zones are symmetric around the pill's visual center so text
+    # ends up perfectly centered after the tx = (zone_w - tw)//2 - bb[0]
+    # calculation.  Short template is 117 px wide pasted at x=37 in the
+    # 192 canvas (pill spans x=37..153, center=95).  Long template fills
+    # the 192 canvas (pill center=95.5).
+    SHORT_TEXT_ZONE = (45, 145)   # 100 px wide, center=95
+    LONG_TEXT_ZONE = (24, 168)    # 144 px wide, center=96
 
-    def render_button(text, orig_ancg_data, label_index):
-        pixels = tiles_to_pixels(orig_ancg_data[8:], tile_count)
+    # font_size 14 was clipping at the tight text_w; 12 reads cleanly
+    # for all "What to do" labels and still auto-shrinks for outliers.
+    font_size = min(12, h_px - 4)
+
+    # 96-tile pill buttons are either SHORT (paired-in-row, narrow) or
+    # LONG (solo-in-row, wide).  The game decides per-button via the
+    # OAM bytecode that builds each menu — paired buttons get the short
+    # pill graphic, solo buttons get the long pill graphic.  We replace
+    # the original stripe-and-dot pill with the matching custom template.
+    short_template = _load_template("short") if tile_count == 96 else None
+    long_template = _load_template("long") if tile_count == 96 else None
+
+    # Auto-classify each unique chunk as SHORT vs LONG by measuring its
+    # ORIGINAL pill body width — short pills span ~99 px (x=46..144),
+    # long pills span ~174 px (x=9..182).  This is the same measurement
+    # the game makes at OAM layout time: a chunk's pill geometry is its
+    # role.  No hardcoded lists, no Ghidra traces needed; validated
+    # against the loc_com "What to do" 3x2 grid (6 known shorts).
+    chunk_kind = {}   # tsv_idx -> "short" or "long"
+    if tile_count == 96:
+        from collections import Counter as _Ctr
+        for seq, _ci in enumerate(label_chunk_indices):
+            tsv_idx_s = chunk_to_unique[seq]
+            if tsv_idx_s in chunk_kind:
+                continue
+            opx = all_pixels[seq]
+            body = []
+            for x in range(w_px):
+                opaque = 0
+                grad = 0
+                for y in range(6, 26):
+                    v = opx[y][x]
+                    if v != 0:
+                        opaque += 1
+                        if 6 <= v <= 12:
+                            grad += 1
+                if opaque >= 16 and grad >= 8:
+                    body.append(x)
+            if body:
+                pill_w = body[-1] - body[0] + 1
+                chunk_kind[tsv_idx_s] = "short" if pill_w <= 130 else "long"
+            else:
+                chunk_kind[tsv_idx_s] = "long"  # fallback for atypical chunks
+
+    def _short_or_long(tsv_idx):
+        """Return 'short', 'long', or None based on the measured pill
+        width of the original chunk."""
+        if tile_count != 96:
+            return None
+        return chunk_kind.get(tsv_idx, "long")
+
+    def render_button(text, orig_ancg_data, tsv_idx):
+        orig_pixels = tiles_to_pixels(orig_ancg_data[8:], tile_count)
+        kind = _short_or_long(tsv_idx)
+        chosen = None
+        if kind == "short" and short_template is not None:
+            chosen = short_template
+            local_text_x_start, local_text_end = SHORT_TEXT_ZONE
+        elif kind == "long" and long_template is not None:
+            chosen = long_template
+            local_text_x_start, local_text_end = LONG_TEXT_ZONE
+        else:
+            local_text_x_start = text_x_start
+            local_text_end = text_x_start + text_w
+        local_text_w = local_text_end - local_text_x_start
+        use_template = chosen is not None
+        if use_template:
+            pixels = [row[:] for row in chosen]
+        else:
+            pixels = orig_pixels
 
         # UNIFIED CLEAR: replace any pixel that differs from
         # shared_bg with the shared_bg value.  This handles BOTH
@@ -2576,9 +2804,17 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
         # is the text zone.
         # Detect pill vs overlay by checking shared_bg at canvas center.
         # Pills have non-zero gradient at center; overlays are transparent.
+        # 64-tile chunks (map location-name labels) are ALWAYS overlays:
+        # different location chunks have kanji at overlapping pixels which
+        # makes shared_bg pick up kanji-ink modes and falsely flag them as
+        # buttons.  Force the overlay path for tile_count == 64.
         center_bg = shared_bg[h_px // 2][w_px // 2]
         clear_end = min(text_x_start + text_w, w_px)
-        if center_bg == 0 and text_x_start == 0:
+        force_overlay = (tile_count == 64)
+        if use_template:
+            # Template fully replaces the bg, nothing to clear.
+            pass
+        elif force_overlay or (center_bg == 0 and text_x_start == 0):
             # OVERLAY (transparent bg): clear ALL non-zero to 0.
             for y in range(h_px):
                 for x in range(w_px):
@@ -2603,29 +2839,44 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
             f = ImageFont.truetype(FONT_PATH, fs)
             bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
             tw, th = bb[2] - bb[0], bb[3] - bb[1]
-            if tw <= text_w - 4:
+            if tw <= local_text_w - 4:
                 break
             fs -= 1
         else:
             f = ImageFont.truetype(FONT_PATH, 6)
             bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
             tw, th = bb[2] - bb[0], bb[3] - bb[1]
-        tx = (text_w - tw) // 2
+        # PIL's text() draws the bbox with its left edge at tx+bb[0]
+        # (and top edge at ty+bb[1]).  To center the glyph rectangle
+        # we have to subtract bb[0] / bb[1] explicitly, otherwise
+        # fonts with non-zero left-bearing render shifted right.
+        tx = (local_text_w - tw) // 2 - bb[0]
         ty = (h_px - th) // 2 - bb[1]
+        # 64-tile location-name overlays (map.R00 chunks 14+) render at
+        # the top of the card image area in-game; the OBJ sprite covers
+        # the title bar but our centered y is biased high.  Drop the
+        # baseline by ~5 px so the text sits where the original katakana
+        # did instead of clipping against the card frame's top edge.
+        if tile_count == 64:
+            ty += 5
 
-        edge_img = Image.new("L", (text_w, h_px), 255)
+        edge_img = Image.new("L", (local_text_w, h_px), 255)
         ImageDraw.Draw(edge_img).text((tx, ty), text, fill=0, font=f,
                                       stroke_width=3, stroke_fill=0)
-        outline_img = Image.new("L", (text_w, h_px), 255)
+        outline_img = Image.new("L", (local_text_w, h_px), 255)
         ImageDraw.Draw(outline_img).text((tx, ty), text, fill=0, font=f,
                                          stroke_width=2, stroke_fill=0)
-        fill_img = Image.new("L", (text_w, h_px), 255)
+        fill_img = Image.new("L", (local_text_w, h_px), 255)
         ImageDraw.Draw(fill_img).text((tx, ty), text, fill=0, font=f)
 
-        is_overlay_chunk = (center_bg == 0 and text_x_start == 0)
+        is_overlay_chunk = force_overlay or (center_bg == 0 and text_x_start == 0)
+        # On the custom template the bg is clean pink, so the text uses
+        # white fill (palette 15) + dark outline (palette 1) for max
+        # contrast.  Chunks without the template keep the previous
+        # yellow / red palette mapping.
         for y in range(h_px):
-            for x in range(text_w):
-                bx = text_x_start + x
+            for x in range(local_text_w):
+                bx = local_text_x_start + x
                 if bx >= w_px:
                     continue
                 # On BUTTON chunks (pill bg): skip transparent pixels
@@ -2633,12 +2884,20 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
                 # On OVERLAY chunks (transparent bg): always render.
                 if not is_overlay_chunk and pixels[y][bx] == 0:
                     continue
-                if fill_img.getpixel((x, y)) < 128:
-                    pixels[y][bx] = 14
-                elif outline_img.getpixel((x, y)) < 128:
-                    pixels[y][bx] = 6
-                elif edge_img.getpixel((x, y)) < 128:
-                    pixels[y][bx] = 3
+                if use_template:
+                    if fill_img.getpixel((x, y)) < 128:
+                        pixels[y][bx] = 15
+                    elif outline_img.getpixel((x, y)) < 128:
+                        pixels[y][bx] = 1
+                    elif edge_img.getpixel((x, y)) < 128:
+                        pixels[y][bx] = 1
+                else:
+                    if fill_img.getpixel((x, y)) < 128:
+                        pixels[y][bx] = 14
+                    elif outline_img.getpixel((x, y)) < 128:
+                        pixels[y][bx] = 6
+                    elif edge_img.getpixel((x, y)) < 128:
+                        pixels[y][bx] = 3
         return pixels
 
     # Render and compress each label (use unique index for TSV lookup)
@@ -2651,7 +2910,7 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
         text = translations.get(tsv_idx, None)
         if text is None:
             continue
-        pixels = render_button(text, all_labels[label_idx], label_idx)
+        pixels = render_button(text, all_labels[label_idx], tsv_idx)
         tile_data = pixels_to_tiles(pixels, tile_count)
         new_ancg = all_labels[label_idx][:8] + tile_data
         new_chunks[chunk_idx] = compress_with_header(new_ancg)
@@ -2890,74 +3149,104 @@ def patch_scenario_chr(rom, arm9, orig_rom):
 
     new_label_compressed = {}
     if all_labels and translations:
-        from collections import Counter
+        # Use the same SHORT/LONG pill auto-classification and template
+        # rendering as patch_r00_with_table.  Scenario_chr dialogue
+        # choice buttons are 96-tile pill labels and all measure as
+        # LONG (174 px pill body) in the source data, but we run the
+        # classifier per-chunk anyway in case any short variants exist.
+        from collections import Counter as _Ctr2
         all_pixels = [st0_tiles_to_pixels(lb[8:]) for lb in all_labels]
 
-        shape_groups = {}
-        for li, px in enumerate(all_pixels):
-            n_trans = sum(1 for y in range(32) for x in range(192)
-                         if px[y][x] == 0)
-            shape_groups.setdefault(n_trans, []).append(li)
+        short_template = _load_template("short")
+        long_template = _load_template("long")
+        SHORT_ZONE = (45, 145)
+        LONG_ZONE = (24, 168)
 
-        label_bg = {}
-        for shape_key, group_indices in shape_groups.items():
-            group_px = [all_pixels[i] for i in group_indices]
-            bg = [[0] * 192 for _ in range(32)]
-            for y in range(32):
-                for x in range(192):
-                    vals = [px[y][x] for px in group_px]
-                    bg[y][x] = Counter(vals).most_common(1)[0][0]
-            for li in group_indices:
-                label_bg[li] = bg
+        scn_chunk_kind = {}
+        for seq, _ci in enumerate(label_chunks):
+            tsv_idx_s = scn_chunk_to_unique[seq]
+            if tsv_idx_s in scn_chunk_kind:
+                continue
+            opx = all_pixels[seq]
+            body = []
+            for x in range(192):
+                opaque = 0
+                grad = 0
+                for y in range(6, 26):
+                    v = opx[y][x]
+                    if v != 0:
+                        opaque += 1
+                        if 6 <= v <= 12:
+                            grad += 1
+                if opaque >= 16 and grad >= 8:
+                    body.append(x)
+            if body:
+                w_pill = body[-1] - body[0] + 1
+                scn_chunk_kind[tsv_idx_s] = "short" if w_pill <= 130 else "long"
+            else:
+                scn_chunk_kind[tsv_idx_s] = "long"
 
-        btn_font = ImageFont.truetype(FONT_PATH, 14)
+        btn_font_size = 12
 
         for label_idx, chunk_idx in enumerate(label_chunks):
             tsv_idx = scn_chunk_to_unique[label_idx]
             text = translations.get(tsv_idx, None)
             if text is None:
                 continue
-            pixels = st0_tiles_to_pixels(all_labels[label_idx][8:])
-            bg = label_bg[label_idx]
-            for y in range(32):
-                for x in range(192):
-                    if pixels[y][x] == 0:
-                        continue
-                    if pixels[y][x] != bg[y][x]:
-                        pixels[y][x] = bg[y][x]
+            kind = scn_chunk_kind.get(tsv_idx, "long")
+            if kind == "short" and short_template is not None:
+                pixels = [row[:] for row in short_template]
+                zone_l, zone_r = SHORT_ZONE
+            elif long_template is not None:
+                pixels = [row[:] for row in long_template]
+                zone_l, zone_r = LONG_ZONE
+            else:
+                pixels = st0_tiles_to_pixels(all_labels[label_idx][8:])
+                zone_l, zone_r = (32, 160)
+            zone_w = zone_r - zone_l
 
-            bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
-                (0, 0), text, font=btn_font)
-            tw, th = bb[2] - bb[0], bb[3] - bb[1]
-            tx = (128 - tw) // 2
+            fs = btn_font_size
+            while fs > 6:
+                f = ImageFont.truetype(FONT_PATH, fs)
+                bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
+                    (0, 0), text, font=f)
+                tw, th = bb[2] - bb[0], bb[3] - bb[1]
+                if tw <= zone_w - 4:
+                    break
+                fs -= 1
+            else:
+                f = ImageFont.truetype(FONT_PATH, 6)
+                bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
+                    (0, 0), text, font=f)
+                tw, th = bb[2] - bb[0], bb[3] - bb[1]
+
+            tx = (zone_w - tw) // 2 - bb[0]
             ty = (32 - th) // 2 - bb[1]
 
-            fill_img = Image.new("L", (128, 32), 255)
-            ImageDraw.Draw(fill_img).text((tx, ty), text, fill=0,
-                                          font=btn_font)
-            outline_img = Image.new("L", (128, 32), 255)
+            fill_img = Image.new("L", (zone_w, 32), 255)
+            ImageDraw.Draw(fill_img).text((tx, ty), text, fill=0, font=f)
+            outline_img = Image.new("L", (zone_w, 32), 255)
             ImageDraw.Draw(outline_img).text((tx, ty), text, fill=0,
-                                             font=btn_font, stroke_width=2,
+                                             font=f, stroke_width=2,
                                              stroke_fill=0)
-            edge_img = Image.new("L", (128, 32), 255)
+            edge_img = Image.new("L", (zone_w, 32), 255)
             ImageDraw.Draw(edge_img).text((tx, ty), text, fill=0,
-                                          font=btn_font, stroke_width=3,
+                                          font=f, stroke_width=3,
                                           stroke_fill=0)
 
-            text_x_start = 32
             for y in range(32):
-                for x in range(128):
-                    bx = text_x_start + x
+                for x in range(zone_w):
+                    bx = zone_l + x
                     if bx >= 192:
                         continue
                     if pixels[y][bx] == 0:
                         continue
                     if fill_img.getpixel((x, y)) < 128:
-                        pixels[y][bx] = 14
+                        pixels[y][bx] = 15
                     elif outline_img.getpixel((x, y)) < 128:
-                        pixels[y][bx] = 6
+                        pixels[y][bx] = 1
                     elif edge_img.getpixel((x, y)) < 128:
-                        pixels[y][bx] = 3
+                        pixels[y][bx] = 1
 
             tile_data = st0_pixels_to_tiles(pixels)
             new_ancg_btn = all_labels[label_idx][:8] + tile_data

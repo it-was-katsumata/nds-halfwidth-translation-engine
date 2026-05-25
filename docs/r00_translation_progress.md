@@ -24,6 +24,47 @@ tile art, which looks better than our PIL-rendered approximation. The
 skip counts per file: shop 18 (CD labels), sound 25 (all melody names),
 map 5 (studio NOIZE, AKINDO, etc.), scenario_chr 2 (OK, S), loc_com 1.
 
+### Short vs long pill auto-classification (96-tile only)
+
+The game uses two pill-button graphics for its 96-tile menu chunks:
+- **SHORT** (~99 px wide): used when two buttons share a row in the
+  menu layout (e.g., the "What to do" 3x2 grid, the cell phone sub-menu)
+- **LONG**  (~174 px wide): used when a button is the only one in its
+  row (e.g., shop items, job listings, "Practice", "Watch Live")
+
+We auto-detect this per chunk by measuring the **opaque pill body
+width** in the original tile data. Inside the vertical band y=[6, 26],
+columns with >=16 opaque rows where >=8 are gradient palette indices
+(6-12) are "pill body" pixels. Width <=130 px → short; else long.
+
+Validated against the 6 Ghidra-confirmed loc_com shorts (TSV
+36/37/42/43/44/45 = the "What to do" grid). The classifier also
+detected 9 additional shorts we hadn't traced manually: TSV indices
+38, 39, 40, 41 (restaurant sub-menu), 54, 55, 56, 57 (cell phone
+sub-menu), 106 (paired Makeup). Full catalogue in
+[button_short_long_catalog.tsv](../translation_data/button_short_long_catalog.tsv).
+
+Other 96-tile R00 files (note, shop, job, sound) measure entirely as
+long — they are list screens with one button per row.
+
+### Required asset PNGs
+
+`patch_r00_with_table` loads two user-supplied button templates at
+runtime to repaint each pill cleanly (the original stripe-and-dot
+gradient does not survive English text overlay well):
+
+- `translation_data/short_button_template.png` — 117×32, used for
+  paired-row buttons (SHORT classification)
+- `translation_data/long_button_template.png` — 384×63 source, scaled
+  to ~192×32, used for solo-row buttons (LONG classification)
+
+If either PNG is missing the patcher falls back to per-pixel
+background reconstruction over the original pill — usable, but visibly
+noisier than the template path. Standalone classifier:
+`tools/classify_pill_widths.py <rom> <bmp/file.R00> <table_addr> <entries>`
+prints each chunk's pill width and short/long verdict, optionally
+validating against a known-short list.
+
 ## Completed files
 
 | File | Labels | Dupes | Skipped | ARM9 table | Pipeline function | TSV file |

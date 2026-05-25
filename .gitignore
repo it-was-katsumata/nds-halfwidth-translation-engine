@@ -9,8 +9,27 @@
 !/requirements.txt
 !/src/
 !/docs/
+# translation_data is selectively whitelisted at the directory level so
+# we can opt-in NEW files (PNG templates, the short/long catalog) here
+# rather than each one needing `git add -f`.  Listed files are the only
+# ones tracked under translation_data/.
+!/translation_data/
+/translation_data/*
 !/translation_data/script_map.tsv
 !/translation_data/sample_translated_script.tsv
+!/translation_data/short_button_template.png
+!/translation_data/long_button_template.png
+!/translation_data/button_short_long_catalog.tsv
+# Existing label TSVs are tracked but new ones still need to be added
+# explicitly so we don't accidentally commit dump junk.
+!/translation_data/*_labels.tsv
+
+# Standalone validator for SHORT vs LONG pill classification and other
+# tools the user has historically run via `git add -f`.
+!/tools/
+/tools/*
+!/tools/translate_r00_file.py
+!/tools/classify_pill_widths.py
 
 # Inside the allowed dirs, still skip Python cruft
 __pycache__/

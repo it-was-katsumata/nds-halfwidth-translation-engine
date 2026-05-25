@@ -1,0 +1,112 @@
+file	tsv_index	pill_width	kind	label
+bmp/loc_com.R00	0	174	long	Go Shopping
+bmp/loc_com.R00	1	174	long	Kill Time
+bmp/loc_com.R00	2	174	long	Leave Store
+bmp/loc_com.R00	3	174	long	Place Order
+bmp/loc_com.R00	4	174	long	Find Property
+bmp/loc_com.R00	5	174	long	Get Haircut
+bmp/loc_com.R00	6	174	long	Take Lesson
+bmp/loc_com.R00	7	174	long	Go Elsewhere
+bmp/loc_com.R00	8	174	long	Take a Walk
+bmp/loc_com.R00	9	174	long	Cell Phone
+bmp/loc_com.R00	10	174	long	Fashion
+bmp/loc_com.R00	11	174	long	Watch Movie
+bmp/loc_com.R00	12	174	long	Do Karaoke
+bmp/loc_com.R00	13	174	long	Take Photo
+bmp/loc_com.R00	14	174	long	Appreciate
+bmp/loc_com.R00	15	174	long	Junko (NPC)
+bmp/loc_com.R00	16	174	long	++
+bmp/loc_com.R00	17	174	long	Nobu (NPC)
+bmp/loc_com.R00	18	174	long	Yasu (NPC)
+bmp/loc_com.R00	19	174	long	Shin (NPC)
+bmp/loc_com.R00	20	174	long	Takumi (NPC)
+bmp/loc_com.R00	21	174	long	Ren (NPC)
+bmp/loc_com.R00	22	174	long	Reira (NPC)
+bmp/loc_com.R00	23	174	long	Naoki (NPC)
+bmp/loc_com.R00	24	174	long	Hachi (NPC)
+bmp/loc_com.R00	25	174	long	Misato (NPC)
+bmp/loc_com.R00	26	174	long	About
+bmp/loc_com.R00	27	174	long	About Work
+bmp/loc_com.R00	28	174	long	Guitar
+bmp/loc_com.R00	29	174	long	Keyboard
+bmp/loc_com.R00	30	174	long	Photography
+bmp/loc_com.R00	31	174	long	Painting
+bmp/loc_com.R00	32	174	long	Cooking
+bmp/loc_com.R00	33	174	long	Tambourine
+bmp/loc_com.R00	34	174	long	Computer
+bmp/loc_com.R00	35	174	long	Side Job
+bmp/loc_com.R00	36	99	short	Cell Phone (paired)
+bmp/loc_com.R00	37	99	short	Fashion (paired)
+bmp/loc_com.R00	38	99	short	Place Order (paired)
+bmp/loc_com.R00	39	99	short	Talk (paired)
+bmp/loc_com.R00	40	99	short	Kill Time (paired)
+bmp/loc_com.R00	41	99	short	Sevens (paired)
+bmp/loc_com.R00	42	99	short	Sleep (paired)
+bmp/loc_com.R00	43	99	short	Go Out (paired)
+bmp/loc_com.R00	44	99	short	Hobby (paired)
+bmp/loc_com.R00	45	99	short	Jobs (paired)
+bmp/loc_com.R00	46	174	long	Watch Live
+bmp/loc_com.R00	47	174	long	Practice
+bmp/loc_com.R00	48	174	long	Change Clothes
+bmp/loc_com.R00	49	174	long	Makeup
+bmp/loc_com.R00	50	174	long	Hairstyle
+bmp/loc_com.R00	51	174	long	Finish
+bmp/loc_com.R00	52	174	long	Phone Call
+bmp/loc_com.R00	53	174	long	Email
+bmp/loc_com.R00	54	99	short	History (paired)
+bmp/loc_com.R00	55	99	short	Wallpaper (paired)
+bmp/loc_com.R00	56	99	short	Ringtone (paired)
+bmp/loc_com.R00	57	99	short	Finish (paired)
+bmp/loc_com.R00	58	174	long	Find Work
+bmp/loc_com.R00	59	174	long	Change Shift
+bmp/loc_com.R00	60	174	long	1 Hour
+bmp/loc_com.R00	61	174	long	2 Hours
+bmp/loc_com.R00	62	174	long	3 Hours
+bmp/loc_com.R00	63	174	long	4 Hours
+bmp/loc_com.R00	64	174	long	5 Hours
+bmp/loc_com.R00	65	174	long	6 Hours
+bmp/loc_com.R00	66	174	long	7 Hours
+bmp/loc_com.R00	67	174	long	8 Hours
+bmp/loc_com.R00	68	174	long	9 Hours
+bmp/loc_com.R00	69	174	long	10 Hours
+bmp/loc_com.R00	70	174	long	11 Hours
+bmp/loc_com.R00	71	174	long	12 Hours
+bmp/loc_com.R00	72	174	long	Try Open Shop
+bmp/loc_com.R00	73	174	long	Join as Guest
+bmp/loc_com.R00	74	174	long	Leave Market
+bmp/loc_com.R00	75	174	long	Gyoza
+bmp/loc_com.R00	76	174	long	Ramen
+bmp/loc_com.R00	77	174	long	Pork Ramen
+bmp/loc_com.R00	78	174	long	Fried Rice
+bmp/loc_com.R00	79	174	long	Pasta Set
+bmp/loc_com.R00	80	174	long	Grilled Meat Set
+bmp/loc_com.R00	81	174	long	Garlic Soy
+bmp/loc_com.R00	82	174	long	Hamburger Set
+bmp/loc_com.R00	83	174	long	Steak Set
+bmp/loc_com.R00	84	174	long	Pickles
+bmp/loc_com.R00	85	174	long	Natto Set
+bmp/loc_com.R00	86	174	long	Beer
+bmp/loc_com.R00	87	174	long	Beef Bowl
+bmp/loc_com.R00	88	174	long	Katsu Bowl
+bmp/loc_com.R00	89	174	long	Curry w/ Egg
+bmp/loc_com.R00	90	174	long	Tea
+bmp/loc_com.R00	91	174	long	Cafe au Lait
+bmp/loc_com.R00	92	174	long	Cinnamon Coffee
+bmp/loc_com.R00	93	174	long	Donut
+bmp/loc_com.R00	94	174	long	Mixed Sandwich
+bmp/loc_com.R00	95	174	long	Pie
+bmp/loc_com.R00	96	174	long	Strawberry Cake
+bmp/loc_com.R00	97	174	long	Grapefruit Juice
+bmp/loc_com.R00	98	174	long	Raffine Beer
+bmp/loc_com.R00	99	174	long	Calorie Snack
+bmp/loc_com.R00	100	174	long	French Fries
+bmp/loc_com.R00	101	174	long	Choco Mint Snack
+bmp/loc_com.R00	102	174	long	Grandma's Umeboshi
+bmp/loc_com.R00	103	174	long	Tofu China Salad
+bmp/loc_com.R00	104	174	long	Curry Nikujaga
+bmp/loc_com.R00	105	174	long	Study Fashion
+bmp/loc_com.R00	106	99	short	Makeup (paired)
+bmp/note.R00	0-17	156	long	notebook tabs (all long)
+bmp/job.R00	0-55	174	long	job listings (all long)
+bmp/shop.R00	0-217	174	long	shop items (all long)
+bmp/sound.R00	0-24	188	long	sound/melody entries (all long)
