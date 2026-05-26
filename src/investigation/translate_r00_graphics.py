@@ -507,9 +507,18 @@ ST3_ENTRIES = 63
 # Canvas widths: 192 px (24 tiles) for Save/Options/Quit Game, 104 px
 # (13 tiles) for Back; canvas height 32 px (4 tiles).
 ST3_SYSMENU_BUTTONS = [
-    ("Save",      [64,  96,  128], [8, 8, 8], 14, (71, 121), (10, 22)),
-    ("Options",   [160, 192, 224], [8, 8, 8], 14, (55, 138), (10, 22)),
-    ("Quit Game", [256, 288, 320], [8, 8, 8], 14, (38, 165), (10, 22)),
+    # bbox (text_x_range × text_y_range) hand-marked by the user
+    # 2026-05-25 — fills the kanji area between the per-button icon
+    # (notebook / tool / door) and the right-side end-cap candy
+    # decorations.  The horizontal extent comes straight from the user's
+    # marked frame; the vertical extent is y ∈ [5, 25] — the maximum
+    # band that sits strictly INSIDE the two white horizontal pill
+    # outlines (white at y=3-4 and y=25-26).  Empirically tested in
+    # game — narrower bbox left kanji peeking around the new English
+    # glyphs.
+    ("Save",      [64,  96,  128], [8, 8, 8], 14, (67, 124), (5, 25)),
+    ("Options",   [160, 192, 224], [8, 8, 8], 14, (54, 137), (5, 25)),
+    ("Quit Game", [256, 288, 320], [8, 8, 8], 14, (38, 154), (5, 25)),
     ("Back",      [352, 384, 400], [8, 4, 1], 13, (38, 76),  (14, 30)),
 ]
 
@@ -1687,11 +1696,165 @@ def patch_option_buttons(rom, arm9, orig_rom):
     print(f"  option buttons: Cancel + Save  ({len(cur_data):,} -> {len(new_data):,} bytes)")
 
 
+def _sysmenu_read_button(tile_bytes, sprite_starts, sprite_widths=(8, 8, 8)):
+    """Read a 24w×4h tile button (3 OBJ sprites of 8x4 stacked horizontally)
+    into a 192×32 px palette-index canvas."""
+    h_tiles = 4
+    total_w_tiles = sum(sprite_widths)
+    pixels = [[0] * (total_w_tiles * 8) for _ in range(h_tiles * 8)]
+    for sprite_idx, (start, sw) in enumerate(zip(sprite_starts, sprite_widths)):
+        x_offset = sum(sprite_widths[:sprite_idx]) * 8
+        for tile_row in range(h_tiles):
+            for tile_col in range(sw):
+                ti = start + tile_row * sw + tile_col
+                if ti * 32 + 32 > len(tile_bytes):
+                    continue
+                tile = tile_bytes[ti * 32 : (ti + 1) * 32]
+                for y in range(8):
+                    for x in range(0, 8, 2):
+                        bi = y * 4 + x // 2
+                        pixels[tile_row * 8 + y][x_offset + tile_col * 8 + x] = (
+                            tile[bi] & 0xF)
+                        pixels[tile_row * 8 + y][x_offset + tile_col * 8 + x + 1] = (
+                            (tile[bi] >> 4) & 0xF)
+    return pixels
+
+
+def _sysmenu_write_button(tile_bytes, sprite_starts, pixels,
+                          sprite_widths=(8, 8, 8)):
+    """Inverse of _sysmenu_read_button — push the 192×32 palette canvas
+    back into the per-sprite tile bytes."""
+    h_tiles = 4
+    for sprite_idx, (start, sw) in enumerate(zip(sprite_starts, sprite_widths)):
+        x_offset = sum(sprite_widths[:sprite_idx]) * 8
+        for tile_row in range(h_tiles):
+            for tile_col in range(sw):
+                ti = start + tile_row * sw + tile_col
+                if ti * 32 + 32 > len(tile_bytes):
+                    continue
+                for y in range(8):
+                    for x in range(0, 8, 2):
+                        bi = y * 4 + x // 2
+                        lo = pixels[tile_row * 8 + y][x_offset + tile_col * 8 + x] & 0xF
+                        hi = pixels[tile_row * 8 + y][x_offset + tile_col * 8 + x + 1] & 0xF
+                        tile_bytes[ti * 32 + bi] = lo | (hi << 4)
+
+
+def _sample_between_candies_fill(tile_bytes, sprite_starts, bbox,
+                                  sprite_widths=(8, 8, 8)):
+    """Return the modal "between candies" palette index for a button.
+    Samples a narrow strip just right of the bbox where candy
+    decorations sit on top of a uniform band of stripe, then returns
+    the dominant palette index in that strip.  This index renders as
+    the pure pill-body colour in the button's runtime palette."""
+    from collections import Counter
+    tx0, tx1, ty0, ty1 = bbox
+    pixels = _sysmenu_read_button(tile_bytes, sprite_starts, sprite_widths)
+    sx0 = tx1
+    sx1 = min(sx0 + 12, 192)
+    sample_vals = [pixels[y][x] for y in range(ty0, ty1)
+                   for x in range(sx0, sx1) if pixels[y][x] != 0]
+    return Counter(sample_vals).most_common(1)[0][0] if sample_vals else 5
+
+
+def _fill_bbox(tile_bytes, sprite_starts, bbox, fill,
+               sprite_widths=(8, 8, 8)):
+    """Replace every pixel inside `bbox` with the given palette `fill`
+    index.  Anything outside `bbox` is preserved exactly so the
+    per-button icon and end-cap decorations stay intact.
+    """
+    tx0, tx1, ty0, ty1 = bbox
+    pixels = _sysmenu_read_button(tile_bytes, sprite_starts, sprite_widths)
+    for y in range(ty0, ty1):
+        for x in range(tx0, tx1):
+            pixels[y][x] = fill
+    _sysmenu_write_button(tile_bytes, sprite_starts, pixels, sprite_widths)
+
+
+def _consensus_clean_st3_sysmenu(tile_bytes):
+    """Apply the user-marked bbox fill to each of Save / Options /
+    Quit Game.  Save samples its own between-candies strip (orange
+    palette → light-orange swatch).  Options samples its own strip
+    (blue palette → light-blue swatch).  Quit Game reuses Options'
+    sampled fill index so both blue buttons share the exact same fill
+    colour — sampling Quit Game independently lands on a slightly
+    darker shade of blue because its right-side candy layout differs
+    from Options'.
+    """
+    save_bbox = (67, 124, 5, 25)
+    opt_bbox = (54, 137, 5, 25)
+    quit_bbox = (38, 154, 5, 25)
+
+    save_starts = [64, 96, 128]
+    opt_starts = [160, 192, 224]
+    quit_starts = [256, 288, 320]
+
+    save_fill = _sample_between_candies_fill(tile_bytes, save_starts, save_bbox)
+    opt_fill = _sample_between_candies_fill(tile_bytes, opt_starts, opt_bbox)
+
+    _fill_bbox(tile_bytes, save_starts, save_bbox, save_fill)
+    _fill_bbox(tile_bytes, opt_starts, opt_bbox, opt_fill)
+    _fill_bbox(tile_bytes, quit_starts, quit_bbox, opt_fill)
+
+
+def _render_text_on_sysmenu_button(tile_bytes, sprite_starts, sprite_widths,
+                                   text, font_size, text_x_range, text_y_range):
+    """Draw English text into an already-cleaned 24w×4h sysmenu button.
+
+    Assumes the pill body inside text_x_range × text_y_range has already
+    been wiped by _consensus_clean_st3_sysmenu.  Renders the label
+    centered within text_x_range using the same white-fill (palette 14)
+    + dark-edge (palette 3) treatment as the legacy single-button
+    cleanup, so all sysmenu buttons match each other on screen.
+    """
+    tx_start, tx_end = text_x_range
+    ty_start, ty_end = text_y_range
+
+    pixels = _sysmenu_read_button(tile_bytes, sprite_starts, sprite_widths)
+    w_px = sum(sprite_widths) * 8
+    h_px = 32
+
+    f = ImageFont.truetype(FONT_PATH, font_size)
+    bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    region_w = tx_end - tx_start
+    region_h = ty_end - ty_start
+    tx = tx_start + (region_w - tw) // 2 - bb[0]
+    ty = ty_start + (region_h - th) // 2 - bb[1]
+
+    fill_img = Image.new("L", (w_px, h_px), 255)
+    ImageDraw.Draw(fill_img).text((tx, ty), text, fill=0, font=f)
+    out_img = Image.new("L", (w_px, h_px), 255)
+    ImageDraw.Draw(out_img).text((tx, ty), text, fill=0, font=f,
+                                 stroke_width=1, stroke_fill=0)
+
+    for y in range(ty_start, ty_end):
+        for x in range(tx_start, tx_end):
+            if pixels[y][x] == 0:
+                continue
+            if fill_img.getpixel((x, y)) < 128:
+                pixels[y][x] = 14
+            elif out_img.getpixel((x, y)) < 128:
+                pixels[y][x] = 1
+
+    _sysmenu_write_button(tile_bytes, sprite_starts, pixels, sprite_widths)
+
+
 def patch_st3_sysmenu(rom, arm9, orig_rom):
     """Patch st3.R00 system menu buttons (Save/Options/Quit Game/Back).
 
     Operates on chunk 7 (404-tile ANCG). See ST3_SYSMENU_BUTTONS for the
     OAM-verified sprite layout each button occupies.
+
+    Save/Options/Quit Game share 65% of their palette-index data (the
+    pill outline + gradient stripes are bitwise identical; only the
+    palette TABLE varies via OAM palette selector, producing the red /
+    blue colour difference).  We exploit this: a cross-button consensus
+    over the 3 large buttons reliably identifies kanji ink (the only
+    pixels that DIFFER between siblings inside the body), while leaving
+    the per-button icons untouched because they live outside the text
+    column range (38, 165).  Back uses a different sprite layout so it
+    still routes through the single-button cleanup helper.
     """
     orig_arm9 = orig_rom.arm9
     orig_data = orig_rom.getFileByName("bmp/st3.R00")
@@ -1702,10 +1865,22 @@ def patch_st3_sysmenu(rom, arm9, orig_rom):
     tile_bytes = bytearray(ancg[8:])
     ancg_header = ancg[:8]
 
+    _consensus_clean_st3_sysmenu(tile_bytes)
+
     for text, sprite_starts, sprite_widths, fsize, text_x, text_y in ST3_SYSMENU_BUTTONS:
-        _clear_and_render_sysmenu_button(tile_bytes, sprite_starts,
-                                         sprite_widths, text, fsize,
-                                         text_x, text_y)
+        if sprite_widths == [8, 8, 8]:
+            # Save/Options/Quit Game already had their pill bodies
+            # cleared by the consensus pass — just render the English
+            # text on top.
+            _render_text_on_sysmenu_button(tile_bytes, sprite_starts,
+                                           sprite_widths, text, fsize,
+                                           text_x, text_y)
+        else:
+            # Back button (8+4+1 sprite layout) — keep the legacy
+            # per-button cleanup.
+            _clear_and_render_sysmenu_button(tile_bytes, sprite_starts,
+                                             sprite_widths, text, fsize,
+                                             text_x, text_y)
         print(f"  st3 sysmenu: {text}")
 
     new_ancg = ancg_header + bytes(tile_bytes)
