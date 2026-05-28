@@ -1053,15 +1053,29 @@ MAP_UI_CHUNK = 5
 #   Back: SUB OAM sprites 8/9/10, tiles 76/92/100, real 152/184/200
 # Each sprite group has varying widths (8w+4w+Nw tiles, h=4).
 MAP_UI_BUTTONS = [
-    # (en_text, chunk_tile_start, sprite_specs, font_size, keep_left, keep_right, tight)
+    # (en_text, chunk_tile_start, sprite_specs, font_size, keep_left, keep_right, tight, style, ty_range, icon_side, residue_x)
     # keep_left/right are pixel ranges left untouched so the L/R/A/B icons
     # and pill end decorations stay intact.
-    # tight=True clamps the clear zone tight around the text bbox so the
-    # surrounding pill background isn't flattened.
-    ("System",   0,   [(8, 4)],                       11, 22, 62, False),  # L 64×32
-    ("Notebook", 48,  [(8, 4)],                       10,  2, 56, False),  # R 64×32
-    ("Move",     96,  [(8, 4), (4, 4), (2, 4)],       12,  6, 78, True),   # A 112×32
-    ("Back",     152, [(8, 4), (4, 4), (1, 4)],       12, 26, 100, True),  # B 104×32
+    # style="legacy" preserves the gradient stripes via palette 6-12.
+    # style="option" matches the Cancel/Save look: clears every non-fill
+    # pixel in the text bbox using a per-row modal sampled from just
+    # outside the bbox, then draws white English text.  ty_range is the
+    # vertical clear extent and text-centering range.
+    # icon_side: "left" → skip the left side of the modal sample window
+    # (the per-button [L]/[B] glyph would otherwise hijack the modal
+    # with its white+dark pixels).  "right" → skip the right side, for
+    # buttons with [R]/[A] on the right.  "none" → sample both sides.
+    # System and Notebook are each composed of TWO sprites side by side
+    # (8×4 left + 4×4 right = 96×32) so the option-style cleanup can
+    # wipe the full katakana label across both halves.
+    # residue_x: how many px past the bbox to scan for stray kanji ink.
+    # System/Notebook need 14 because the JP katakana bleeds past keep_R/L.
+    # Move/Back residue zones are pill-cap decoration (no kanji bleed),
+    # so 0 disables the scan and avoids clearing the vertical border line.
+    ("System",   0,   [(8, 4), (4, 4)],               14, 22, 82, False, "option", (5, 27), "left",  14),
+    ("Notebook", 48,  [(8, 4), (4, 4)],               14, 10, 72, False, "option", (5, 27), "right", 14),
+    ("Move",     96,  [(8, 4), (4, 4), (2, 4)],       14,  8, 80, False, "option", (5, 27), "right",  0),
+    ("Back",     152, [(8, 4), (4, 4), (1, 4)],       14, 26, 96, False, "option", (5, 27), "left",   0),
 ]
 
 
@@ -1088,7 +1102,7 @@ def patch_map_ui_buttons(rom, arm9, orig_rom):
 
     from collections import Counter
 
-    for en_text, tile_start, sprite_specs, font_size, keep_L, keep_R, tight in MAP_UI_BUTTONS:
+    for en_text, tile_start, sprite_specs, font_size, keep_L, keep_R, tight, style, ty_range, icon_side, residue_x in MAP_UI_BUTTONS:
         canvas_w = sum(w * 8 for w, _ in sprite_specs)
         canvas_h = sprite_specs[0][1] * 8
         canvas = [[0] * canvas_w for _ in range(canvas_h)]
@@ -1110,73 +1124,158 @@ def patch_map_ui_buttons(rom, arm9, orig_rom):
             cur_tile += n_tiles
             cur_x += w_t * 8
 
-        # Per-row modal sampled from palette 6-12 (pink-pill gradient).
-        # Rows with no gradient pixels (top/bottom yellow borders, blank
-        # rows above and below the pill) are left untouched so the pill
-        # frame is preserved.
-        bg_row = [0] * canvas_h
-        for y in range(canvas_h):
-            grad = [canvas[y][x] for x in range(canvas_w)
-                    if 6 <= canvas[y][x] <= 12]
-            if grad:
-                bg_row[y] = Counter(grad).most_common(1)[0][0]
-            else:
-                bg_row[y] = 0
+        if style == "option":
+            # Cancel/Save-style cleanup: per-row modal sampled from a
+            # narrow band JUST OUTSIDE text_x_range, then every pixel
+            # inside the bbox that doesn't already match the fill gets
+            # replaced.  Renders the English label as a single dark
+            # colour (palette 1) centred inside the bbox.
+            TX_START, TX_END = keep_L, keep_R
+            TY_START, TY_END = ty_range
+            sample_left_start = max(0, TX_START - 12)
+            sample_right_end = min(canvas_w, TX_END + 12)
+            # Sample modal per-row from the band just outside the bbox.
+            # icon_side suppresses the half adjacent to the [L]/[R]/[A]/[B]
+            # icon — that side would otherwise contribute the icon's
+            # white outline + glyph pixels to the modal, leaving a
+            # visible light band under the English label.  Palette 15
+            # (pure white) is also skipped on the surviving side as a
+            # belt-and-braces filter.
+            sample_l = icon_side != "left"
+            sample_r = icon_side != "right"
+            row_fills = {}  # y -> chosen fill index (None if skipped)
+            for y in range(TY_START, TY_END):
+                vals = []
+                if sample_l:
+                    vals += [canvas[y][x] for x in range(sample_left_start, TX_START)
+                             if canvas[y][x] != 0 and canvas[y][x] != 15]
+                if sample_r:
+                    vals += [canvas[y][x] for x in range(TX_END, sample_right_end)
+                             if canvas[y][x] != 0 and canvas[y][x] != 15]
+                if not vals:
+                    # No usable samples — typically a row dominated by
+                    # the white pill outline (palette 15) or transparent
+                    # space.  Skip clearing this row so the existing
+                    # outline / decoration survives unchanged.
+                    row_fills[y] = None
+                    continue
+                fill = Counter(vals).most_common(1)[0][0]
+                row_fills[y] = fill
+                for x in range(TX_START, TX_END):
+                    v = canvas[y][x]
+                    if v != 0 and v != fill:
+                        canvas[y][x] = fill
 
-        # Compute text position first so the clear zone can be tightened
-        # around the actual glyph bbox.  Vertical centering is biased a
-        # couple px UP from the canvas center because in-game the pill
-        # display crops the bottom of the sprite slightly.
-        text_w = keep_R - keep_L
-        f = ImageFont.truetype(FONT_PATH, font_size)
-        bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), en_text, font=f)
-        tw, th = bb[2] - bb[0], bb[3] - bb[1]
-        tx = keep_L + (text_w - tw) // 2 - bb[0]
-        ty = canvas_h // 2 - th // 2 - bb[1] - 3
+            # Second pass: clear residual kanji ink that lives just past
+            # the bbox (e.g., the right end of the original katakana
+            # extending into the cap-adjacent area).  Only touches dark
+            # palette indices 1-3 in rows where actual text glyphs sat,
+            # so the bottom rim (palettes 1, 2, 4 at y=20-22) and the
+            # cap outline (palette 15) stay intact.
+            RESIDUE_X = residue_x  # per-button: 14 for System/Notebook, 0 for Move/Back
+            KANJI_Y0, KANJI_Y1 = 8, 20  # rows where text glyph appears
+            for y in range(max(TY_START, KANJI_Y0), min(TY_END, KANJI_Y1)):
+                fill = row_fills.get(y)
+                if fill is None:
+                    continue
+                # Right residue zone: clear any pixel that is not
+                # transparent (0), white outline (15), or the fill
+                # colour.  Using a broad condition rather than a hard-
+                # coded ink-index set so residue at any palette index
+                # (anti-aliasing, secondary strokes, etc.) is caught.
+                if sample_r:
+                    for x in range(TX_END, min(canvas_w, TX_END + RESIDUE_X)):
+                        v = canvas[y][x]
+                        if v != 0 and v != 15 and v != fill:
+                            canvas[y][x] = fill
+                # Left residue zone (mirror case for buttons with icon
+                # on the right)
+                if sample_l:
+                    for x in range(max(0, TX_START - RESIDUE_X), TX_START):
+                        v = canvas[y][x]
+                        if v != 0 and v != 15 and v != fill:
+                            canvas[y][x] = fill
 
-        if tight:
-            # Clamp the clear zone to the text bbox plus a 2-px margin so
-            # the pill background outside the text stays untouched.
-            text_left = max(keep_L, tx + bb[0] - 2)
-            text_right = min(keep_R, tx + bb[0] + tw + 2)
-            text_top = max(0, ty + bb[1] - 1)
-            text_bot = min(canvas_h, ty + bb[1] + th + 1)
+            f = ImageFont.truetype(FONT_PATH, font_size)
+            bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
+                (0, 0), en_text, font=f)
+            tw, th = bb[2] - bb[0], bb[3] - bb[1]
+            tx = TX_START + ((TX_END - TX_START) - tw) // 2 - bb[0]
+            # The in-game map UI button display crops the bottom of the
+            # 32-px canvas slightly, so the label needs a few px upward
+            # offset to look vertically centred on screen.
+            ty = TY_START + ((TY_END - TY_START) - th) // 2 - bb[1] - 4
+
+            img = Image.new("L", (canvas_w, canvas_h), 255)
+            ImageDraw.Draw(img).text((tx, ty), en_text, fill=0, font=f)
+            for y in range(TY_START, TY_END):
+                for x in range(TX_START, TX_END):
+                    if img.getpixel((x, y)) < 128:
+                        canvas[y][x] = 15
         else:
-            text_left, text_right = keep_L, keep_R
-            text_top, text_bot = 0, canvas_h
+            # Legacy style for System / Notebook tabs.
+            # Per-row modal sampled from palette 6-12 (pink-pill
+            # gradient).  Rows with no gradient pixels (top/bottom
+            # yellow borders, blank rows above and below the pill) are
+            # left untouched so the pill frame is preserved.
+            bg_row = [0] * canvas_h
+            for y in range(canvas_h):
+                grad = [canvas[y][x] for x in range(canvas_w)
+                        if 6 <= canvas[y][x] <= 12]
+                if grad:
+                    bg_row[y] = Counter(grad).most_common(1)[0][0]
+                else:
+                    bg_row[y] = 0
 
-        for y in range(text_top, text_bot):
-            if bg_row[y] == 0:
-                continue
-            for x in range(text_left, text_right):
-                v = canvas[y][x]
-                if v == 0:
-                    continue
-                if 6 <= v <= 12:
-                    continue
-                canvas[y][x] = bg_row[y]
+            text_w = keep_R - keep_L
+            f = ImageFont.truetype(FONT_PATH, font_size)
+            bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
+                (0, 0), en_text, font=f)
+            tw, th = bb[2] - bb[0], bb[3] - bb[1]
+            tx = keep_L + (text_w - tw) // 2 - bb[0]
+            ty = canvas_h // 2 - th // 2 - bb[1] - 3
 
-        fill_img = Image.new("L", (canvas_w, canvas_h), 255)
-        ImageDraw.Draw(fill_img).text((tx, ty), en_text, fill=0, font=f)
-        out_img = Image.new("L", (canvas_w, canvas_h), 255)
-        ImageDraw.Draw(out_img).text((tx, ty), en_text, fill=0, font=f,
-                                     stroke_width=1, stroke_fill=0)
-        edge_img = Image.new("L", (canvas_w, canvas_h), 255)
-        ImageDraw.Draw(edge_img).text((tx, ty), en_text, fill=0, font=f,
-                                      stroke_width=2, stroke_fill=0)
+            if tight:
+                text_left = max(keep_L, tx + bb[0] - 2)
+                text_right = min(keep_R, tx + bb[0] + tw + 2)
+                text_top = max(0, ty + bb[1] - 1)
+                text_bot = min(canvas_h, ty + bb[1] + th + 1)
+            else:
+                text_left, text_right = keep_L, keep_R
+                text_top, text_bot = 0, canvas_h
 
-        for y in range(text_top, text_bot):
-            if bg_row[y] == 0:
-                continue
-            for x in range(text_left, text_right):
-                if canvas[y][x] == 0:
+            for y in range(text_top, text_bot):
+                if bg_row[y] == 0:
                     continue
-                if fill_img.getpixel((x, y)) < 128:
-                    canvas[y][x] = 14
-                elif out_img.getpixel((x, y)) < 128:
-                    canvas[y][x] = 6
-                elif edge_img.getpixel((x, y)) < 128:
-                    canvas[y][x] = 3
+                for x in range(text_left, text_right):
+                    v = canvas[y][x]
+                    if v == 0:
+                        continue
+                    if 6 <= v <= 12:
+                        continue
+                    canvas[y][x] = bg_row[y]
+
+            fill_img = Image.new("L", (canvas_w, canvas_h), 255)
+            ImageDraw.Draw(fill_img).text((tx, ty), en_text, fill=0, font=f)
+            out_img = Image.new("L", (canvas_w, canvas_h), 255)
+            ImageDraw.Draw(out_img).text((tx, ty), en_text, fill=0, font=f,
+                                         stroke_width=1, stroke_fill=0)
+            edge_img = Image.new("L", (canvas_w, canvas_h), 255)
+            ImageDraw.Draw(edge_img).text((tx, ty), en_text, fill=0, font=f,
+                                          stroke_width=2, stroke_fill=0)
+
+            for y in range(text_top, text_bot):
+                if bg_row[y] == 0:
+                    continue
+                for x in range(text_left, text_right):
+                    if canvas[y][x] == 0:
+                        continue
+                    if fill_img.getpixel((x, y)) < 128:
+                        canvas[y][x] = 14
+                    elif out_img.getpixel((x, y)) < 128:
+                        canvas[y][x] = 6
+                    elif edge_img.getpixel((x, y)) < 128:
+                        canvas[y][x] = 3
 
         # Write canvas back to chunk tile bytes.
         cur_tile = tile_start
@@ -1579,9 +1678,13 @@ OPTION_BUTTON_CHUNK = 1
 OPTION_R00_N_ENTRIES = 3
 OPTION_BUTTON_TEXT_IDX = 1   # dark text glyph color
 OPTION_BUTTONS = [
-    # (en_text, chunk_tile_start, sprite_specs: list of (w_tiles, h_tiles))
-    ("Cancel", 382, [(8, 4), (4, 4), (1, 4)]),   # やめる button (sprites 0,1,2)
-    ("Save",   434, [(8, 4), (4, 4), (1, 4)]),   # セーブ button (sprites 3,4,5)
+    # (en_text, chunk_tile_start, sprite_specs, text_x_range, text_y_range)
+    # Cancel has the [B] icon on the LEFT, so text_x_range starts past it.
+    # Save has the [A] icon on the RIGHT, so text_x_range ends before it.
+    # Both text_y_ranges are shifted down from the previous (10, 22) so the
+    # English label sits vertically centered between the white pill lines.
+    ("Cancel", 382, [(8, 4), (4, 4), (1, 4)], (28, 94), (13, 27)),
+    ("Save",   434, [(8, 4), (4, 4), (1, 4)], (10, 76), (13, 27)),
 ]
 
 
@@ -1603,7 +1706,7 @@ def patch_option_buttons(rom, arm9, orig_rom):
 
     from collections import Counter
 
-    for en_text, tile_start, sprite_specs in OPTION_BUTTONS:
+    for en_text, tile_start, sprite_specs, tx_range, ty_range in OPTION_BUTTONS:
         canvas_w = sum(w * 8 for w, _ in sprite_specs)
         canvas_h = sprite_specs[0][1] * 8
         canvas = [[0] * canvas_w for _ in range(canvas_h)]
@@ -1625,14 +1728,13 @@ def patch_option_buttons(rom, arm9, orig_rom):
             cur_tile += n_tiles
             cur_x += w_t * 8
 
-        # Surgical clear: leave left ~22 px (B/A icon area) and right ~10 px
-        # (button cap) intact.  Clear the JP text region with PER-ROW
-        # modal sampled from a narrow band just OUTSIDE text_x_range so
-        # the horizontal stripe gradient is preserved row-by-row (the
-        # earlier single bg_idx flattened the gradient and made the
-        # buttons look worse than v3).
-        TX_START, TX_END = 22, canvas_w - 10
-        TY_START, TY_END = 10, 22
+        # Surgical clear: per-button text bbox keeps the side icon
+        # ([B] for Cancel, [A] for Save) intact while wiping the kanji
+        # underneath the new English label.  Per-row modal sampled from
+        # a narrow band just OUTSIDE text_x_range preserves the
+        # horizontal stripe gradient row-by-row.
+        TX_START, TX_END = tx_range
+        TY_START, TY_END = ty_range
         sample_left_start = max(0, TX_START - 12)
         sample_right_end = min(canvas_w, TX_END + 12)
         for y in range(TY_START, TY_END):
