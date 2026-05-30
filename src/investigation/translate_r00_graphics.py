@@ -2601,6 +2601,25 @@ OSYARE_BUTTONS = [
     (320, "Makeup"),
     (416, "Hair"),
 ]
+# Per-label vertical nudge (px, negative = up) for the long-template buttons, to
+# align each word's main letter body to Makeup's visually-centered position.
+OSYARE_BTN_TY_NUDGE = {"Clothes": -2, "Hair": -1, "Finish": -1, "Makeup": 0}
+
+# Maps each 24x4 on-screen display tile (dcol,drow) of an osyare button to the
+# chunk-4 storage tile (relative to the button start) the game shows there.
+# The 96 tiles are stored as an 8x12 (64x96) grid the game re-tiles into the
+# 192x32 pill, LINEAR within each horizontal third -- a clean BIJECTION (every
+# storage tile shown exactly once, no repeats): left third (dcol 0-7) <- storage
+# rows 2-5, middle (8-15) <- rows 6-9, right (16-23) <- rows 10/11/0/1, with
+# scol = dcol % 8 in every third.  (An earlier byte-match derivation reported
+# false duplicates 21/31/44 because the consensus fill had flattened distinct
+# body tiles to identical bytes; this linear map is the true one, verified tile
+# by tile against every uniquely-matched position -- see tools/analyze_btn_body.py.)
+OSYARE_BTN_TILEMAP = [
+    [(([drow + 2, drow + 6, [10, 11, 0, 1][drow]][dcol // 8]) * 8 + dcol % 8)
+     for dcol in range(24)]
+    for drow in range(4)
+]
 
 
 def patch_fashion_lr_clear(rom, arm9, orig_rom):
@@ -3089,6 +3108,71 @@ def patch_osyare(rom, arm9, orig_rom):
 
         print(f"  osyare t{btn_start}: {text}")
 
+    # ── Repaint with the shared LONG pill template ──────────────────
+    # Override the consensus fill above with the same long_button_template.png
+    # that loc_com/shop use. The 192x32 template is routed into each button's
+    # 8x12 storage through OSYARE_BTN_TILEMAP (the game re-tiles 8x12->192x32);
+    # caps/hearts/text land on unique tiles, repeated body tiles get uniform
+    # body content. Each button's own sub-OBJ palette colours the one template
+    # (pal 4 -> pink, pal 5 -> orange). Falls back to the consensus fill if the
+    # template PNG is absent.
+    long_template = _load_template("long")
+    if long_template is not None:
+        for btn_start, text in OSYARE_BUTTONS:
+            canvas = [row[:] for row in long_template]   # 32x192 index grid
+            bb = ImageDraw.Draw(Image.new("L", (192, 32))).textbbox(
+                (0, 0), text, font=f)
+            tw, th = bb[2] - bb[0], bb[3] - bb[1]
+            tx = (192 - tw) // 2 - bb[0]
+            # Per-button vertical nudge: ink-bbox centering varies with each
+            # word's ascenders/descenders, so the main letter body sits at a
+            # slightly different height per label. Makeup's 'p' descender raises
+            # its caps to the visually-centered spot; nudge the others up to
+            # match (negative = up).
+            ty = 16 - th // 2 - bb[1] + OSYARE_BTN_TY_NUDGE.get(text, 0)
+            fill_img = Image.new("L", (192, 32), 255)
+            ImageDraw.Draw(fill_img).text((tx, ty), text, fill=0, font=f)
+            out_img = Image.new("L", (192, 32), 255)
+            ImageDraw.Draw(out_img).text((tx, ty), text, fill=0, font=f,
+                                         stroke_width=2, stroke_fill=0)
+            for y in range(32):
+                for x in range(192):
+                    if canvas[y][x] == 0:
+                        continue
+                    if fill_img.getpixel((x, y)) < 128:
+                        canvas[y][x] = 15
+                    elif out_img.getpixel((x, y)) < 128:
+                        canvas[y][x] = 1
+            # Route the 192x32 canvas into the 8x12 storage tiles.
+            for drow in range(4):
+                for dcol in range(24):
+                    stile = btn_start + OSYARE_BTN_TILEMAP[drow][dcol]
+                    for y in range(8):
+                        for x in range(0, 8, 2):
+                            bi = y * 4 + x // 2
+                            lo = canvas[drow * 8 + y][dcol * 8 + x] & 0xF
+                            hi = canvas[drow * 8 + y][dcol * 8 + x + 1] & 0xF
+                            tile_bytes[stile * 32 + bi] = lo | (hi << 4)
+            # The game reads each button's tiles via OAM real == oam*2 ==
+            # start+16, so the low-right (right third, drow 2-3) actually lands
+            # on chunk-4 tiles start+96..start+111. For the first three buttons
+            # that overflow falls in the next (also patched) button; the LAST
+            # button (Hair) overflows into otherwise-unpatched tiles (512-527)
+            # and would show the original background there, so write those
+            # low-right blocks too. (Earlier buttons' copies get overwritten by
+            # the next button's main pass, so only Hair's persists.)
+            for drow in (2, 3):
+                for col in range(8):
+                    stile = btn_start + 96 + (drow - 2) * 8 + col
+                    dcol = 16 + col
+                    for y in range(8):
+                        for x in range(0, 8, 2):
+                            bi = y * 4 + x // 2
+                            lo = canvas[drow * 8 + y][dcol * 8 + x] & 0xF
+                            hi = canvas[drow * 8 + y][dcol * 8 + x + 1] & 0xF
+                            tile_bytes[stile * 32 + bi] = lo | (hi << 4)
+            print(f"  osyare t{btn_start}: {text} (long template)")
+
     # Recompress and rebuild
     new_ancg = ancg_header + bytes(tile_bytes)
     compressed = compress_with_header(new_ancg)
@@ -3185,6 +3269,12 @@ def _load_template(kind):
             diffs = pal_arr[1:] - np.array([r, g, b])
             dists = (diffs ** 2).sum(axis=1)
             pal_idx[y][x] = int(dists.argmin()) + 1
+    if kind == "long":
+        # Erase the two stray dark dots at the very top edge of the long pill
+        # (anti-aliased outline pixels that quantize to the darkest index and
+        # show as black dots above the button); all other dark pixels are kept.
+        pal_idx[0][10] = 0
+        pal_idx[0][180] = 0
     _BUTTON_TEMPLATE_CACHE[kind] = pal_idx
     return pal_idx
 
