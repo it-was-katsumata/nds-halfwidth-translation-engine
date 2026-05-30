@@ -519,7 +519,7 @@ ST3_SYSMENU_BUTTONS = [
     ("Save",      [64,  96,  128], [8, 8, 8], 14, (67, 124), (5, 25)),
     ("Options",   [160, 192, 224], [8, 8, 8], 14, (54, 137), (5, 25)),
     ("Quit Game", [256, 288, 320], [8, 8, 8], 14, (38, 154), (5, 25)),
-    ("Back",      [352, 384, 400], [8, 4, 1], 13, (38, 76),  (14, 30)),
+    ("Back",      [352, 384, 400], [8, 4, 1], 13, (38, 76),  (11, 29)),
 ]
 
 
@@ -1053,7 +1053,8 @@ MAP_UI_CHUNK = 5
 #   Back: SUB OAM sprites 8/9/10, tiles 76/92/100, real 152/184/200
 # Each sprite group has varying widths (8w+4w+Nw tiles, h=4).
 MAP_UI_BUTTONS = [
-    # (en_text, chunk_tile_start, sprite_specs, font_size, keep_left, keep_right, tight, style, ty_range, icon_side, residue_x)
+    # (en_text, chunk_tile_start, sprite_specs, font_size, keep_left, keep_right,
+    #  tight, style, ty_range, icon_side, residue_x, ty_offset, outline)
     # keep_left/right are pixel ranges left untouched so the L/R/A/B icons
     # and pill end decorations stay intact.
     # style="legacy" preserves the gradient stripes via palette 6-12.
@@ -1072,10 +1073,28 @@ MAP_UI_BUTTONS = [
     # System/Notebook need 14 because the JP katakana bleeds past keep_R/L.
     # Move/Back residue zones are pill-cap decoration (no kanji bleed),
     # so 0 disables the scan and avoids clearing the vertical border line.
-    ("System",   0,   [(8, 4), (4, 4)],               14, 22, 82, False, "option", (5, 27), "left",  14),
-    ("Notebook", 48,  [(8, 4), (4, 4)],               14, 10, 72, False, "option", (5, 27), "right", 14),
-    ("Move",     96,  [(8, 4), (4, 4), (2, 4)],       14,  8, 80, False, "option", (5, 27), "right",  0),
-    ("Back",     152, [(8, 4), (4, 4), (1, 4)],       14, 26, 96, False, "option", (5, 27), "left",   0),
+    # ty_offset: signed px nudge applied after vertical centering.
+    # All four buttons use -4 to compensate for the ~4 px bottom-crop on
+    # the map screen display (the dominant use case for these tiles).
+    # outline: True = white fill (idx 15) + dark-navy outline (idx 1).
+    # System/Notebook get an outline so the label reads on both screens
+    # (the "What to do" screen and the map screen share the same tiles but
+    # can load different sub-palettes, so explicit outline ensures legibility).
+    # System / Notebook are handled by MAP_LR_PILLS below (shared renderer).
+    ("Move",     96,  [(8, 4), (4, 4), (2, 4)],       14,  8, 80, False, "option", (5, 27), "right",  0, -4, False),
+    ("Back",     152, [(8, 4), (4, 4), (1, 4)],       14, 26, 96, False, "option", (5, 27), "left",   0, -4, False),
+]
+
+# Map L/R System/Notebook pills — the SAME 96x32 pill as the osyare/scenario_chr
+# labels but stored 8 px higher (kanji band y5-18, dashed line y19), so they
+# go through the shared `_render_lr_pill` with ink_y0/ink_y1 offset.
+#   (text, main_start, keep_L, keep_R, font, ty_nudge, sample_x0, sample_x1,
+#    ink_y0, ink_y1)
+MAP_LR_PILLS = [
+    # ty_nudge pushes the label down level with the other screens (System 2,
+    # Notebook 1; the map pill's dashed line at y19 caps how far it can go).
+    ("System",   0,  24, 86, 14, 2, 24, 86, 1, 19),  # keep_L>18 clears the L badge
+    ("Notebook", 48,  4, 74, 13, 1,  4, 74, 1, 19),  # keep_R<77 excludes the R badge
 ]
 
 
@@ -1102,7 +1121,15 @@ def patch_map_ui_buttons(rom, arm9, orig_rom):
 
     from collections import Counter
 
-    for en_text, tile_start, sprite_specs, font_size, keep_L, keep_R, tight, style, ty_range, icon_side, residue_x in MAP_UI_BUTTONS:
+    # System / Notebook L/R pills via the shared renderer (clean kanji-bbox
+    # erase, same look as the Fashion/HUD pills, offset 8 px up for the map
+    # pill geometry).
+    for text, ms, kL, kR, fs, tyn, sx0, sx1, iy0, iy1 in MAP_LR_PILLS:
+        _render_lr_pill(tile_bytes, ms, text, kL, kR, fs, tyn, sx0, sx1,
+                        ink_y0=iy0, ink_y1=iy1)
+        print(f"  map L/R: {text}")
+
+    for en_text, tile_start, sprite_specs, font_size, keep_L, keep_R, tight, style, ty_range, icon_side, residue_x, ty_offset, outline in MAP_UI_BUTTONS:
         canvas_w = sum(w * 8 for w, _ in sprite_specs)
         canvas_h = sprite_specs[0][1] * 8
         canvas = [[0] * canvas_w for _ in range(canvas_h)]
@@ -1163,7 +1190,11 @@ def patch_map_ui_buttons(rom, arm9, orig_rom):
                 row_fills[y] = fill
                 for x in range(TX_START, TX_END):
                     v = canvas[y][x]
-                    if v != 0 and v != fill:
+                    # Fill ALL pixels that don't already match (including
+                    # transparent idx-0 gaps between original kanji strokes).
+                    # This makes the pill body fully opaque so the underlying
+                    # BG layer can't bleed through on either screen.
+                    if v != fill:
                         canvas[y][x] = fill
 
             # Second pass: clear residual kanji ink that lives just past
@@ -1204,14 +1235,21 @@ def patch_map_ui_buttons(rom, arm9, orig_rom):
             # The in-game map UI button display crops the bottom of the
             # 32-px canvas slightly, so the label needs a few px upward
             # offset to look vertically centred on screen.
-            ty = TY_START + ((TY_END - TY_START) - th) // 2 - bb[1] - 4
+            ty = TY_START + ((TY_END - TY_START) - th) // 2 - bb[1] + ty_offset
 
             img = Image.new("L", (canvas_w, canvas_h), 255)
             ImageDraw.Draw(img).text((tx, ty), en_text, fill=0, font=f)
+            if outline:
+                out_img = Image.new("L", (canvas_w, canvas_h), 255)
+                ImageDraw.Draw(out_img).text(
+                    (tx, ty), en_text, fill=0, font=f,
+                    stroke_width=1, stroke_fill=0)
             for y in range(TY_START, TY_END):
                 for x in range(TX_START, TX_END):
                     if img.getpixel((x, y)) < 128:
-                        canvas[y][x] = 15
+                        canvas[y][x] = 15  # white fill
+                    elif outline and out_img.getpixel((x, y)) < 128:
+                        canvas[y][x] = 1   # dark-navy outline
         else:
             # Legacy style for System / Notebook tabs.
             # Per-row modal sampled from palette 6-12 (pink-pill
@@ -2629,6 +2667,294 @@ def patch_fashion_lr_clear(rom, arm9, orig_rom):
     print(f"  fashion L/R clear: {cleared} text tiles cleared in chunk 0")
 
 
+# ── osyare.R00 chunk 4: Fashion screen L/R System+Notebook pills ─────
+# The Fashion bottom screen is Engine B (sub) — POWCNT bit15 swaps Engine A
+# to the TOP screen — and every pill/button is a sub-OBJ sprite (BG layers
+# off, all drawn from chunk 4 which loads 1:1 into sub-OBJ VRAM, real_tile ==
+# chunk-4 tile).  Confirmed live via sub-OAM + VRAM dump (tools/
+# render_sub_obj_live.py): the L "システム" and R "手帳" pills are each a
+# 96x32 assembly of a 64x32 MAIN sprite (8x4 tiles) + a 32x32 DECORATION
+# sprite (4x4 tiles), at chunk-4 tiles 528 (System) and 576 (Notebook).
+#
+# The pill body is a smooth vertical gradient (rows 9-30) with white edges
+# (y8/y31) and a dashed decorative line at y27; the round L/R badge sits at
+# one end.  We erase only the katakana bounding box (preserving body stripes,
+# dashed line and badge) and render English in the map-screen style (white
+# fill index 15 + dark outline index 1).  See tools/test_osyare_pill_render.py
+# for the standalone tuning harness this mirrors.
+#   (en_text, main_start, keep_L, keep_R, font_size, ty_nudge, sample_x0, sample_x1)
+OSYARE_FASHION_LR_CHUNK = 4
+OSYARE_FASHION_LR_PILLS = [
+    ("System",   528, 27, 92, 14, 2, 31, 90),  # L badge ends x26; sample body x31+
+    ("Notebook", 576,  4, 66, 13, 1,  4, 64),  # R badge x>66; sample body left of it
+]
+
+
+def _render_pill_canvas_option(tile_bytes, tile_start, sprite_specs,
+                               en_text, font_size, keep_L, keep_R,
+                               ty_range, icon_side, residue_x, ty_offset,
+                               outline):
+    """Render one System/Notebook pill into tile_bytes using the same
+    per-row-modal option-style logic that patch_map_ui_buttons uses for
+    the map screen.  Mutates tile_bytes in place.
+    """
+    from collections import Counter
+    canvas_w = sum(w * 8 for w, _ in sprite_specs)
+    canvas_h = sprite_specs[0][1] * 8
+    canvas = [[0] * canvas_w for _ in range(canvas_h)]
+
+    # Read multi-sprite row-major canvas.
+    cur_tile = tile_start
+    cur_x = 0
+    for w_t, h_t in sprite_specs:
+        n_tiles = w_t * h_t
+        for T in range(n_tiles):
+            ti = cur_tile + T
+            tc, tr = T % w_t, T // w_t
+            cx, cy = cur_x + tc * 8, tr * 8
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    b = tile_bytes[ti * 32 + y * 4 + x // 2]
+                    canvas[cy + y][cx + x] = b & 0xF
+                    canvas[cy + y][cx + x + 1] = (b >> 4) & 0xF
+        cur_tile += n_tiles
+        cur_x += w_t * 8
+
+    TX_START, TX_END = keep_L, keep_R
+    TY_START, TY_END = ty_range
+    sample_left_start = max(0, TX_START - 12)
+    sample_right_end = min(canvas_w, TX_END + 12)
+    sample_l = icon_side != "left"
+    sample_r = icon_side != "right"
+    row_fills = {}
+    for y in range(TY_START, TY_END):
+        vals = []
+        if sample_l:
+            vals += [canvas[y][x] for x in range(sample_left_start, TX_START)
+                     if canvas[y][x] != 0 and canvas[y][x] != 15]
+        if sample_r:
+            vals += [canvas[y][x] for x in range(TX_END, sample_right_end)
+                     if canvas[y][x] != 0 and canvas[y][x] != 15]
+        if not vals:
+            row_fills[y] = None
+            continue
+        fill = Counter(vals).most_common(1)[0][0]
+        row_fills[y] = fill
+        for x in range(TX_START, TX_END):
+            if canvas[y][x] != fill:
+                canvas[y][x] = fill
+
+    RESIDUE_X = residue_x
+    KANJI_Y0, KANJI_Y1 = 8, 20
+    for y in range(max(TY_START, KANJI_Y0), min(TY_END, KANJI_Y1)):
+        fill = row_fills.get(y)
+        if fill is None:
+            continue
+        if sample_r:
+            for x in range(TX_END, min(canvas_w, TX_END + RESIDUE_X)):
+                v = canvas[y][x]
+                if v != 0 and v != 15 and v != fill:
+                    canvas[y][x] = fill
+        if sample_l:
+            for x in range(max(0, TX_START - RESIDUE_X), TX_START):
+                v = canvas[y][x]
+                if v != 0 and v != 15 and v != fill:
+                    canvas[y][x] = fill
+
+    f = ImageFont.truetype(FONT_PATH, font_size)
+    bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
+        (0, 0), en_text, font=f)
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    tx = TX_START + ((TX_END - TX_START) - tw) // 2 - bb[0]
+    ty = TY_START + ((TY_END - TY_START) - th) // 2 - bb[1] + ty_offset
+
+    img = Image.new("L", (canvas_w, canvas_h), 255)
+    ImageDraw.Draw(img).text((tx, ty), en_text, fill=0, font=f)
+    if outline:
+        out_img = Image.new("L", (canvas_w, canvas_h), 255)
+        ImageDraw.Draw(out_img).text(
+            (tx, ty), en_text, fill=0, font=f,
+            stroke_width=1, stroke_fill=0)
+    for y in range(TY_START, TY_END):
+        for x in range(TX_START, TX_END):
+            if img.getpixel((x, y)) < 128:
+                canvas[y][x] = 15
+            elif outline and out_img.getpixel((x, y)) < 128:
+                canvas[y][x] = 1
+
+    # Write canvas back to chunk tile bytes.
+    cur_tile = tile_start
+    cur_x = 0
+    for w_t, h_t in sprite_specs:
+        n_tiles = w_t * h_t
+        for T in range(n_tiles):
+            ti = cur_tile + T
+            tc, tr = T % w_t, T // w_t
+            cx, cy = cur_x + tc * 8, tr * 8
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    lo = canvas[cy + y][cx + x] & 0xF
+                    hi = canvas[cy + y][cx + x + 1] & 0xF
+                    tile_bytes[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+        cur_tile += n_tiles
+        cur_x += w_t * 8
+
+
+def _render_lr_pill(tile_bytes, main_start, text, keep_L, keep_R,
+                         font_size, ty_nudge, sx0, sx1, ink_y0=9, ink_y1=27):
+    """Erase the katakana from one 96x32 L/R pill and render English.
+
+    Shared by the Fashion (osyare), HUD (scenario_chr) and map (map.R00)
+    System/Notebook pills, which all use an identical 96x32 layout: a 64x32
+    main sprite (8x4 tiles at main_start) + a 32x32 decoration sprite (4x4
+    tiles at main_start+32, drawn at x=64), with the body a vertical gradient,
+    a dashed line, white top/bottom edges and the round L/R badge at one end.
+    The SAME pill sits at different vertical offsets per file: osyare/scenario
+    occupy canvas rows y8-31 (kanji band y13-26, dashed line y27); map.R00 is
+    that pill shifted 8 px up, rows y0-23 (kanji band y5-18, dashed line y19).
+    `ink_y0/ink_y1` bound the kanji search + erase band so the caller can pick
+    the right offset. Erase is limited to the detected kanji bbox so the body
+    stripes, dashed line and badge survive. Mutates tile_bytes in place.
+    """
+    from collections import Counter
+    W_PX, H_PX = 96, 32
+    STRIPE_LO, STRIPE_HI = 1, 12
+    INK_Y0, INK_Y1 = ink_y0, ink_y1
+
+    px = [[0] * W_PX for _ in range(H_PX)]
+    for t in range(32):                       # main 64x32, 8 wide
+        ti = main_start + t
+        col, row = (t % 8) * 8, (t // 8) * 8
+        for y in range(8):
+            for x in range(0, 8, 2):
+                b = tile_bytes[ti * 32 + y * 4 + x // 2]
+                px[row + y][col + x] = b & 0xF
+                px[row + y][col + x + 1] = (b >> 4) & 0xF
+    for t in range(16):                       # decoration 32x32, 4 wide, x=64
+        ti = main_start + 32 + t
+        col, row = 64 + (t % 4) * 8, (t // 4) * 8
+        for y in range(8):
+            for x in range(0, 8, 2):
+                b = tile_bytes[ti * 32 + y * 4 + x // 2]
+                px[row + y][col + x] = b & 0xF
+                px[row + y][col + x + 1] = (b >> 4) & 0xF
+
+    # Kanji ink bbox (white 13-15) in the interior band + keep zone only.
+    ink = [(x, y) for y in range(INK_Y0, INK_Y1) for x in range(keep_L, keep_R)
+           if 13 <= px[y][x] <= 15]
+    if ink:
+        xs = [p[0] for p in ink]
+        ys = [p[1] for p in ink]
+        kx0, kx1, ky0, ky1 = min(xs), max(xs), min(ys), max(ys)
+    else:
+        kx0, kx1, ky0, ky1 = keep_L, keep_R - 1, 14, 25
+
+    # Per-row body modal from CLEAN stripe only (exclude badge via sx0/sx1 and
+    # the kanji's own x-range), then median-of-3 to drop AA-polluted outliers.
+    bg = [0] * H_PX
+    for y in range(H_PX):
+        g = [px[y][x] for x in range(sx0, sx1)
+             if (x < kx0 - 1 or x > kx1 + 1) and STRIPE_LO <= px[y][x] <= STRIPE_HI]
+        bg[y] = Counter(g).most_common(1)[0][0] if g else 0
+    sm = bg[:]
+    for y in range(H_PX):
+        if bg[y] == 0:
+            continue
+        n = [bg[k] for k in (y - 1, y, y + 1) if 0 <= k < H_PX and bg[k]]
+        sm[y] = sorted(n)[len(n) // 2]
+    bg = sm
+
+    # Erase the kanji bbox (+AA margin), keeping the y8 edge and y27 dash.
+    ex0, ex1 = max(keep_L, kx0 - 3), min(keep_R, kx1 + 3)
+    ey0, ey1 = max(INK_Y0, ky0 - 1), min(INK_Y1, ky1 + 2)
+    for y in range(ey0, ey1):
+        if bg[y] == 0:
+            continue
+        for x in range(ex0, ex1):
+            px[y][x] = bg[y]
+
+    # Render English centred on the kanji bbox (auto-aligns to the JP text).
+    f = ImageFont.truetype(FONT_PATH, font_size)
+    bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    cx, cy = (kx0 + kx1) / 2.0, (ky0 + ky1) / 2.0
+    tx = int(round(cx - tw / 2)) - bb[0]
+    ty = int(round(cy - th / 2)) - bb[1] + ty_nudge
+    fill_img = Image.new("L", (W_PX, H_PX), 255)
+    ImageDraw.Draw(fill_img).text((tx, ty), text, fill=0, font=f)
+    out_img = Image.new("L", (W_PX, H_PX), 255)
+    ImageDraw.Draw(out_img).text((tx, ty), text, fill=0, font=f,
+                                 stroke_width=1, stroke_fill=0)
+    for y in range(H_PX):
+        for x in range(keep_L, keep_R):
+            if px[y][x] == 0:
+                continue
+            if fill_img.getpixel((x, y)) < 128:
+                px[y][x] = 15
+            elif out_img.getpixel((x, y)) < 128:
+                px[y][x] = 1
+
+    # Write the canvas back to the same tiles.
+    for t in range(32):
+        ti = main_start + t
+        col, row = (t % 8) * 8, (t // 8) * 8
+        for y in range(8):
+            for x in range(0, 8, 2):
+                lo = px[row + y][col + x] & 0xF
+                hi = px[row + y][col + x + 1] & 0xF
+                tile_bytes[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+    for t in range(16):
+        ti = main_start + 32 + t
+        col, row = 64 + (t % 4) * 8, (t // 4) * 8
+        for y in range(8):
+            for x in range(0, 8, 2):
+                lo = px[row + y][col + x] & 0xF
+                hi = px[row + y][col + x + 1] & 0xF
+                tile_bytes[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+
+
+def patch_osyare_fashion_lr(rom, arm9, orig_rom):
+    """Patch osyare.R00 chunk 4 — Fashion bottom-screen L (System) / R
+    (Notebook) sub-OBJ pills (tiles 528 / 576).
+
+    Reads chunk 4 from the CURRENT (already-patched-by-patch_osyare) rom so the
+    Finish/Clothes/Makeup/Hair button edits at tiles 128/224/320/416 are
+    preserved.  Must run AFTER patch_osyare.
+    """
+    cur_data = bytes(rom.getFileByName("bmp/osyare.R00"))
+    entries = [read_chunk_entry(arm9, OSYARE_TABLE, i)
+               for i in range(OSYARE_ENTRIES)]
+    c4_o, c4_s = entries[OSYARE_FASHION_LR_CHUNK]
+    cur_dec, _ = decode_lzss_blob(cur_data[c4_o:c4_o + c4_s])
+    ancg_header = cur_dec[:8]
+    tile_bytes = bytearray(cur_dec[8:])
+
+    for (text, main_start, keep_L, keep_R, font_size, ty_nudge,
+         sx0, sx1) in OSYARE_FASHION_LR_PILLS:
+        _render_lr_pill(tile_bytes, main_start, text, keep_L, keep_R,
+                             font_size, ty_nudge, sx0, sx1)
+        print(f"  osyare fashion L/R: {text} @ tile {main_start}")
+
+    new_ancg = ancg_header + bytes(tile_bytes)
+    compressed = compress_with_header(new_ancg)
+
+    new_data = bytearray()
+    new_offsets = {}
+    for i, (o, s) in enumerate(entries):
+        while len(new_data) % 4:
+            new_data.append(0)
+        new_offsets[i] = len(new_data)
+        if i == OSYARE_FASHION_LR_CHUNK:
+            new_data.extend(compressed)
+        else:
+            new_data.extend(cur_data[o:o + s])
+    for i, (o, s) in enumerate(entries):
+        new_size = len(compressed) if i == OSYARE_FASHION_LR_CHUNK else s
+        write_chunk_entry(arm9, OSYARE_TABLE, i, new_offsets[i], new_size)
+
+    rom.setFileByName("bmp/osyare.R00", bytes(new_data))
+
+
 def patch_osyare(rom, arm9, orig_rom):
     """Patch osyare.R00 fashion menu buttons embedded in the 806-tile ANCG.
 
@@ -3299,73 +3625,16 @@ def patch_scenario_chr(rom, arm9, orig_rom):
                     hi = px[row + y][col + x + 1] & 0xF
                     tile_bytes[ti * 32 + bi] = lo | (hi << 4)
 
-    f = ImageFont.truetype(FONT_PATH, 12)
-    # (main_start, text, keep_left_end, keep_right_start)
-    # keep_left_end:    x range [0, keep_left_end) is left untouched (badge/pill start)
-    # keep_right_start: x range [keep_right_start, 96) is left untouched (badge/pill end)
-    labels = [
-        (32, "System",   24, 86),  # L badge x=0-23, pill end x=86-95
-        (80, "Notebook",  8, 72),  # pill start x=0-7, R badge x=72-95
-    ]
-
-    for main_start, text, keep_L, keep_R in labels:
-        px = read_canvas(main_start)
-
-        # Per-row modal background (palette 6-12 are the pink-pill gradient).
-        # Sampling row-wide gives a stable stripe color even when most of
-        # the row is covered by ink/badge.
-        bg_row = [0] * H_PX
-        for y in range(H_PX):
-            grad = [px[y][x] for x in range(W_PX) if 6 <= px[y][x] <= 12]
-            if grad:
-                bg_row[y] = Counter(grad).most_common(1)[0][0]
-            else:
-                bg_row[y] = 0  # outside pill (top/bottom edge rows)
-
-        # Clear kanji ink inside text zone, preserving badges/pill ends.
-        # Ink palette: 1-5 (dark strokes) and 13-15 (yellow highlights).
-        for y in range(H_PX):
-            for x in range(keep_L, keep_R):
-                v = px[y][x]
-                if v == 0:
-                    continue  # transparent — leave alone
-                if 6 <= v <= 12:
-                    continue  # gradient pixel — already correct, preserve
-                # ink pixel — replace with row modal (or 0 if outside pill)
-                px[y][x] = bg_row[y]
-
-        # Render English text centered horizontally in the text zone,
-        # vertically centered on the pill (y≈16).
-        text_w = keep_R - keep_L
-        bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
-            (0, 0), text, font=f)
-        tw, th = bb[2] - bb[0], bb[3] - bb[1]
-        tx = keep_L + (text_w - tw) // 2 - bb[0]
-        ty = 16 - th // 2 - bb[1]
-
-        fill_img = Image.new("L", (W_PX, H_PX), 255)
-        ImageDraw.Draw(fill_img).text((tx, ty), text, fill=0, font=f)
-        out_img = Image.new("L", (W_PX, H_PX), 255)
-        ImageDraw.Draw(out_img).text((tx, ty), text, fill=0, font=f,
-                                     stroke_width=1, stroke_fill=0)
-        edge_img = Image.new("L", (W_PX, H_PX), 255)
-        ImageDraw.Draw(edge_img).text((tx, ty), text, fill=0, font=f,
-                                      stroke_width=2, stroke_fill=0)
-
-        for y in range(H_PX):
-            for x in range(keep_L, keep_R):
-                # Only render text where the original had pill gradient
-                # (don't punch through the pill ends/transparent border).
-                if px[y][x] == 0:
-                    continue
-                if fill_img.getpixel((x, y)) < 128:
-                    px[y][x] = 14   # bright yellow fill
-                elif out_img.getpixel((x, y)) < 128:
-                    px[y][x] = 6    # dark outline
-                elif edge_img.getpixel((x, y)) < 128:
-                    px[y][x] = 3    # faint anti-alias halo
-
-        write_canvas(main_start, px)
+    # L/R HUD pills — same proven renderer as the Fashion (osyare) pills
+    # (96x32: 64x32 main 8x4 from main_start + 32x32 decor 4x4, badge at one
+    # end).  read_canvas/write_canvas above are retained for reference but the
+    # render now goes through the shared _render_lr_pill helper.
+    # (main_start, text, keep_L, keep_R, font_size, ty_nudge, sample_x0, sample_x1)
+    for ms, text, keep_L, keep_R, font_size, ty_nudge, sx0, sx1 in [
+            (32, "System",   27, 92, 14, 2, 31, 90),
+            (80, "Notebook",  4, 66, 13, 1,  4, 64)]:
+        _render_lr_pill(tile_bytes, ms, text, keep_L, keep_R,
+                        font_size, ty_nudge, sx0, sx1)
         print(f"  scenario_chr L/R: {text}")
 
     # ── Also patch 96-tile dialogue choice buttons ──
@@ -3657,6 +3926,9 @@ def main() -> int:
         # patch_fashion_lr_clear(rom, arm9, orig_rom)
         print("\nPatching osyare.R00 (fashion menu)...")
         patch_osyare(rom, arm9, orig_rom)
+        # Fashion bottom-screen L/R pills (sub-OBJ, chunk-4 tiles 528/576).
+        # Runs after patch_osyare so the button edits in chunk 4 are preserved.
+        patch_osyare_fashion_lr(rom, arm9, orig_rom)
 
     if "scenario_chr" not in skip:
         print("\nPatching scenario_chr.R00 (L/R labels + dialogue buttons)...")

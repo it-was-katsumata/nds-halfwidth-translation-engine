@@ -277,12 +277,13 @@ character-creation if needed.
    BELOW (the label sits low in the pill). Always target ~10-15 px
    above where the text appears.
 
-### → Fashion sub-menu (`システム` / `手帳` L/R still JP — needs work)
+### → Fashion sub-menu (L/R System/Notebook fixed in v4)
 - Continue → tap **Fashion** at `(190, 105)`
-- Top screen: character preview
-- Top **L `システム`** / **R `手帳`** ← need translation
-- Bottom: 4 buttons (Clothes / Makeup / Hair / **Finish** — already English).
-  No `[B] Back` button; Finish (tap `(128, 180)`) is how you exit.
+- Top screen (Engine A): character preview
+- Bottom screen (Engine B sub-OBJ): **L `System`** / **R `Notebook`** pills
+  (osyare.R00 chunk 4 tiles 528/576 — fixed in v4) + 4 buttons (Clothes /
+  Makeup / Hair / **Finish**, already English). No `[B] Back`; Finish
+  (tap `(128, 180)`) is how you exit. See [lr_pills_notes.md](lr_pills_notes.md).
 
 ### → Sleep sub-menu
 - Continue → tap **Sleep** at `(80, 75)`
@@ -557,8 +558,11 @@ authoritative verification is the standalone chunk render.
 - ~1,400 location/shop/job labels via surgical render_button
 
 ### Known remaining work
-- **Fashion sub-menu** (S4): top L `システム` / R `手帳` still JP.
-  osyare.R00 chunk 4 (806 tiles) likely source.
+- ~~**Fashion sub-menu** L/R~~ — DONE in v4 (osyare.R00 chunk 4 tiles
+  528/576, sub-OBJ). See [lr_pills_notes.md](lr_pills_notes.md).
+- ~~**Map `map.R00` chunk 5 L/R**~~ — DONE in v4 (the same pill shifted 8 px
+  up; shared `_render_lr_pill` with offset band + `ty_nudge` 2/1). In-game
+  verify pending (BizHawk bridge was down). See [lr_pills_notes.md](lr_pills_notes.md).
 - **Options screen**: user flagged for work — investigate
 - **Character Confirm screen** (post-9-questions): A/B alignment
   + background fixes
@@ -576,10 +580,14 @@ authoritative verification is the standalone chunk render.
 
 ## Tips and gotchas I've learned
 
-- **POWCNT lcd_swap** — the API claims `engine_a_screen=top|bottom`
-  based on PowCnt bit 15, but the actual rendering inversion varies
-  per scene. Always cross-verify by rendering a tile region and
-  comparing what's actually displayed on screen.
+- **POWCNT lcd_swap (IMPORTANT)** — `POWCNT1` bit 15 = 1 means Engine A
+  drives the **TOP** screen (GBATEK), so Engine B (sub) drives the bottom.
+  The BizHawk `powcnt.read` helper reports the OPPOSITE (`engine_a_screen:
+  "bottom"`) on these scenes — do NOT trust that label, trust the GBATEK bit.
+  On Fashion/home/map (`POWCNT1=0x820F`) the bottom screen (pills + buttons)
+  is all **Engine B sub-OBJ**; the Engine A BG layers are the top-screen
+  artwork. Cross-verify by reconstructing from sub-OAM
+  (`tools/render_sub_obj_live.py`).
 - **Sprite layouts vary per scene** — the same chunk-source bytes
   can be displayed as 8w×4h OR 16w×4h OR other shapes depending on
   the OAM sprite mapping. A patch that works on one screen may

@@ -220,13 +220,17 @@ interact with regularly.
 
 **`osyare.R00`** — Fashion/dressing room (DONE)
 - ARM9 chunk table: `0x020E6094` (1396 entries)
-- Chunk 4: 806-tile ANCG containing 4 embedded buttons at tile offsets
-  128/224/320/416 (96 tiles each, 8-wide × 12-tall layout)
-- Tiles 0-15 of each block: L/R UI labels (not button text)
-- Tiles 16-95: button content, kanji at y≈56 in pixel space
-- BG tilemap in chunk 3 positions tiles on screen (not OBJ sprites)
+- Chunk 4: 806-tile ANCG. The whole Fashion bottom screen is drawn by
+  **Engine B (sub) OBJ sprites** (POWCNT bit 15 swaps Engine A to the TOP
+  screen); chunk 4 loads 1:1 into sub-OBJ VRAM (real tile == chunk tile).
+- 4 menu buttons (Clothes/Makeup/Hair/Finish): 96 tiles each = 3 OBJ sprites
+  of 8×4 tiles (192×32 px). `patch_osyare`.
+- L/R pills: **System at tiles 528**, **Notebook at 576** — each a 96×32
+  assembly of a 64×32 main (8×4) + 32×32 decor (4×4) sprite. Round musical-
+  note decorations at tiles 0-31. `patch_osyare_fashion_lr` →
+  `_render_lr_pill`. See [lr_pills_notes.md](lr_pills_notes.md).
 - 199 additional 32-tile ANCG chunks are clothing textures (not text)
-- Labels: Clothes, Makeup, Hair, Finish
+- Labels: Clothes, Makeup, Hair, Finish, System (L), Notebook (R)
 
 **`note_chr.R00`** — Notebook character assets
 - ARM9 chunk table: `0x0207EAC8` (12 entries)

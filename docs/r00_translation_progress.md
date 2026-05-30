@@ -110,10 +110,19 @@ deduplicates chunks by tile data to match the dump tool's TSV indexing.
 Uses `patch_r00_with_table()` with `tile_count=64`. Same dedup logic.
 
 ### osyare.R00 (embedded in 806-tile ANCG)
-Custom 8-wide tile layout (64x96 px), BG tilemap-based. Text at y=62.
-Uses per-pixel background from 4-button comparison.
+Fashion bottom screen is all **Engine B sub-OBJ** (POWCNT bit 15 swaps
+Engine A to the top screen); chunk 4 loads 1:1 into sub-OBJ VRAM. Buttons
+(Clothes/Makeup/Hair/Finish) = 3 sprites of 8×4 tiles, `patch_osyare`.
+L/R **System (tile 528) / Notebook (tile 576)** pills = 64×32 main + 32×32
+decor, `patch_osyare_fashion_lr` → shared `_render_lr_pill`. Full writeup:
+[lr_pills_notes.md](lr_pills_notes.md).
 
 ### scenario_chr.R00 (L/R HUD labels)
+**Update:** the System/Notebook L/R render now goes through the shared
+`_render_lr_pill` helper (same as the Fashion pills, tiles 32/80) for a clean
+kanji-bbox erase. Details in [lr_pills_notes.md](lr_pills_notes.md). The
+description below documents the original per-row-modal approach.
+
 Chunk 1 has 208-tile ANCG. Each L/R badge is composed of TWO adjacent
 OAM sprites forming a 96×32 assembled canvas:
   - L: tiles 32-63 (64×32 main) + tiles 64-79 (32×32 decoration end)
