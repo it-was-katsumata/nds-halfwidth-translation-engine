@@ -48,11 +48,14 @@ def write_chunk_entry(arm9, table_addr, idx, offset, size):
 # ── st1.R00: character creation labels ──────────────────────────────
 
 def render_st1_label(text, tiles, start, w_tiles, h_tiles, font_size,
-                     expand=False, stride=0):
+                     expand=False, stride=0, fill_idx=14, outline_idx=3,
+                     bg_idx=14):
     """Render English text over a rectangular tile region.
 
     stride: tile index step between rows. 0 = contiguous (stride=w_tiles).
             For BG tilesets where each row is 32 tiles wide, use stride=32.
+    fill_idx / outline_idx: palette indices for the glyph body and its outline.
+    bg_idx: palette index the kanji area is wiped to before drawing text.
     """
     if stride == 0:
         stride = w_tiles
@@ -89,7 +92,7 @@ def render_st1_label(text, tiles, start, w_tiles, h_tiles, font_size,
     for y in range(h_px):
         for x in range(w_px):
             if pixels[y][x] != 0 and pixels[y][x] <= 10:
-                pixels[y][x] = 14
+                pixels[y][x] = bg_idx
 
     # Render English
     text_img = Image.new("L", (w_px, h_px), 255)
@@ -107,9 +110,9 @@ def render_st1_label(text, tiles, start, w_tiles, h_tiles, font_size,
             if pixels[y][x] == 0:
                 continue
             if fill_img.getpixel((x, y)) < 128:
-                pixels[y][x] = 14
+                pixels[y][x] = fill_idx
             elif text_img.getpixel((x, y)) < 128:
-                pixels[y][x] = 3
+                pixels[y][x] = outline_idx
 
     for row in range(h_tiles):
         for col in range(w_tiles):
@@ -436,11 +439,14 @@ def patch_title(rom, arm9, orig_rom):
 # ── Shared embedded-label rebuild helper ───────────────────────────
 
 def _patch_embedded(rom, arm9, orig_rom, filepath, table_addr, num_entries,
-                    chunk_labels, func_name):
+                    chunk_labels, func_name, fill_idx=14, outline_idx=3,
+                    bg_idx=14):
     """Patch embedded labels in one or more ANCG chunks of an R00 file.
 
     chunk_labels: dict of {chunk_index: [(tile_start, w_tiles, h_tiles, text), ...]}
     Each label is rendered using render_st1_label into that chunk's tile data.
+    fill_idx / outline_idx / bg_idx: glyph body, outline and cleared-area
+    palette indices (defaults reproduce the legacy flat look).
     """
     orig_arm9 = orig_rom.arm9
     orig_data = orig_rom.getFileByName(filepath)
@@ -455,7 +461,8 @@ def _patch_embedded(rom, arm9, orig_rom, filepath, table_addr, num_entries,
 
         for start, wt, ht, text in labels:
             render_st1_label(text, tile_bytes, start, wt, ht,
-                             min(10, ht * 8 - 4))
+                             min(10, ht * 8 - 4), fill_idx=fill_idx,
+                             outline_idx=outline_idx, bg_idx=bg_idx)
             print(f"  {func_name} chunk[{ci}] t{start}: {text}")
 
         modified_chunks[ci] = compress_with_header(ancg_header + bytes(tile_bytes))
@@ -2139,14 +2146,120 @@ MARKET_TABLE = 0x020E9310
 ITEM_LIST_TABLE = 0x0208078C
 
 
+# Calendar Back / OK are sub-OBJ palette-5 (blue striped) pills, each a
+# 3-sprite 8+4+1 x 4h (104x32) layout — the same shape as the st3 sysmenu
+# Back. Verified from a live sub-OAM dump on the Schedule scene (y=159 row):
+#   Back = chunk-4 tiles 216 / 248 / 264, "[B]" icon on the LEFT, 戻る in the pill
+#   OK   = chunk-4 tiles 268 / 300 / 316, 決定 in the pill, "[A]" icon on the RIGHT
+# (label, sprite_starts, tx0, tx1, ty0, ty1, sample_xs) — sample_xs are pure
+# pill-stripe columns used to recover each row's horizontal stripe colour.
+# (label, sprite_starts, clear tx0, tx1, ty0, ty1, sample_xs, centre_x)
+# The icons occupy [B] x4-22 / [A] x78-100, so the true pill text region is
+# x22-94 (Back) and x8-78 (OK); cx is each region's midpoint (58 / 43) so the
+# label has equal margins, while tx0..tx1 only needs to span the JP to erase.
+SCHEDULE_BUTTONS = [
+    # ... cx, cy: the label centres on (cx, cy). cy=20 places the text in the
+    # lower-middle of the 32px sprite (the visible stripe band sits low), which
+    # reads as vertically centred in-game.
+    ("Back", [216, 248, 264], 26, 94,  4, 28, [30, 36, 42, 48], 58, 20),
+    ("OK",   [268, 300, 316], 18, 70,  4, 28, [10, 14, 22, 26], 43, 20),
+]
+
+
+def _render_calendar_button(tile_bytes, sprite_starts, text, font_size,
+                            tx0, tx1, ty0, ty1, sample_xs, cx=None, cy=None,
+                            widths=(8, 4, 1), white_idx=15, outline_idx=1):
+    """Clear the JP text zone of a striped calendar pill (preserving the icon
+    and the horizontal stripes) and render white + dark-outline English, like
+    the Map / sysmenu Back buttons."""
+    from collections import Counter
+    ht = 4
+    total_w = sum(widths)
+    w_px, h_px = total_w * 8, ht * 8
+
+    def tindex(ccol, crow):
+        rem = ccol
+        for si, wt in enumerate(widths):
+            if rem < wt:
+                return sprite_starts[si] + crow * wt + rem
+            rem -= wt
+        return None
+
+    pix = [[0] * w_px for _ in range(h_px)]
+    for cr in range(ht):
+        for cc in range(total_w):
+            ti = tindex(cc, cr)
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    b = tile_bytes[ti * 32 + y * 4 + x // 2]
+                    pix[cr * 8 + y][cc * 8 + x] = b & 0xF
+                    pix[cr * 8 + y][cc * 8 + x + 1] = (b >> 4) & 0xF
+
+    # Wipe the text zone to each row's stripe colour (kept the icon outside it).
+    for y in range(ty0, ty1):
+        vals = [pix[y][sx] for sx in sample_xs if pix[y][sx] != 0]
+        fill = Counter(vals).most_common(1)[0][0] if vals else 13
+        for x in range(tx0, tx1):
+            if pix[y][x] != 0:
+                pix[y][x] = fill
+
+    f = ImageFont.truetype(FONT_PATH, font_size)
+    bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    if cx is None:
+        tx = tx0 + ((tx1 - tx0) - tw) // 2 - bb[0]
+    else:
+        tx = cx - tw // 2 - bb[0]
+    if cy is None:
+        ty = ty0 + ((ty1 - ty0) - th) // 2 - bb[1]
+    else:
+        ty = cy - th // 2 - bb[1]
+    fillimg = Image.new("L", (w_px, h_px), 255)
+    ImageDraw.Draw(fillimg).text((tx, ty), text, fill=0, font=f)
+    outimg = Image.new("L", (w_px, h_px), 255)
+    ImageDraw.Draw(outimg).text((tx, ty), text, fill=0, font=f,
+                                stroke_width=1, stroke_fill=0)
+    for y in range(ty0, ty1):
+        for x in range(tx0, tx1):
+            if fillimg.getpixel((x, y)) < 128:
+                pix[y][x] = white_idx
+            elif outimg.getpixel((x, y)) < 128:
+                pix[y][x] = outline_idx
+
+    for cr in range(ht):
+        for cc in range(total_w):
+            ti = tindex(cc, cr)
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    lo = pix[cr * 8 + y][cc * 8 + x] & 0xF
+                    hi = pix[cr * 8 + y][cc * 8 + x + 1] & 0xF
+                    tile_bytes[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+
+
 def patch_schedule(rom, arm9, orig_rom):
-    _patch_embedded(rom, arm9, orig_rom, "bmp/schedule.R00",
-                    SCHEDULE_TABLE, 6, {
-        4: [
-            (224, 8, 2, "Back"),
-            (280, 8, 2, "OK"),
-        ],
-    }, "schedule")
+    orig_arm9 = orig_rom.arm9
+    cur_data = bytes(orig_rom.getFileByName("bmp/schedule.R00"))
+    entries = [read_chunk_entry(orig_arm9, SCHEDULE_TABLE, i) for i in range(6)]
+    c_o, c_s = entries[4]
+    ancg, _ = decode_lzss_blob(cur_data[c_o:c_o + c_s])
+    tile_bytes = bytearray(ancg[8:])
+    for text, starts, tx0, tx1, ty0, ty1, sample_xs, cx, cy in SCHEDULE_BUTTONS:
+        _render_calendar_button(tile_bytes, starts, text, 14,
+                                tx0, tx1, ty0, ty1, sample_xs, cx=cx, cy=cy)
+        print(f"  schedule calendar button: {text} (tiles {starts})")
+    compressed = compress_with_header(ancg[:8] + bytes(tile_bytes))
+    new_data = bytearray()
+    new_offsets = {}
+    for i, (o, s) in enumerate(entries):
+        while len(new_data) % 4:
+            new_data.append(0)
+        new_offsets[i] = len(new_data)
+        new_data.extend(compressed if i == 4 else cur_data[o:o + s])
+    for i, (o, s) in enumerate(entries):
+        write_chunk_entry(arm9, SCHEDULE_TABLE, i, new_offsets[i],
+                          len(compressed) if i == 4 else s)
+    rom.setFileByName("bmp/schedule.R00", bytes(new_data))
+    print(f"  bmp/schedule.R00: {len(cur_data):,} -> {len(new_data):,} bytes")
 
 
 def patch_market(rom, arm9, orig_rom):
