@@ -1547,15 +1547,36 @@ def patch_yesno_dialog(rom, arm9, orig_rom):
                             hi = canvas[cy + y][cx + x + 1] & 0xF
                             tb[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
 
+        def _interior_edges(y, lower):
+            # Structural interior span [left, right] for a row, measured from
+            # the box graphic (identical for every dialog chunk). It is wide
+            # (x17..174) through the straight middle where the text lives and
+            # steps inward at the rounded corners, so clearing within it wipes
+            # even full-width JP yet never overwrites the yellow accent frame.
+            # Derived from the canvas, not scanned at runtime, because a wide
+            # JP line fills the margins and hides the interior colour there.
+            if lower:                       # lower canvas: corner is at bottom
+                if y <= 11:
+                    return (17, 174)
+                if y <= 15:
+                    return (18, 173)
+                return (19, 172)
+            if y >= 26:                     # upper canvas: corner is at top
+                return (17, 174)
+            if y >= 22:
+                return (18, 173)
+            return (19, 172)                # y20-21 (pre-clear never goes higher)
+
         def _render(canvas, text, x0, x1, y0, y1, fsize,
                     fill=YESNO_TEXT_PALETTE_IDX, bg=YESNO_BG_PALETTE_IDX,
-                    cx=None, cy=None):
-            # The whole x0..x1 band is wiped to bg; the glyphs are centred on
-            # the box centre unless cx/cy are given, in which case they centre
-            # on that x/y (used to clear the cursor slot and fine-tune height).
-            for ry in range(y0, y1):
-                for rx in range(x0, x1):
-                    canvas[ry][rx] = bg
+                    cx=None, cy=None, clear=True):
+            # The whole x0..x1 band is wiped to bg (unless clear=False, when the
+            # caller already obfuscated the row and we only overlay text); the
+            # glyphs are centred on the box centre unless cx/cy are given.
+            if clear:
+                for ry in range(y0, y1):
+                    for rx in range(x0, x1):
+                        canvas[ry][rx] = bg
             f = ImageFont.truetype(FONT_PATH, fsize)
             bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
             tw, th = bb[2] - bb[0], bb[3] - bb[1]
@@ -1577,47 +1598,59 @@ def patch_yesno_dialog(rom, arm9, orig_rom):
 
         upper_starts = [0, 64, 128]
         upper, _, _ = _build(upper_starts, 8, 8, 3)
+        # Detect this box's interior fill colour and obfuscate with the SAME
+        # colour, so the cleared and untouched areas blend and each box keeps
+        # its native look. The buttoned confirmation boxes have a mint (idx
+        # 14) interior; the plain info boxes have a white (idx 15) interior.
+        # The two indices never both occur in quantity, so the larger count
+        # wins decisively.
+        bg_idx = (14 if sum(r.count(14) for r in upper)
+                  >= sum(r.count(15) for r in upper) else 15)
         # Pre-clear the whole text span (from the first line down to the
-        # canvas bottom) across the mint interior x17..174. The per-line
-        # English fill alone leaves the original kanji in the inter-line gaps
-        # and the rows below the last line (some chunks' last JP line reaches
-        # y63), which leaked through as yellow. Pre-clearing wipes all of it;
-        # the "!" icon (above the first line) and the yellow accent lines at
-        # x15-16 / x175-176 are left untouched, and the per-line render below
-        # draws the English at its existing centre so text position is kept.
+        # canvas bottom) across the interior x17..174. The per-line English
+        # fill alone leaves the original kanji in the inter-line gaps and the
+        # rows below the last line (some chunks' last JP line reaches y63).
+        # Pre-clearing wipes all of it; the "!" icon (above the first line)
+        # and the yellow accent lines at x15-16 / x175-176 are left untouched,
+        # and the per-line render below draws the English at its existing
+        # centre so text position is kept.
         span_top = min(y0 for _, y0, _ in dialog_info["upper"])
-        # Reach 4 rows above the first line too — the original JP line pokes a
-        # couple px above the English clear band (it showed as yellow over the
-        # first line). On those above-line rows skip the "!" icon circle's
-        # columns (x83-107, tip reaches ~y22) so it is left fully intact.
+        # Per-row clear that follows the interior edge each row, so the fill is
+        # WIDE in the straight middle (x17..174, where the text lives) and
+        # narrows only at the rounded corners, never overwriting the yellow
+        # accent frame. Reach 4 rows above the first line to catch JP that
+        # pokes up, but on those above-line rows skip the "!" icon circle's
+        # columns (x83-107, tip reaches ~y22).
         ICON_X0, ICON_X1 = 83, 108
         for ry in range(span_top - 4, 64):
-            for rx in range(17, 175):
+            xl, xr = _interior_edges(ry, lower=False)
+            for rx in range(xl, xr + 1):
                 if ry < span_top and ICON_X0 <= rx < ICON_X1:
                     continue
-                upper[ry][rx] = YESNO_BG_PALETTE_IDX
-        # Clear/centre across the mint interior x17..174. Kanji begins at x17,
-        # and each line centres on the interior centre (x96).
+                upper[ry][rx] = bg_idx
+        # The interior is already obfuscated, so the per-line render only
+        # overlays the English, centred on the interior centre (x96).
         for text, y0, y1 in dialog_info["upper"]:
-            _render(upper, text, 17, 175, y0, y1, 10)
+            _render(upper, text, 17, 175, y0, y1, 10, bg=bg_idx, clear=False)
         _write(upper, upper_starts, 8, 8)
 
+        # Lower canvas: per-row interior clear over y0..17 (above the bottom
+        # border ramp at y18-21). This removes the はい/いいえ on the buttoned
+        # boxes AND the extra message line that the info boxes spill into this
+        # canvas. Buttoned boxes then overlay Yes/No.
+        lower_starts = [192, 224, 256]
+        lower, _, _ = _build(lower_starts, 8, 4, 3)
+        for ry in range(0, 18):
+            xl, xr = _interior_edges(ry, lower=True)
+            for rx in range(xl, xr + 1):
+                lower[ry][rx] = bg_idx
         if not dialog_info.get("no_buttons"):
-            lower_starts = [192, 224, 256]
-            lower, _, _ = _build(lower_starts, 8, 4, 3)
-            # The original はい/いいえ sit at different heights per chunk
-            # (y2-13 on chunk 57, y6-17 on chunk 59), so clear the whole band
-            # y1..17 — down to just above the bottom border ramp (y18-21) and
-            # highlight (y22-23) — so no kanji row survives above or below the
-            # labels (leftovers showed as yellow underlines under Yes/No). The
-            # two boxes span the mint interior x17..174 (clear of the x15-16 /
-            # x175-176 yellow accent lines). The selection cursor sits at
-            # canvas x34-50 (Yes slot) and x90-106 (No slot); labels centre at
-            # x65 / x122 (clear of the cursor, which bobs left-right) and at y9
-            # so they sit a touch lower.
-            _render(lower, "Yes", 17, 96,  1, 18, 14, cx=65,  cy=9)
-            _render(lower, "No",  96, 175, 1, 18, 14, cx=122, cy=9)
-            _write(lower, lower_starts, 8, 4)
+            # Selection cursor sits at canvas x34-50 (Yes slot) and x90-106
+            # (No slot); labels centre at x65 / x122 (clear of the cursor,
+            # which bobs left-right) and at y9 so they sit a touch lower.
+            _render(lower, "Yes", 20, 96,  1, 18, 14, cx=65,  cy=9, bg=bg_idx, clear=False)
+            _render(lower, "No",  96, 172, 1, 18, 14, cx=122, cy=9, bg=bg_idx, clear=False)
+        _write(lower, lower_starts, 8, 4)
 
         new_ancg = ancg_header + bytes(tile_bytes)
         compressed_chunks[dialog_chunk] = compress_with_header(new_ancg)

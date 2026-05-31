@@ -206,6 +206,74 @@ at top of bottom screen):
 
 ---
 
+## One-shot navigation via `input.sequence` (preferred)
+
+The fast, reliable way to drive the game is a **single `input.sequence`**
+command (one MCP round trip for a whole navigation instead of one per
+button). Two rules:
+
+- **Use A-button presses, not touches, for the boot / intro / Load Menu.**
+  A `touch` lands at fixed coordinates and can tap the wrong Load-Menu
+  button (e.g. `(128, 96)` is right on **Extras**). `press A` advances each
+  of those screens cleanly.
+- **Startup timings are required, not approximate.** The bridge's socket and
+  file timeouts are 30s, enough for a full ~20s startup batch. Elsewhere,
+  `sleep 3` between screen transitions is a safe default, but the boot
+  sequence below must use these exact waits or inputs land mid-transition
+  and are swallowed.
+
+| Transition | wait |
+|---|---|
+| boot screen → NANA intro (after 1st A) | `sleep 6` |
+| intro → Load Menu (after 2nd A) | `sleep 2.5` |
+| Continue → in-game load (after the A that activates Continue) | `sleep 8` |
+| in-game cursor move (same screen) | `sleep 0.4` |
+| any other screen transition | `sleep 3` (safe default) |
+
+### Reload / Continue → "What to do…" (verified)
+
+Two A presses reach the Load Menu (cursor defaults on Continue); a third A
+activates Continue:
+
+```
+press A; sleep 6; press A; sleep 2.5; press A; sleep 8
+```
+
+You are then at the in-game "What to do…" menu (cursor on Sleep). Append the
+per-scene cursor moves. Verified boot→Fashion in one command:
+
+```
+press A; sleep 6; press A; sleep 2.5; press A; sleep 8; press Right; sleep 0.4; press Down; sleep 0.4; press A; sleep 1
+```
+
+### New Game (verified)
+
+Same first two A presses to reach the Load Menu, then **Up + A** (the cursor
+starts on Continue, so Up moves it to New Game), then the long load wait:
+
+```
+press A; sleep 6; press A; sleep 2.5; press Up; sleep 0.5; press A; sleep 8
+```
+
+**Then take a screenshot to verify** — New Game branches one of two ways and
+you must not assume which:
+
+- it pops a **confirm / save-overwrite dialog** (when a save exists) → answer
+  it (`press A` on the default, or move to the desired option first), then
+  screenshot again; or
+- it drops **straight into the 9 quiz questions**.
+
+### Notes
+
+- This replaces the per-tap touch sequences below for routine navigation;
+  the touch coordinates are still useful for tapping specific on-screen
+  targets (map locations, individual menu buttons).
+- After any rebuild, the ROM must be loaded (`system.open_rom`) before the
+  sequence — `input.sequence` advances frames, which errors on the NULL core
+  if no ROM is loaded.
+
+---
+
 ## From Load Menu to each target scene
 
 ### → Title sub-menu (Album / Sound / Mini-Game / Back)
@@ -251,8 +319,9 @@ character-creation if needed.
 ### → Main "What to do..." menu (Continue path)
 **Use this to reach in-game scenes — skips all intros.**
 
-1. Tap **Continue** on Load Menu — at approximately `(128, 70)` on
-   bottom screen.
+1. Reach it via the one-shot Continue sequence (see *One-shot navigation
+   via `input.sequence`* above): `press A; sleep 6; press A; sleep 2.5;
+   press A; sleep 8`.
 2. Game resumes at the last in-game save → main room with
    "What to do..." speech bubble.
 3. 6 action buttons (cursor starts on Sleep, top-left):
@@ -424,59 +493,22 @@ all the way back to Title — different back stack.
 
 ---
 
-## Canonical navigation: Hard reset → Fashion screen
+## Recovery and screen verification
 
-This is the verified, **bug-tested** sequence. It works from any starting
-point because step 1 is a hard reset. No `frame.advance` calls — they
-risk timing out and don't help anyway since the main loop advances
-frames continuously.
+Routine boot→scene navigation now uses the single `input.sequence` command in
+**One-shot navigation via `input.sequence`** above. The previous eight-call
+per-tap boot→Fashion sequence and the `frame.advance` discussion were removed
+as redundant. This section keeps the setup pre-requisites, the recovery table,
+and the screen-identification landmarks.
 
-**Pre-requisites**:
-- BizHawk has `roms/YNAJA4_00_patched_v4.nds` loaded (or any patched ROM).
-- BizHawk → Config → "Accept Background Input" is **ON** (so MCP touch
-  reaches the game).
-- Lua Console has `bizhawk_debug_api.lua` running, post-bug-fix
-  version (the one with `client.ispaused()` in the main loop and
-  explicit `joypad.set({key=false})` releases).
-- BizHawk → Config → Controllers → NDS — physical keyboard mappings
-  SHOULD be unbound, so your terminal typing doesn't leak as button
-  presses via Background Input. (If you must keep them mapped, don't
-  type in another window while testing.)
-
-### Steps (8 MCP calls, no sleep, no frame.advance)
-
-```
-1. raw_command  system.reset                            # hard reset
-2. raw_command  input.touch  x=128 y=96                 # dismiss NDS boot screen
-3. raw_command  input.touch  x=128 y=96                 # skip NANA intro
-4. raw_command  state.save  slot=6                      # save Load Menu (cursor on Continue by default)
-5. raw_command  input.press  button="A"                 # activate Continue
-6. raw_command  input.press  button="Right"             # cursor: Sleep → Go Out
-7. raw_command  input.press  button="Down"              # cursor: Go Out → Fashion
-8. raw_command  input.press  button="A"                 # enter Fashion
-   raw_command  screenshot.take  path=...               # verify
-   raw_command  state.save  slot=4                      # save Fashion
-```
-
-After step 5, the game shows "What to do..." menu with cursor on Sleep.
-**Save slot 7 here** the first time:
-```
-After step 5:  raw_command  state.save  slot=7         # save "What to do..."
-```
-
-### Why no `frame.advance`
-
-The bridge's main loop calls `emu.frameadvance()` every iteration
-(continuously, ~60 fps in real time). MCP commands process in the
-background between those frames. So when you do
-`input.press` → `input.press`, the time between the two MCP calls
-(network round-trip + script overhead) is enough for the game to react
-to the first press and the cursor to settle before the second press.
-
-`frame.advance` was meant to deterministically wait N frames, but each
-`emu.frameadvance()` inside the command handler BLOCKS if BizHawk is
-paused, can take >10s for large counts (causing MCP timeout), and
-isn't needed for ordinary navigation.
+**Pre-requisites for input to reach the game:**
+- BizHawk has `roms/YNAJA4_00_patched_v4.nds` loaded. Load it with
+  `system.open_rom` after any rebuild — `input.sequence` advances frames,
+  which errors on the NULL core when no ROM is loaded.
+- Physical keyboard mappings on the NDS controller are unbound (Config →
+  Controllers → NDS) so terminal typing doesn't leak as button presses.
+  Lua-injected input (`joypad.set`) reaches the game regardless of window
+  focus, so "Accept Background Input" is not required for it.
 
 ### Recovery: resume from anywhere
 
@@ -484,12 +516,12 @@ If a previous session left BizHawk in an unknown state:
 
 | Current screen | Next step |
 |---|---|
-| NDS boot screen ("Touch the Touch Screen to continue.") | `input.touch x=128 y=96` then proceed from step 3 above |
-| NANA intro (any character animation) | `input.touch x=128 y=96` then proceed from step 4 above |
-| Load Menu (4 buttons, cursor on Continue) | If slot 6 exists, just `input.press A`. Otherwise proceed from step 4. |
-| "What to do..." menu | If slot 7 exists, no nav needed — work from here. Otherwise proceed from step 6 above. |
-| Fashion screen | Should be saved as slot 4. Just `state.load slot=4`. |
-| Anywhere else / unknown | `system.reset` and restart from step 1. |
+| NDS boot screen ("Touch the Touch Screen to continue.") | `press A; sleep 6; press A; sleep 2.5` to reach the Load Menu |
+| NANA intro (any character animation) | `press A; sleep 2.5` to reach the Load Menu |
+| Load Menu (cursor on Continue) | Continue: `press A; sleep 8`. New Game: `press Up; sleep 0.5; press A; sleep 8` then screenshot |
+| "What to do..." menu | already in-game — run the per-scene cursor moves |
+| Fashion screen | you are there |
+| Anywhere else / unknown | `system.reset`, then the full boot→Continue sequence from One-shot navigation above |
 
 ### How to confirm you're on the right screen
 
