@@ -519,7 +519,7 @@ ST3_SYSMENU_BUTTONS = [
     ("Save",      [64,  96,  128], [8, 8, 8], 14, (67, 124), (5, 25)),
     ("Options",   [160, 192, 224], [8, 8, 8], 14, (54, 137), (5, 25)),
     ("Quit Game", [256, 288, 320], [8, 8, 8], 14, (38, 154), (5, 25)),
-    ("Back",      [352, 384, 400], [8, 4, 1], 13, (38, 76),  (11, 29)),
+    ("Back",      [352, 384, 400], [8, 4, 1], 14, (38, 76),  (11, 29)),
 ]
 
 
@@ -1081,8 +1081,8 @@ MAP_UI_BUTTONS = [
     # (the "What to do" screen and the map screen share the same tiles but
     # can load different sub-palettes, so explicit outline ensures legibility).
     # System / Notebook are handled by MAP_LR_PILLS below (shared renderer).
-    ("Move",     96,  [(8, 4), (4, 4), (2, 4)],       14,  8, 80, False, "option", (5, 27), "right",  0, -4, False),
-    ("Back",     152, [(8, 4), (4, 4), (1, 4)],       14, 26, 96, False, "option", (5, 27), "left",   0, -4, False),
+    ("Move",     96,  [(8, 4), (4, 4), (2, 4)],       14,  8, 80, False, "option", (5, 27), "right",  0, -4, True),
+    ("Back",     152, [(8, 4), (4, 4), (1, 4)],       14, 26, 96, False, "option", (5, 27), "left",   0, -4, True),
 ]
 
 # Map L/R System/Notebook pills — the SAME 96x32 pill as the osyare/scenario_chr
@@ -1786,18 +1786,26 @@ def patch_option_buttons(rom, arm9, orig_rom):
                 if v != 0 and v != fill:
                     canvas[y][x] = fill
 
-        # Render English text centered horizontally + vertically in cleared bbox.
+        # Render English with white fill (15) + dark outline (1), matching the
+        # sysmenu Back button style instead of the old flat single-colour text.
         f = ImageFont.truetype(FONT_PATH, 14)
         bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), en_text, font=f)
         tw, th = bb[2] - bb[0], bb[3] - bb[1]
         tx = TX_START + ((TX_END - TX_START) - tw) // 2
         ty = TY_START + ((TY_END - TY_START) - th) // 2 - bb[1]
-        img = Image.new("L", (canvas_w, canvas_h), 255)
-        ImageDraw.Draw(img).text((tx, ty), en_text, fill=0, font=f)
+        fill_img = Image.new("L", (canvas_w, canvas_h), 255)
+        ImageDraw.Draw(fill_img).text((tx, ty), en_text, fill=0, font=f)
+        out_img = Image.new("L", (canvas_w, canvas_h), 255)
+        ImageDraw.Draw(out_img).text((tx, ty), en_text, fill=0, font=f,
+                                     stroke_width=1, stroke_fill=0)
         for y in range(TY_START, TY_END):
             for x in range(TX_START, TX_END):
-                if img.getpixel((x, y)) < 128:
-                    canvas[y][x] = OPTION_BUTTON_TEXT_IDX
+                if canvas[y][x] == 0:
+                    continue
+                if fill_img.getpixel((x, y)) < 128:
+                    canvas[y][x] = 15
+                elif out_img.getpixel((x, y)) < 128:
+                    canvas[y][x] = 1
 
         # Write canvas back to tile bytes.
         cur_tile = tile_start
