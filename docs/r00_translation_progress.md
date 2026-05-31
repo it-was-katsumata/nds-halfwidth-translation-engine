@@ -172,6 +172,16 @@ caps untouched — fills them with the per-row gradient mode, and renders
 English text centered in the range. Full derivation, OAM/VRAMCNT dump,
 and verification workflow in [st3_sysmenu_notes.md](st3_sysmenu_notes.md).
 
+### st3.R00 yes/no confirmation dialogs (DONE for chunk 57 / 59)
+The "!" alert confirmation boxes and plain info dialogs (chunks 27-61) are
+translated by `patch_yesno_dialog` in one pass. The Quit dialog (chunk 57,
+"Quit game and return to the main menu?") and the save-overwrite dialog (chunk
+59) are fixed and verified on hardware: dark text (palette 1, not the
+transparent palette 0), interior cleared without covering the yellow accent
+lines or the "!" circle, and Yes/No positioned clear of the selection cursor.
+Full geometry, palette and per-chunk row measurements in
+[yesno_dialog_notes.md](yesno_dialog_notes.md).
+
 ### st3.R00 character profiles (BG tileset, complex — deferred)
 63 chunks total. Structure:
 - Chunks 0,1,6: compound resources (palettes + tilemaps)

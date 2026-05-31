@@ -687,9 +687,13 @@ def patch_shared_back_button(rom, arm9, orig_rom):
         tile_bytes = bytearray(ancg[8:])
         ancg_header = ancg[:8]
 
+        # Match the st3 system-menu Back exactly: font 14 and y-range
+        # (11, 29) (centre y=20, two px higher than the old (14, 30)),
+        # so the shared in-game Back (Sleep, Hobby, etc.) reads the same
+        # size and height as the System-menu Back.
         _clear_and_render_sysmenu_button(
-            tile_bytes, sprite_starts, [8, 4, 1], "Back", 13,
-            (38, 76), (14, 30))
+            tile_bytes, sprite_starts, [8, 4, 1], "Back", 14,
+            (38, 76), (11, 29))
 
         new_ancg = ancg_header + bytes(tile_bytes)
         compressed = compress_with_header(new_ancg)
@@ -1363,10 +1367,12 @@ YESNO_DIALOG_CHUNKS = {
             ("will overwrite. Proceed?",   52, 63),
         ],
     },
-    57: {  # "Quit game and return to title?"
+    57: {  # "Quit game and return to the main menu?"
         "upper": [
-            ("Quit game and",    28, 42),
-            ("return to title?", 44, 58),
+            ("Quit game and",            28, 42),
+            # extend the clear to y58 — the original kanji's bottom serifs
+            # reach y58 and showed as faint yellow dots under this line.
+            ("return to the main menu?",  44, 59),
         ],
     },
     27: {  # Saving in progress (288-tile, no buttons)
@@ -1478,10 +1484,11 @@ YESNO_DIALOG_CHUNKS = {
     },
 }
 YESNO_DIALOG_CHUNK = 59  # kept for backward compat
-YESNO_BG_PALETTE_IDX = 14   # white interior fill of the dialog
-YESNO_TEXT_PALETTE_IDX = 0  # black glyph color (uses transparent index in
-                            # this palette so the dialog reads with the
-                            # game's text color)
+YESNO_BG_PALETTE_IDX = 14   # mint interior fill of the dialog box
+YESNO_TEXT_PALETTE_IDX = 1  # dark-brown glyph color — the game's own text
+                            # ink in this palette (idx 0 is OBJ-transparent
+                            # and rendered the English text invisible, idx 1
+                            # is the darkest opaque colour, lum 60)
 
 
 def patch_yesno_dialog(rom, arm9, orig_rom):
@@ -1541,15 +1548,25 @@ def patch_yesno_dialog(rom, arm9, orig_rom):
                             tb[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
 
         def _render(canvas, text, x0, x1, y0, y1, fsize,
-                    fill=YESNO_TEXT_PALETTE_IDX, bg=YESNO_BG_PALETTE_IDX):
+                    fill=YESNO_TEXT_PALETTE_IDX, bg=YESNO_BG_PALETTE_IDX,
+                    cx=None, cy=None):
+            # The whole x0..x1 band is wiped to bg; the glyphs are centred on
+            # the box centre unless cx/cy are given, in which case they centre
+            # on that x/y (used to clear the cursor slot and fine-tune height).
             for ry in range(y0, y1):
                 for rx in range(x0, x1):
                     canvas[ry][rx] = bg
             f = ImageFont.truetype(FONT_PATH, fsize)
             bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
             tw, th = bb[2] - bb[0], bb[3] - bb[1]
-            tx = x0 + ((x1 - x0) - tw) // 2
-            ty = y0 + ((y1 - y0) - th) // 2 - bb[1]
+            if cx is None:
+                tx = x0 + ((x1 - x0) - tw) // 2
+            else:
+                tx = cx - tw // 2 - bb[0]
+            if cy is None:
+                ty = y0 + ((y1 - y0) - th) // 2 - bb[1]
+            else:
+                ty = cy - th // 2 - bb[1]
             cw, ch = len(canvas[0]), len(canvas)
             img = Image.new("L", (cw, ch), 255)
             ImageDraw.Draw(img).text((tx, ty), text, fill=0, font=f)
@@ -1560,15 +1577,46 @@ def patch_yesno_dialog(rom, arm9, orig_rom):
 
         upper_starts = [0, 64, 128]
         upper, _, _ = _build(upper_starts, 8, 8, 3)
+        # Pre-clear the whole text span (from the first line down to the
+        # canvas bottom) across the mint interior x17..174. The per-line
+        # English fill alone leaves the original kanji in the inter-line gaps
+        # and the rows below the last line (some chunks' last JP line reaches
+        # y63), which leaked through as yellow. Pre-clearing wipes all of it;
+        # the "!" icon (above the first line) and the yellow accent lines at
+        # x15-16 / x175-176 are left untouched, and the per-line render below
+        # draws the English at its existing centre so text position is kept.
+        span_top = min(y0 for _, y0, _ in dialog_info["upper"])
+        # Reach 4 rows above the first line too — the original JP line pokes a
+        # couple px above the English clear band (it showed as yellow over the
+        # first line). On those above-line rows skip the "!" icon circle's
+        # columns (x83-107, tip reaches ~y22) so it is left fully intact.
+        ICON_X0, ICON_X1 = 83, 108
+        for ry in range(span_top - 4, 64):
+            for rx in range(17, 175):
+                if ry < span_top and ICON_X0 <= rx < ICON_X1:
+                    continue
+                upper[ry][rx] = YESNO_BG_PALETTE_IDX
+        # Clear/centre across the mint interior x17..174. Kanji begins at x17,
+        # and each line centres on the interior centre (x96).
         for text, y0, y1 in dialog_info["upper"]:
-            _render(upper, text, 22, 185, y0, y1, 10)
+            _render(upper, text, 17, 175, y0, y1, 10)
         _write(upper, upper_starts, 8, 8)
 
         if not dialog_info.get("no_buttons"):
             lower_starts = [192, 224, 256]
             lower, _, _ = _build(lower_starts, 8, 4, 3)
-            _render(lower, "Yes", 40, 118, 5, 22, 14)
-            _render(lower, "No",  120, 192, 5, 22, 14)
+            # The original はい/いいえ sit at different heights per chunk
+            # (y2-13 on chunk 57, y6-17 on chunk 59), so clear the whole band
+            # y1..17 — down to just above the bottom border ramp (y18-21) and
+            # highlight (y22-23) — so no kanji row survives above or below the
+            # labels (leftovers showed as yellow underlines under Yes/No). The
+            # two boxes span the mint interior x17..174 (clear of the x15-16 /
+            # x175-176 yellow accent lines). The selection cursor sits at
+            # canvas x34-50 (Yes slot) and x90-106 (No slot); labels centre at
+            # x65 / x122 (clear of the cursor, which bobs left-right) and at y9
+            # so they sit a touch lower.
+            _render(lower, "Yes", 17, 96,  1, 18, 14, cx=65,  cy=9)
+            _render(lower, "No",  96, 175, 1, 18, 14, cx=122, cy=9)
             _write(lower, lower_starts, 8, 4)
 
         new_ancg = ancg_header + bytes(tile_bytes)
