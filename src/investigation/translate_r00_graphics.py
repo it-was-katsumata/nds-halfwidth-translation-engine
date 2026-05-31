@@ -748,9 +748,14 @@ SHARED_OK_CHUNKS = [
 # Discovered via MAIN OAM on S1 (2026-05-24): sprites at Y=159 X=144+
 # with tiles 74/90/98, same chunk as the shared Back (job.R00[2]).
 SCENE_A_BUTTONS = [
-    # (file, table, n_entries, chunk_idx, sprite_starts, text)
-    ("bmp/job.R00", 0x02081E40, 123, 2, [148, 180, 196], "Apply"),
-    ("bmp/shop.R00", 0x020810DC, 231, 4, [148, 180, 196], "Buy"),
+    # (file, table, n_entries, chunk_idx, sprite_starts, text,
+    #  clear tx0,tx1,ty0,ty1, sample_xs, cx, cy) — same 8+4+1 x 4h pill as the
+    #  calendar OK: [A] icon on the RIGHT (x78-100), JP on the LEFT. sample_xs
+    #  are the pure pill gap between the JP and the icon (per-row stripe colour).
+    ("bmp/job.R00", 0x02081E40, 123, 2, [148, 180, 196], "Apply",
+     6, 74, 4, 28, [74, 75, 76], 42, 20),
+    ("bmp/shop.R00", 0x020810DC, 231, 4, [148, 180, 196], "Buy",
+     6, 74, 4, 28, [74, 75, 76], 42, 20),
 ]
 
 # Schedule tall vertical buttons (4w×8h = 32×64 px each, single sprite).
@@ -900,8 +905,10 @@ def patch_schedule_tall_buttons(rom, arm9, orig_rom):
 
 
 def patch_scene_a_buttons(rom, arm9, orig_rom):
-    """Translate scene-specific A-button labels (Apply, Buy, etc.)."""
-    for fname, table_addr, n_entries, chunk_idx, sprite_starts, text in SCENE_A_BUTTONS:
+    """Translate scene-specific A-button labels (Apply, Buy) in the clean
+    white-fill + dark-outline calendar-button style."""
+    for (fname, table_addr, n_entries, chunk_idx, sprite_starts, text,
+         tx0, tx1, ty0, ty1, sample_xs, cx, cy) in SCENE_A_BUTTONS:
         cur_data = bytes(rom.getFileByName(fname))
         entries = [read_chunk_entry(arm9, table_addr, i)
                    for i in range(n_entries)]
@@ -910,9 +917,8 @@ def patch_scene_a_buttons(rom, arm9, orig_rom):
         tile_bytes = bytearray(ancg[8:])
         ancg_header = ancg[:8]
 
-        _clear_and_render_sysmenu_button(
-            tile_bytes, sprite_starts, [8, 4, 1], text, 13,
-            (22, 82), (14, 30))
+        _render_calendar_button(tile_bytes, sprite_starts, text, 14,
+                                tx0, tx1, ty0, ty1, sample_xs, cx=cx, cy=cy)
 
         new_ancg = ancg_header + bytes(tile_bytes)
         compressed = compress_with_header(new_ancg)
@@ -2409,8 +2415,16 @@ def patch_album(rom, arm9, orig_rom):
 
     # Chunk 0 is raw ANCG: 8-byte header + tile data (no LZSS)
     tile_bytes = bytearray(cur_data[c_o + 8:c_o + c_s])
-    _patch_back_sprite_at(tile_bytes, 314)
-    print(f"  album chunk 0: Back at tile 314 (sprite 13w×4h)")
+    # Match the shared in-game Back exactly (font 14, white fill + thin
+    # outline, bbox x(38,76) y(11,29)).  The album Back is the same
+    # [B] 戻る design, and the 8+4+1 sprite at tile 314 maps onto the
+    # sysmenu renderer with sprite_starts 314/346/362.  Replaces the old
+    # _patch_back_sprite_at (font 12, stroke_width 2) whose tight clear +
+    # 2-px stroke overshoot left a dark artifact above the label.
+    _clear_and_render_sysmenu_button(
+        tile_bytes, [314, 346, 362], [8, 4, 1], "Back", 14,
+        (38, 76), (11, 29))
+    print(f"  album chunk 0: Back at tile 314 (8+4+1 sprite, shared style)")
 
     cur_data[c_o + 8:c_o + c_s] = tile_bytes
     rom.setFileByName("bmp/album.R00", bytes(cur_data))
@@ -2517,8 +2531,18 @@ def patch_title_back_button(rom, arm9, orig_rom):
     ancg_header = ancg[:8]
     tile_bytes = bytearray(ancg[8:])
 
-    _patch_back_sprite_16w_at(tile_bytes, 704)
-    print(f"  title.R00 chunk 2: Back at tile 704 (16w×4h S1 layout)")
+    # Match the shared in-game Back style (font 14, white fill 14 + thin
+    # outline 3).  This is the 16w (two 8x4 sprites) layout, so the text
+    # band sits HIGHER than the 104px buttons: original 戻る is at x47-72
+    # y5-18 (vertical centre ~11.5), so we clear/centre on bbox x(40,78)
+    # y(5,20) -> "Back" lands at centre y11.5 where 戻る sat (user-tuned
+    # 1px down from y(4,19), verified in-game on the Extras screen).
+    # Replaces _patch_back_sprite_16w_at (font 12, stroke_width 2) that
+    # left a halo + small font.
+    _clear_and_render_sysmenu_button(
+        tile_bytes, [704, 736], [8, 8], "Back", 14,
+        (40, 78), (5, 20))
+    print(f"  title.R00 chunk 2: Back at tile 704 (16w×4h, shared style)")
 
     new_ancg = ancg_header + bytes(tile_bytes)
     compressed = compress_with_header(new_ancg)
@@ -2559,8 +2583,14 @@ def patch_sound_back_button(rom, arm9, orig_rom):
     ancg_header = ancg[:8]
     tile_bytes = bytearray(ancg[8:])
 
-    _patch_back_sprite_at(tile_bytes, 0)
-    print(f"  sound.R00 chunk 4: Back at tile 0")
+    # Match the shared in-game Back (font 14, white fill 14 + thin outline
+    # 3, bbox x(38,76) y(11,29)).  Same [B] 戻る design / 8+4+1 sprite as
+    # album, here at tile 0 -> sprite_starts 0/32/48.  Replaces the old
+    # _patch_back_sprite_at (font 12, stroke_width 2) that left a halo.
+    _clear_and_render_sysmenu_button(
+        tile_bytes, [0, 32, 48], [8, 4, 1], "Back", 14,
+        (38, 76), (11, 29))
+    print(f"  sound.R00 chunk 4: Back at tile 0 (8+4+1 sprite, shared style)")
 
     new_ancg = ancg_header + bytes(tile_bytes)
     compressed = compress_with_header(new_ancg)

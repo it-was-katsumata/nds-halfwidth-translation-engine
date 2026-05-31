@@ -172,6 +172,33 @@ caps untouched — fills them with the per-row gradient mode, and renders
 English text centered in the range. Full derivation, OAM/VRAMCNT dump,
 and verification workflow in [st3_sysmenu_notes.md](st3_sysmenu_notes.md).
 
+### Front-end Back buttons: Album / Sound / Extras (DONE)
+The Title sub-menu (Extras), Album, and Sound screens each have a front-end
+`[B] 戻る` Back that originally used the old flat `_patch_back_sprite_at`
+(font 12, `stroke_width=2`) — a smaller label than the in-game shared Back and
+a 2-px stroke that overshot the tight clear box, leaving a dark halo just above
+"Back". All three now route through the same `_clear_and_render_sysmenu_button`
+as the in-game shared Back (font 14, white fill 14 + thin outline 3):
+  - **Album** — `patch_album`, album.R00[0] (raw ANCG, 366t), Back at tile 314,
+    8+4+1 (104×32), bbox x(38,76) y(11,29). Verified in-game.
+  - **Sound** — `patch_sound_back_button`, sound.R00[4] (LZSS), Back at tile 0,
+    same 8+4+1 layout/bbox; byte-identical to Album. Verified in-game.
+  - **Extras** — `patch_title_back_button`, title.R00[2] (LZSS), Back at tile
+    704, **16w (two 8×4 sprites, 128×32)** — a different OAM shape whose text
+    band sits higher (original 戻る at x47-72 y5-18), so bbox x(40,78) y(5,20)
+    centres "Back" at y11.5 where the kanji sat.
+
+PITFALL recorded: album.R00[0] is a 366-tile raw-ANCG chunk with the Back
+embedded as a remapped 8+4+1 sprite at tile 314, so `tiles_to_pixels(366)` (the
+canvas `qa_button_render.py` builds) scatters the button and the deterministic
+offline gate's zone math does NOT apply — same class as the osyare 8×12 remap.
+For these the offline artifact is a custom 104×32 / 128×32 reconstruction
+(`tools/_album_back.py`, `tools/_extras_sound_back.py`) judged by eye + the
+button-critic; the in-game screenshot is the authoritative gate.
+The 16w Extras vs 8+4+1 Album/Sound split is a reminder that the same chunk
+bytes read as a different sprite shape land the text at a different height —
+measure the original kanji band in the real OAM shape before choosing a y-range.
+
 ### st3.R00 yes/no confirmation dialogs (DONE for chunk 57 / 59)
 The "!" alert confirmation boxes and plain info dialogs (chunks 27-61) are
 translated by `patch_yesno_dialog` in one pass. The Quit dialog (chunk 57,
