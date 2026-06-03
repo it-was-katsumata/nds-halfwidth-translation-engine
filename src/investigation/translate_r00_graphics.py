@@ -758,15 +758,36 @@ SCENE_A_BUTTONS = [
      6, 74, 4, 28, [74, 75, 76], 42, 20),
 ]
 
-# Schedule tall vertical buttons (4w×8h = 32×64 px each, single sprite).
-# Found in job.R00[2] via VRAM signature search on S2 (2026-05-24).
-# Text is vertical JP (stacked kanji); replace with horizontal EN.
+# Schedule tall vertical "oval" buttons (4w×8h = 32×64 px each, single
+# sprite) on the Change Shift screen.  PITFALL: a LIVE main-OAM trace
+# (x=228, y=11/71/131, boundary 1 -> real tile = OAM_tile*2) shows the
+# DISPLAYED ovals are at chunk-4 tiles 252/284/316, NOT the 260/292/324
+# an earlier signature search assumed.  Rendering into 260/292/324 left
+# the visible ovals' kanji intact AND bled EN text into them (the
+# "butchered" look).  The oval is a blue ramp (sub-OBJ pal 5): idx 12 is
+# the light-lavender outer RING (keep), idx 1 navy is the darkest, idx 15
+# white.  We keep the ring, flat-fill the interior with idx 1 (navy, the
+# oval's own dark centre) to erase the vertical kanji, and render plain
+# white(15) horizontal EN centred in the oval body (no outline).  The dark
+# fill gives the white text high contrast so it stays legible at this small
+# size — a lighter interior fill washed the words out.
 SCHEDULE_TALL_BUTTONS = [
     # (chunk_tile_start, text)
-    (260, "Back"),    # 戻る
-    (292, "Quit"),    # 辞める
-    (324, "OK"),      # 決定
+    (252, "Back"),    # 戻る
+    (284, "Quit"),    # 辞める
+    (316, "OK"),      # 決定
 ]
+SCHED_OVAL_RING = 12      # light-lavender outer ring (preserve)
+SCHED_OVAL_FILL = 1       # interior obfuscation = navy (#4038e0), the oval's
+                          # own dark centre — gives white text high contrast so
+                          # it stays legible (a lighter fill washed the text out)
+SCHED_OVAL_WHITE = 15     # text fill (plain white, no outline)
+SCHED_OVAL_FONT = 9       # bigger than before's font-8 try: white text reads
+                          # clearly on the navy fill and still fits the oval
+# Arial REGULAR disintegrates at 9px — the lowercase "i" of "Quit" rendered as
+# 0 px (invisible) and "u"/"k" were too thin, so words looked half-missing.
+# Arial BOLD has enough stroke mass that every glyph survives at this size.
+SCHED_OVAL_FONT_PATH = "C:/Windows/Fonts/arialbd.ttf"
 
 
 def patch_shared_ok_button(rom, arm9, orig_rom):
@@ -854,31 +875,45 @@ def patch_schedule_tall_buttons(rom, arm9, orig_rom):
                     canvas[cy + y][cx + x] = b & 0xF
                     canvas[cy + y][cx + x + 1] = (b >> 4) & 0xF
 
-        TX_S, TX_E, TY_S, TY_E = 3, canvas_w - 3, 8, 38
-        sample_top = max(0, TY_S - 6)
-        sample_bot = min(canvas_h, TY_E + 6)
-        for y in range(TY_S, TY_E):
-            vals = [canvas[y][x] for x in range(TX_S)
-                    if canvas[y][x] != 0]
-            vals += [canvas[y][x] for x in range(TX_E, canvas_w)
-                     if canvas[y][x] != 0]
-            fill = Counter(vals).most_common(1)[0][0] if vals else 7
-            for x in range(TX_S, TX_E):
-                v = canvas[y][x]
-                if v != 0 and v != fill:
-                    canvas[y][x] = fill
+        # Obfuscate the interior: per row, fill the span strictly BETWEEN
+        # the OUTERMOST ring pixels with SCHED_OVAL_FILL.  idx 12 is used
+        # both for the outer ring AND as interior highlight dots, so we
+        # walk each ring band inward and fill everything inside it (the
+        # vertical kanji, the white strokes, and interior idx-12 dots),
+        # leaving idx 0 (transparent) and the outer ring untouched.
+        for y in range(canvas_h):
+            ring_cols = [x for x in range(canvas_w)
+                         if canvas[y][x] == SCHED_OVAL_RING]
+            if not ring_cols:
+                continue
+            lo, hi = min(ring_cols), max(ring_cols)
+            li = lo
+            while li <= hi and canvas[y][li] == SCHED_OVAL_RING:
+                li += 1
+            ri = hi
+            while ri >= li and canvas[y][ri] == SCHED_OVAL_RING:
+                ri -= 1
+            for x in range(li, ri + 1):
+                if canvas[y][x] != 0:
+                    canvas[y][x] = SCHED_OVAL_FILL
 
-        f = ImageFont.truetype(FONT_PATH, 10)
+        # Render small plain white EN centred in the oval body — no outline
+        # (an outline merged into a muddy block at this size and hurt
+        # legibility, so the label is flat white on the dark navy interior).
+        # Uses Arial BOLD: regular-weight glyphs lost thin strokes at 9px.
+        f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, SCHED_OVAL_FONT)
         bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), en_text, font=f)
         tw, th = bb[2] - bb[0], bb[3] - bb[1]
-        tx = TX_S + ((TX_E - TX_S) - tw) // 2
-        ty = TY_S + ((TY_E - TY_S) - th) // 2 - bb[1]
-        img = Image.new("L", (canvas_w, canvas_h), 255)
-        ImageDraw.Draw(img).text((tx, ty), en_text, fill=0, font=f)
-        for y in range(TY_S, TY_E):
-            for x in range(TX_S, TX_E):
-                if img.getpixel((x, y)) < 128:
-                    canvas[y][x] = 1
+        tx = (canvas_w - tw) // 2 - bb[0]
+        ty = (canvas_h - th) // 2 - bb[1]
+        fill_img = Image.new("L", (canvas_w, canvas_h), 255)
+        ImageDraw.Draw(fill_img).text((tx, ty), en_text, fill=0, font=f)
+        for y in range(canvas_h):
+            for x in range(canvas_w):
+                if canvas[y][x] == SCHED_OVAL_RING:
+                    continue
+                if fill_img.getpixel((x, y)) < 128:
+                    canvas[y][x] = SCHED_OVAL_WHITE
 
         for T in range(W_T * H_T):
             ti = tile_start + T
