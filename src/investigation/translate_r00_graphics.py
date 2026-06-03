@@ -784,13 +784,19 @@ def patch_shared_ok_button(rom, arm9, orig_rom):
         tile_bytes = bytearray(ancg[8:])
         ancg_header = ancg[:8]
 
-        # JP 決定 occupies x=22..78 with strokes; A icon circle starts
-        # at x=84.  Surgical tight bbox keeps a 2-px margin before the
-        # A icon and trims unused top/bottom margins.  Measured from
-        # baseline st1.R00[1] tiles 360-411 render 2026-05-24.
-        _clear_and_render_sysmenu_button(
-            tile_bytes, sprite_starts, [8, 4, 1], "OK", 13,
-            (22, 82), (14, 30))
+        # The OK button has the [A] icon on the RIGHT (x82-102), so the
+        # text lives in the LEFT pill (interior x4-80).  Use the calendar
+        # renderer (explicit pure-stripe sample columns) instead of the
+        # sysmenu band-sampler: the latter sampled x80-92 to the right of
+        # the text and pulled the [A] icon's border colour into the modal,
+        # destroying the stripes and clipping the blue accent.  Clear span
+        # x18-70 erases 決定; cx=42 centres "OK" with equal ~29px margins
+        # in the pill (the same balance value as the Apply/Buy A-buttons),
+        # fill=14/outline=3 to match the Back button on this screen.
+        _render_calendar_button(
+            tile_bytes, sprite_starts, "OK", 14,
+            18, 70, 4, 28, [8, 12, 16, 68, 72], cx=42, cy=20,
+            white_idx=14, outline_idx=3)
 
         new_ancg = ancg_header + bytes(tile_bytes)
         compressed = compress_with_header(new_ancg)
@@ -1770,13 +1776,53 @@ def patch_char_confirm_buttons(rom, arm9, orig_rom):
                 if img.getpixel((x, y)) < 128:
                     canvas[y][x] = fill
 
-    # Patch each of the 4 buttons using the surgical sysmenu approach
-    # (per-row modal + centered text with proper palette, NOT the
-    # yes/no dialog render_into which fills with solid white).
+    # Each button is an orange rounded pill with a WHITE text band in the
+    # middle (idx 15).  The original JP text sat on that band framed by a
+    # pink SCALLOPED decorative wave at the top and bottom of the band.
+    # The old sysmenu per-row modal only cleared a narrow strip (y10-22)
+    # and, because the kanji+scallop span nearly the full width, its modal
+    # sampled kanji colour instead of white — so the scallop and kanji
+    # ghosts survived above/below the English text.
+    #
+    # Fix: flat-fill the whole white band (y6-24) with white (15), scanning
+    # per row from the orange frame edge inward so the orange pill border
+    # and the decorative end-cap blobs are preserved, then render the
+    # English centred in white(14)+pink-outline(3) — the same colours the
+    # game uses for these labels.
+    CONFIRM_FRAME = {6, 8, 9, 12}   # orange pill body / shadow indices
+    CFG_X0, CFG_X1, CFG_Y0, CFG_Y1 = 18, 174, 6, 25
+
+    def confirm_render(starts, text):
+        canvas, cw, ch = build_canvas(starts, 8, 4, 3)
+        for y in range(CFG_Y0, CFG_Y1):
+            lb = CFG_X0
+            while lb < CFG_X1 and canvas[y][lb] in CONFIRM_FRAME:
+                lb += 1
+            rb = CFG_X1 - 1
+            while rb > lb and canvas[y][rb] in CONFIRM_FRAME:
+                rb -= 1
+            for x in range(lb, rb + 1):
+                canvas[y][x] = 15
+        f = ImageFont.truetype(FONT_PATH, 14)
+        bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
+        tw, th = bb[2] - bb[0], bb[3] - bb[1]
+        tx = CFG_X0 + ((CFG_X1 - CFG_X0) - tw) // 2 - bb[0]
+        ty = CFG_Y0 + ((CFG_Y1 - CFG_Y0) - th) // 2 - bb[1]
+        fimg = Image.new("L", (cw, ch), 255)
+        ImageDraw.Draw(fimg).text((tx, ty), text, fill=0, font=f)
+        oimg = Image.new("L", (cw, ch), 255)
+        ImageDraw.Draw(oimg).text((tx, ty), text, fill=0, font=f,
+                                  stroke_width=1, stroke_fill=0)
+        for y in range(CFG_Y0, CFG_Y1):
+            for x in range(CFG_X0, CFG_X1):
+                if fimg.getpixel((x, y)) < 128:
+                    canvas[y][x] = 14
+                elif oimg.getpixel((x, y)) < 128:
+                    canvas[y][x] = 3
+        write_canvas(canvas, starts, 8, 4)
+
     for en_text, starts in CHAR_CONFIRM_BUTTONS:
-        _clear_and_render_sysmenu_button(
-            tile_bytes, starts, [8, 8, 8], en_text, 14,
-            (25, 160), (10, 22))
+        confirm_render(starts, en_text)
 
     # Repack chunk + rewrite file with updated chunk-table entry.
     new_ancg = ancg_header + bytes(tile_bytes)
