@@ -2677,12 +2677,16 @@ def patch_mg_sel(rom, arm9, orig_rom):
 
 
 def patch_item_list(rom, arm9, orig_rom):
-    _patch_embedded(rom, arm9, orig_rom, "bmp/item_list.R00",
-                    ITEM_LIST_TABLE, 230, {
-        3: [
-            (126, 8, 2, "Back"),
-        ],
-    }, "item_list")
+    # The item_list.R00[3] Back button is fully rendered by the shared
+    # 戻る → Back patch (SHARED_BACK_CHUNKS, tiles 128/160/176, the live
+    # sub-OAM y=159 button on the Belongings / Collection List screens).
+    # The old embedded "Back" at tile 126 (8x2) was redundant AND wrong:
+    # tile 126 has no JP text in the original — it is button/icon body
+    # art — so the embedded render painted a spurious small "Back" that
+    # bled into the rows above the [B] icon (the stray label artifact).
+    # Removing it leaves the clean original art there; the shared Back
+    # supplies the only label.  No-op kept so the call site stays valid.
+    return
 
 
 # ── st0.R00: quiz answer buttons ───────────────────────────────────
