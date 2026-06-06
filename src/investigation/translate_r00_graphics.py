@@ -3377,6 +3377,155 @@ def _render_lr_pill(tile_bytes, main_start, text, keep_L, keep_R,
                 tile_bytes[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
 
 
+def _render_mg128_button(tile_bytes, base_tile, text, zone_l, zone_r,
+                         sx0, sx1, font_size, ink_y0=3, ink_y1=29):
+    """Erase the JP text from one 128x32 mg_rslt button and render English.
+
+    The button is two adjacent 8w x4h OBJ sprites stored at chunk tiles
+    base_tile..base_tile+63 (128x32 px assembled).  Operates on palette
+    INDICES (fill 15, outline 1, stripe 6-15) so it reads correctly under
+    either the pink (pal3) or green (pal2) display palette.  zone_l/zone_r
+    bound the text area (kept clear of the [A]/[B] icon); sx0/sx1 bound the
+    clean pill-stripe sampling band.  Mutates tile_bytes in place.
+    """
+    from collections import Counter
+    px = [[0] * 128 for _ in range(32)]
+    for spr in range(2):
+        for t in range(32):
+            ti = base_tile + spr * 32 + t
+            tx = spr * 64 + (t % 8) * 8
+            ty = (t // 8) * 8
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    b = tile_bytes[ti * 32 + y * 4 + x // 2]
+                    px[ty + y][tx + x] = b & 0xF
+                    px[ty + y][tx + x + 1] = (b >> 4) & 0xF
+
+    # Glyph bounding box (dark idx 1,2,3,5) — used to centre vertically on the
+    # original kanji band (the game's design height, which reads as centred in
+    # the visible pill) AND to keep the kanji's own columns out of the
+    # stripe-colour sampling below.
+    gpts = [(x, y) for y in range(32) for x in range(zone_l, zone_r)
+            if px[y][x] in (1, 2, 3, 5)]
+    if gpts:
+        gx0 = min(p[0] for p in gpts); gx1 = max(p[0] for p in gpts)
+        gy0 = min(p[1] for p in gpts); gy1 = max(p[1] for p in gpts)
+    else:
+        gx0, gx1, gy0, gy1 = zone_r, zone_l, 8, 17
+
+    # Per-row stripe colour sampled ONLY from clean columns OUTSIDE the glyph
+    # (so the kanji's own anti-alias pixels can't pollute the modal) — the same
+    # technique as the Map / calendar Back-and-Move buttons.
+    bg = [0] * 32
+    for y in range(32):
+        g = [px[y][x] for x in range(sx0, sx1)
+             if (x < gx0 or x > gx1) and px[y][x] >= 6]
+        bg[y] = Counter(g).most_common(1)[0][0] if g else 0
+
+    # Wipe the WHOLE text zone — EVERY non-transparent pixel — to that row's
+    # stripe colour.  Unlike erasing only the dark core, this also removes the
+    # kanji's anti-alias halo (mid-tone idx 6-12 pixels) that was distorting the
+    # stripe lines.  The [A]/[B] icon sits outside [zone_l, zone_r], untouched.
+    for y in range(32):
+        if bg[y] == 0:
+            continue
+        for x in range(zone_l, zone_r):
+            if px[y][x] != 0:
+                px[y][x] = bg[y]
+
+    # Render English: white fill (15) + dark outline (1) = the project's
+    # standard pill style.  Auto-shrink to leave comfortable margins, centred
+    # horizontally on the interior midpoint and vertically on the kanji band.
+    zone_w = zone_r - zone_l
+    f = ImageFont.truetype(FONT_PATH, font_size)
+    while font_size > 8:
+        bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
+        if bb[2] - bb[0] <= zone_w - 12:
+            break
+        font_size -= 1
+        f = ImageFont.truetype(FONT_PATH, font_size)
+    bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    cx, cy = (zone_l + zone_r - 1) / 2.0, (gy0 + gy1) / 2.0
+    tx = int(round(cx - tw / 2)) - bb[0]
+    ty = int(round(cy - th / 2)) - bb[1]
+    fill_img = Image.new("L", (128, 32), 255)
+    ImageDraw.Draw(fill_img).text((tx, ty), text, fill=0, font=f)
+    out_img = Image.new("L", (128, 32), 255)
+    ImageDraw.Draw(out_img).text((tx, ty), text, fill=0, font=f,
+                                 stroke_width=1, stroke_fill=0)
+    for y in range(32):
+        for x in range(zone_l, zone_r):
+            if px[y][x] == 0:
+                continue
+            if fill_img.getpixel((x, y)) < 128:
+                px[y][x] = 15
+            elif out_img.getpixel((x, y)) < 128:
+                px[y][x] = 1
+
+    for spr in range(2):
+        for t in range(32):
+            ti = base_tile + spr * 32 + t
+            tx = spr * 64 + (t % 8) * 8
+            ty = (t // 8) * 8
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    lo = px[ty + y][tx + x] & 0xF
+                    hi = px[ty + y][tx + x + 1] & 0xF
+                    tile_bytes[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+
+
+def patch_mg_rslt_buttons(rom, arm9, orig_rom):
+    """Fix the two mg_rslt.R00 chunks the generic 128-tile pass corrupts.
+
+    Chunk 6 is NOT a single label: it is two stacked 128x32 buttons,
+    Ⓑ続ける (Continue, tiles 0-63) and 終了Ⓐ (Quit, tiles 64-127).  The
+    generic renderer centres one label across a 128x64 canvas and destroys
+    both.  Here we re-render English onto the ORIGINAL clean tiles, keeping
+    the [A]/[B] icons.  Chunk 2 (ゲーム敗北 title) has an unconfirmed sprite
+    layout, so we revert it to the original Japanese to remove its
+    corruption pending an in-game capture.  Must run AFTER the mg_rslt_128
+    pass so it overwrites that pass's output.
+    """
+    MG_RSLT_TABLE = 0x020EAB50
+    MG_RSLT_ENTRIES = 37
+    cur_data = bytes(rom.getFileByName("bmp/mg_rslt.R00"))
+    entries = [read_chunk_entry(arm9, MG_RSLT_TABLE, i)
+               for i in range(MG_RSLT_ENTRIES)]
+    orig_arm9 = bytearray(orig_rom.arm9)
+    orig_data = bytes(orig_rom.getFileByName("bmp/mg_rslt.R00"))
+
+    # Chunk 6 — render English onto the ORIGINAL clean button tiles.
+    o6, s6 = read_chunk_entry(orig_arm9, MG_RSLT_TABLE, 6)
+    dec6, _ = decode_lzss_blob(orig_data[o6:o6 + s6])
+    tb6 = bytearray(dec6[8:])
+    _render_mg128_button(tb6, 0, "Continue", 35, 110, 37, 108, 14)
+    _render_mg128_button(tb6, 64, "Quit", 16, 91, 18, 89, 14)
+    new6 = compress_with_header(dec6[:8] + bytes(tb6))
+
+    # Chunk 2 — revert to the original compressed bytes (un-corrupt).
+    o2, s2 = read_chunk_entry(orig_arm9, MG_RSLT_TABLE, 2)
+    new2 = orig_data[o2:o2 + s2]
+
+    replace = {2: new2, 6: new6}
+    new_data = bytearray()
+    new_offsets = {}
+    for i, (o, s) in enumerate(entries):
+        while len(new_data) % 4:
+            new_data.append(0)
+        new_offsets[i] = len(new_data)
+        if i in replace:
+            new_data.extend(replace[i])
+        else:
+            new_data.extend(cur_data[o:o + s])
+    for i, (o, s) in enumerate(entries):
+        new_size = len(replace[i]) if i in replace else s
+        write_chunk_entry(arm9, MG_RSLT_TABLE, i, new_offsets[i], new_size)
+    rom.setFileByName("bmp/mg_rslt.R00", bytes(new_data))
+    print("  mg_rslt: chunk6 Continue/Quit custom-rendered; "
+          "chunk2 (Game Over) reverted to JP pending layout capture")
+
+
 def patch_osyare_fashion_lr(rom, arm9, orig_rom):
     """Patch osyare.R00 chunk 4 — Fashion bottom-screen L (System) / R
     (Notebook) sub-OBJ pills (tiles 528 / 576).
@@ -4566,6 +4715,10 @@ def main() -> int:
                              0x020EAB50, 37, "mg_rslt_128_labels.tsv",
                              tile_count=128, label_start=0,
                              use_patched="mg_rslt_96" not in skip)
+
+    if "mg_rslt_buttons" not in skip:
+        print("\nFixing mg_rslt.R00 Continue/Quit buttons (custom render)...")
+        patch_mg_rslt_buttons(rom, arm9, orig_rom)
 
     # Shared 戻る Back button runs LAST so it isn't overwritten by other
     # patches that touch the same R00 files (e.g. patch_r00_with_table
