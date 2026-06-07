@@ -1,0 +1,279 @@
+# R00 Button Audit Ledger
+
+Single source of truth for the offline-first QA/polish audit of the R00 button
+translations. One row per patch op in `src/investigation/translate_r00_graphics.py`
+`main()` (dispatch lines ~4563–4804). Method column is **code-verified**, not from docs.
+Plan: `~/.claude/plans/abstract-doodling-token.md`. Prose tracker:
+`docs/r00_translation_progress.md` (kept separate, links here).
+
+Status flips each session. `offline_qa` starts `unaudited`; Phase 2/3 set it to `pass`
+or `BAD`. Only `BAD` rows get fixed (Phase 4), conservatively.
+
+## Method legend
+- **OLD-shared** — generic `patch_r00_with_table()` on a **non-96t** chunk → per-pixel
+  `shared_bg` modal (can leave AA-halo / flattened stripe; garbles multi-element sheets).
+  Highest junk risk.
+- **OLD-template** — generic `patch_r00_with_table()` on a **96t** chunk → clean SHORT/LONG
+  pill template + centered label. Lower risk, but still assumes one label per chunk.
+- **NEW** — per-row stripe wipe / consensus / dedicated per-button renderer (clean).
+- **no-op** — call site kept valid but does nothing (handled elsewhere).
+
+`confidence`: **good** = user has high in-game visual confidence; **unconf** = not directly
+confirmed (mostly hard-to-reach minigame/end screens); **na** = not a rendered button.
+
+## Priority for Phase 2 (highest junk risk, unconfirmed, first)
+`mg_rslt_128` (known) → `endsel_256` → `endsel_128` → `mg4_256` → `mg0_128` → `mg0_64` →
+`mg1_48` → `mg1`(96t) → `map`(64t). Everything `good`/NEW is a fast spot-check only.
+
+## Ledger
+
+| skip-token | R00 / chunks | table / entries | tiles | renderer (fn) | method | junk | misread | confidence | offline_qa | notes |
+|---|---|---|---|---|---|---|---|---|---|---|
+| title | title.R00 ch2 (7 btns) | 0x02079648 / 4 | 96 | patch_title | NEW | low | low | good | unaudited | per-row modal + bbox; block7 untouched |
+| st1 | st1.R00 ch1 (6 lbl) | 0x020E8CA0 / 3 | 202 | patch_st1 / render_st1_label | NEW | low | low | good | unaudited | char-creation labels |
+| st2 | st2.R00 ch1 (6 lbl) | 0x020E8F70 / 5 | 202 | patch_st2 | NEW | low | low | good | unaudited | name-input labels |
+| st3_sysmenu | st3.R00 ch7 | 0x020E97E4 / 63 | 404 | patch_st3_sysmenu (consensus + sysmenu) | NEW | low | low | good | unaudited | Save/Options/Quit/Back |
+| schedule | schedule.R00 ch4 | 0x0207FDC8 / 6 | 104 | patch_schedule / _render_calendar_button | NEW | low | low | good | unaudited | calendar Back/OK |
+| market | market.R00 ch4 (2 lbl) | 0x020E9310 / 6 | 96 | patch_market / _patch_embedded | NEW | low | low | good | unaudited | Back / Open Shop |
+| mg_sel | mg_sel.R00 (3) | 0x02079d94 / 3 | — | patch_mg_sel / _patch_embedded | NEW | low | low | good | unaudited | Extras sub-menu (Play/Back) |
+| item_list | item_list.R00 ch3 | 0x0208078C / 230 | — | patch_item_list | no-op | n/a | n/a | good | pass | Back handled by shared_back |
+| st0 | st0.R00 ch7–25 (19) | 0x020E40F0 / 26 | 96 | patch_st0 / render_quiz_button | NEW | low | med | good | unaudited | consensus frame + clear-to-white |
+| osyare | osyare.R00 (fashion btns) | 0x020E6094 / 1396 | 96 | patch_osyare (consensus) | NEW | low-med | low | good | unaudited | 4 fashion buttons, consensus template |
+| osyare(lr) | osyare.R00 ch4 | 0x020E6094 / 1396 | — | patch_osyare_fashion_lr / _render_lr_pill | NEW | low | low | good | unaudited | System/Notebook pills |
+| scenario_chr | scenario_chr.R00 ch1 + 96t btns | 0x02067224 / 614 | 208/96 | patch_scenario_chr (_render_lr_pill + short/long template) | NEW/HYBRID | low | high | good | unaudited | HUD L/R + dialogue; user-confirmed excellent |
+| loc_com | loc_com.R00 ch4+ | 0x020DE024 / 111 | 96 | patch_r00_with_table | OLD-template | low | high | good | unaudited | user-confirmed excellent (Nana fixed c98ecd4) |
+| shop | shop.R00 | 0x020810DC / 231 | 96 | patch_r00_with_table | OLD-template | low-med | high | good | unaudited | 218 items incl CD1–18 (legit) |
+| job | job.R00 | 0x02081E40 / 123 | 96 | patch_r00_with_table | OLD-template | low-med | med | good | unaudited | job listings |
+| note | note.R00 | 0x0207E99C / 25 | 96 | patch_r00_with_table | OLD-template | low-med | med | good | unaudited | notebook tabs |
+| sound | sound.R00 | 0x02079F74 / 32 | 96 | patch_r00_with_table | OLD-template | low-med | med | good | unaudited | melody names kept JP (25 skipped) |
+| map | map.R00 ch14+ | 0x02066580 / 48 | 64 | patch_r00_with_table | **OLD-shared** | med | med | good | pass | 64t = 2×8×4; AKINDO/PARADISE legit |
+| mg0_64 | mg0.R00 (64t) | 0x02064DA4 / 19 | 64 | patch_r00_with_table | **OLD-shared** | med | low | unconf | minor | minigame overlay (3 lbl) |
+| mg0_128 | mg0.R00 (128t) | 0x02064DA4 / 19 | 128 | patch_r00_with_table (use_patched) | **OLD-shared** | high | low | unconf | minor | rankings (4 lbl) — multi-element risk |
+| mg0_sevens | mg0.R00 ch3 | 0x02064DA4 / 19 | — | patch_mg0_sevens_buttons | NEW | low | low | good | unaudited | Sevens Pass/OK (green palette) |
+| mg1 | mg1.R00 (96t) | 0x020E0434 / 606 | 96 | patch_r00_with_table | OLD-template | low-med | high | good | pass | 455 card-game labels (Sevens confirmed) |
+| mg1_48 | mg1.R00 (48t) | 0x020E0434 / 606 | 48 | patch_r00_with_table (use_patched) | **OLD-shared** | med | low | unconf | **BAD** | round headers (10 lbl) |
+| mg4_256 | mg4.R00 (256t) | 0x020EB244 / 110 | 256 | patch_r00_with_table | **OLD-shared** | high | med | unconf | **BAD** | minigame topics (9 lbl); 256t = sheet risk |
+| endsel_256 | endsel.R00 (256t) | 0x020EBB9C / 69 | 256 | patch_r00_with_table | **OLD-shared** | high | med | unconf | **BAD** | end-selection banners (31) |
+| endsel_128 | endsel.R00 (128t) | 0x020EBB9C / 69 | 128 | patch_r00_with_table (use_patched) | **OLD-shared** | high | med | unconf | **BAD** | end-selection buttons (31) |
+| mg_rslt_96 | mg_rslt.R00 (96t) | 0x020EAB50 / 37 | 96 | patch_r00_with_table | OLD-template | med | med | unconf | pass | effect banners (8); "roulette frame" placeholders |
+| mg_rslt_128 | mg_rslt.R00 (128t) | 0x020EAB50 / 37 | 128 | patch_r00_with_table (use_patched) | **OLD-shared** | high | med | unconf | pass(junk) | **KNOWN: corrupts ch2/6 (then fixed below)** |
+| mg_rslt_buttons | mg_rslt.R00 ch2,6 | 0x020EAB50 / 37 | 128 | patch_mg_rslt_buttons / _render_mg128_button | NEW | low | low | good(ch6) | pass | ch6 Continue/Quit fixed (Quit confirmed); ch2 reverted to JP |
+| shared_back | loc_com/job/st1/note/shop/note_chr/item_list | various | — | patch_shared_back_button | NEW | low | low | good | unaudited | shared [B] 戻る→Back |
+| shared_ok | st1[1]/job[2] | — | — | patch_shared_ok_button / _render_calendar_button | NEW | low | low | good | unaudited | shared 決定→OK |
+| scene_a_buttons | job[2]/shop[4] | — | — | patch_scene_a_buttons / _render_calendar_button | NEW | low | low | good | unaudited | Apply / Buy |
+| schedule_tall | schedule/job tall ovals | — | — | patch_schedule_tall_buttons | NEW | low | low | good | unaudited | Back/Quit/OK ovals (Arial bold) |
+| map_ui_buttons | map.R00 ch5 | 0x02066580 / 48 | — | patch_map_ui_buttons / _render_lr_pill | NEW | low | low | good | unaudited | Move/Back + L/R pills |
+| yesno_dialog | st3.R00 dialogs | 0x020E97E4 / 63 | — | patch_yesno_dialog | NEW | low | low | good | unaudited | save-overwrite/load panels (excellent) |
+| char_confirm | st3.R00 ch4 | 0x020E97E4 / 63 | 448 | patch_char_confirm_buttons | NEW | low | low | good | unaudited | Begin/Start Over/Rename/Return |
+| option_buttons | option.R00 ch1 | 0x02079c18 / 3 | — | patch_option_buttons | NEW | low | low | good | unaudited | Cancel/Save (uncompressed) |
+| album | album.R00 ch0 | 0x020799f8 / 63 | — | patch_album / _clear_and_render_sysmenu_button | NEW | low | low | good | unaudited | Album Back (tile 314) |
+| title_back | title.R00 ch2 | 0x02079648 / 4 | — | patch_title_back_button / _patch_back_sprite_16w_at | NEW | low | low | good | unaudited | Extras Back (16w layout) |
+| sound_back | sound.R00 ch4 | 0x02079F74 / 32 | — | patch_sound_back_button / _patch_back_sprite_at | OLD-simple | low | low | good | unaudited | Sound Back (tight bbox modal) |
+| arm9_labels | ARM9 binary | — | — | inline byte patch | na | na | na | good | pass | Extras unlock + 4 job labels (not R00) |
+
+## BAD list
+
+Generated by `tools/render_r00_atlas.py` (orig-vs-v4 per chunk). Phase 2 swept every
+OLD-shared non-96t pass + a 96t-template spot-check. **Refined pattern:** OLD-shared is
+clean on single-line simple chunks (map names render perfectly), and only junks
+**multi-line / multi-element / large-stylized** chunks. The 96t-template path is clean
+everywhere sampled.
+
+### Hard junk — fix or revert (Phase 4)
+1. **mg4_256** — minigame topic banners (9 chunks, ch101–109). Un-erased multi-line JP
+   kanji ghosts behind the English; 2-line JP squashed to one overflowing English line.
+   Evidence: `qa/atlas/mg4_256_page*.png`. Unconfirmed/hard-to-reach. Action: per-element
+   wrapped render with full erase, or revert to JP.
+2. **endsel_256** — end-selection NARRATION banners (31 chunks, ch3–33). Heavy un-erased
+   multi-line JP residue across the whole banner; English squashed to one line. These are
+   full sentences, not button labels. Evidence: `qa/atlas/endsel_256_page*.png`.
+   Unconfirmed (game-ending). Action: likely revert to JP (long narration isn't cleanly
+   button-translatable) or a true multi-line renderer.
+3. **endsel_128** — end-selection sheets (31 chunks, ch37+). MULTI-ELEMENT (left panel +
+   right vertical-text box); single-label render garbles both + residue. Same class as the
+   mg_rslt ch6 bug. Evidence: `qa/atlas/endsel_128_page*.png`. Unconfirmed. Action:
+   per-element render or revert to JP.
+4. **mg1_48** — Sevens round headers (10 chunks, ch6–15). The big stylized 第N回 emblem is
+   NOT erased; small "Round N" stamped over it, original ghosts heavily. Evidence:
+   `qa/atlas/mg1_48_page*.png`. Unconfirmed (round transitions). Action: full erase +
+   render, or keep the universal number and drop the kanji.
+
+### Minor — clean but style downgrade (decide: accept vs restyle)
+5. **mg0_64** — 3 chunks: パス/ギブアップ/あがり → small "Pass/Give Up/Done" on black; the
+   flashy stylized announcement is gone. Clean (no residue). `qa/atlas/mg0_64_page00.png`.
+6. **mg0_128** — 4 chunks: 1位–4位 → small "1st–4th" on black instead of the big ranking
+   emblem. Clean. `qa/atlas/mg0_128_page00.png`.
+
+### Misread / missed-translation — carry to Phase 3/4
+7. **mg_rslt_128 ch9–18** — character-arrival banners ("ナナが来た!"/"ノブが来た!" = "Nana/Nobu/…
+   came!") left UNTRANSLATED because `mg_rslt_128_labels.tsv` mislabels them "roulette
+   frame" (no-kana → skipped). They are real text. `qa/atlas/mg_rslt_128_page*.png`.
+   Action: correct the TSV + translate, or accept JP.
+
+### Confirmed clean this pass (offline_qa = pass)
+`map_64`, `mg_rslt_96`, `mg_rslt_128` (junk: ch6 fixed + banners), `mg1_96`. By extension
+the other 96t-template passes (`loc_com` user-confirmed; `shop`/`job`/`note`/`sound`) are
+treated as pass via the proven template path — fast spot-check only if time permits.
+
+## Phase 3 — Misread consensus (≥3 independent reviewers per group)
+Each group reviewed by ≥3 `general-purpose` subagents independently; agreement tallied.
+Actionable = items multiple reviewers agree on. `tools/render_r00_atlas.py --tsv` produces
+the labeled orig-vs-v4 atlas the reviewers read.
+
+**Running consensus tally (≥3 reviewers each).** 9 confirmed misreads, ALL of the
+same class — a JP **transcription misread** that shipped wrong English. PHASE 3 COMPLETE.
+**⚠ map u10 was a FALSE POSITIVE** (3/3 reviewers misread ユニ as コミ *backwards*; the
+original "Right-On Unique" was correct — user-confirmed + glyph render; reverted in Phase 4):
+| group | u | wrong | correct |
+|---|---|---|---|
+| loc_com | u26 | へについて / "About" | 人について / "About Person" |
+| ~~map~~ | ~~u10~~ | ~~Right-On Unique~~ | ~~FALSE POSITIVE — kept "Right-On Unique"~~ |
+| map | u31 | ガッテン鯛平 / "Gatten Taihei" | ガッテン銀平 / "Gatten Ginpei" (金 radical, glyph-confirmed) |
+| scenario_chr | u76 | 個展 / "Solo show" | 親展 / "Confidential" |
+| scenario_chr | u478 | トランスの曲 / "Trance Music" | トラネスの曲 / "TRAPNEST song" |
+| scenario_chr | u545 | 会話に凱える / "Talking Back" | 会話に飢える / "Craving conversation" |
+| mg1 | u231 | 眠しそうな顔をする / "Look Sleepy" | 眩しそうな顔をする / "Look Dazzled" (squint at light) |
+| mg1 | u439 | 開店から閉店まで / "Open to Close" (dup of u437) | 閉店から閉店まで / "Close to Close" (nonsense distractor) |
+| mg1 | u450 | カアシア / "Kaashia" | オアシス / "Oasis" |
+| mg1 | u453 | プラッシャー / "Plusher" | フラッシャー / "Flasher" |
+
+Clean (3/3): **job, note, shop (both halves), scenario_chr (all 5 batches), mg1 (all 4
+batches)**. Not audited: **sound** (intentionally JP). Remaining to review: **st0, st1, st2,
+market, osyare** (small embedded-label groups — render whole chunks; mostly confirmed-good),
+plus the BAD-junk minigame groups' text (mg4/endsel/mg0/mg1_48 — translations pending rework).
+
+### loc_com (107 buttons) — 3 reviewers
+| u | jp (true glyph) | current en | issue | suggest | agree | conf |
+|---|---|---|---|---|---|---|
+| **u26** | 人について (TSV mistranscribes as へについて) | About | transcription error (へ→人, same class as ＋＋→ナナ); "About" drops the subject; pairs with u27 仕事について="About Work" | About Person / About Them (+ fix TSV jp to 人について) | **3/3** | high |
+| u41 | ゲーム | Sevens | Game→Sevens substitution | intentional localization (minigame IS Sevens) — dismissed | 1/3 | low |
+
+→ Phase-4 actionable: **u26** (3/3). u41 dismissed.
+
+### job (56 buttons) — 3 reviewers
+**NO ERRORS (3/3 clean).** All translations faithful, transcriptions match, AM/PM
+(朝刊→AM / 夕刊→PM) correct, ★ "recommended" markers correctly dropped, none untranslated.
+
+### map (34 buttons) — 3 reviewers
+| u | jp (true glyph) | current en | issue | suggest | agree | conf |
+|---|---|---|---|---|---|---|
+| ~~u10~~ | ライトオンユニーク (real glyph) | Right-On Unique | **FALSE POSITIVE**: 3/3 reviewers read ユニ as コミ *backwards*. Glyph is ユニーク (the ニ has 2 strokes, not ミ's 3); "Right-On" is a real apparel chain → "Unique" fits, "Comic" doesn't. User-confirmed. | keep Right-On Unique | ~~3/3~~ wrong | — |
+| **u31** | ガッテン銀平 (TSV: ガッテン鯛平) | Gatten Taihei | 銀 misread as 鯛 (last kanji has 金 metal radical, glyph-confirmed) | Gatten Ginpei | **3/3** + render | high |
+
+→ Phase-4 actionable: **u31 only** (`map_labels.tsv` idx 31). u10 reverted to original.
+**Lesson:** even 3/3 katakana consensus can invert ユニ↔コミ / similar pairs — glyph-render
+every map/katakana "fix" before shipping (added to the Phase-4 gate).
+
+### note (18 buttons) — 3 reviewers
+**NO ERRORS (3/3 clean).**
+
+### sound (25 buttons) — not audited
+All 25 are melody names intentionally kept Japanese (0 translated, v4==orig). Nothing to
+audit for misreads.
+
+### shop (218 buttons) — 3 reviewers, split A(p0–9) / B(p10–18)
+- **A (u0–u119, cosmetics/clothing/accessories): NO ERRORS (3/3 clean).** Color codes,
+  ワン/ツーピース, 亀=turtle (not 鯛) all verified.
+- **B (u120–u217, media/goods/CDs): NO ERRORS (3/3 clean).** CDs/TRAPNEST/BLAST correctly
+  kept English; dense kanji goods (麻雀牌, 高価な純米酒, etc.) all transcribe correctly.
+
+### scenario_chr (577 buttons) — 3 reviewers, batched (p0–9 done; p10–48 pending)
+- **A (u0–u119): 1 confirmed misread.** 2/3 reviewers NO ERRORS; 1/3 flagged u76, ADJUDICATED CONFIRMED by 10x glyph render:
+  | u76 | jp=個展 (glyph: **親展**) | "Solo show" | 親→個 misread; 10x render shows 親 (立+木+見), no 亻 radical; 親展="confidential" | Confidential | **CONFIRMED** (1/3 + render) | high |
+  Negations, band names (BLAST/TRAPNEST), and crude-joke pair (花/鼻) all verified correct by ≥2.
+  → Phase-4 actionable: **u76** (`scenario_chr_labels.tsv` idx 76: jp 個展→親展, en "Solo show"→"Confidential").
+- **B (u120–u227): NO ERRORS (3/3 clean).** Character names (Aki/Miyo/Yumi/Miyu-chan, Nana),
+  negations, マムシ/虫/大魔王 all correct.
+- **C (u228–u335): NO ERRORS (3/3 clean).** Cell-by-cell verified — food/fashion/feelings,
+  negations (痛いから嫌/興味ない/信じない) all correct.
+- **D (u336–u443): NO ERRORS (3/3 clean).** Generations/topics/食 correct; u398
+  ナナへの連絡→"Contact Nana" and u381 親友 (親 not 個) verified.
+- **E (u444–u576): 2 findings (both 3/3):**
+  | u478 | jp=トランスの曲 (glyph: トラ**ネ**スの曲) | "Trance Music" | ネ misread as ン → band TRAPNEST became genre "Trance" | TRAPNEST song | **3/3** | high |
+  | u545 | jp=会話に凱えること (glyph: 飢) | "Talking Back" | 飢 misread as 凱 | Craving conversation | **3/3** | high |
+
+### mg1 (455 buttons) — 3 reviewers, batched (p0–37 COMPLETE)
+- **A (u0–u119): mostly clean.** 2/3 NO ERRORS. 1/3 flagged:
+  | u43 | jp=アオサイ | "Ao Dai" | consistency: siblings アカサイ/クロサイ→"Red Sai"/"Black Sai";
+    アオサイ rendered "Ao Dai" (a real garment) breaks the joke triplet | Blue Sai | **1/3** | nit |
+  Joke triplets (Kashiga/Toshiga, Sari/Seri/Sori) and near-miss cosmetics verified by ≥2.
+- **B (u120–u227): NO ERRORS (3/3 clean).** Baby-care/cosmetics/expressions; in-game font
+  oddities (カゴ飯, サンガード, 通く) match the original glyph and are correctly handled.
+- **C (u228–u335): 1 confirmed + 1 dismissed.** 2/3 NO ERRORS; reviewer #1 flagged two:
+  | u231 | jp=眠しそうな顔をする (glyph: **眩**) | "Look Sleepy" | 眩→眠 misread: 眠しそう is ungrammatical (し marks -shii adj 眩しい *mabushii*=dazzled); adjudicated by 10x glyph render (radical 目+玄) + grammar | Look Dazzled / Squint at the Light | **CONFIRMED** (1/3 headcount, decisive adjudication) | high |
+  | u238 | jp=木をロつけする | "Mouth a Tree" | 1/3 said "should be Kiss a Tree"; 2/3 examined and CLEARED — original ROM glyph itself uses katakana ロ, English faithfully renders the source quirk | (none) | dismissed 2/3 | — |
+  → Phase-4 actionable: **u231** (`mg1_labels.tsv` idx 231: jp 眠→眩, en "Look Sleepy"→"Look Dazzled").
+- **D (u336–u454): 3 confirmed misreads.** All adjudicated by 10x glyph render (+ crop-zoom):
+  | u439 | jp=開店から閉店まで (glyph: 閉店から閉店まで, both kanji 閉) | "Open to Close" | first kanji 閉→開 misread; nonsense distractor shipped identical to the correct u437 | Close to Close | **CONFIRMED** (2/3 + render) | high |
+  | u450 | jp=カアシア (glyph: オアシス) | "Kaashia" | オ→カ, ス→ア misread → garbage; band is real loanwords (Salon/Crystal/Creator…) | Oasis | **CONFIRMED** (3/3 + render) | high |
+  | u453 | jp=プラッシャー (glyph: フラッシャー, no handakuten ゜) | "Plusher" | フ→プ misread; crop-zoom confirms no ゜ on first glyph; -er agent-noun band | Flasher | **CONFIRMED** (1/3 + render adjudication) | high |
+  → Phase-4 actionable: **u439, u450, u453** (`mg1_labels.tsv` idx 439, 450, 453).
+
+### st0 quiz answers (19 buttons) — 3 reviewers
+**NO ERRORS (3/3 clean).** All 19 personality-quiz answers verified jp→en (中庭→Garden,
+家の中→Indoors, どちらでもない→Neither, 洋食→Western, エスニック→Ethnic, スポーツ→Sports,
+勉強→Studying, 遊び→Play, 仕事→Work, 黒/白/金/赤→Black/White/Gold/Red, ビート系/バラード系→
+Beat/Ballad, スカート/ズボン→Skirts/Pants, ロック/ポップ→Rock/Pop). Labels are hardcoded
+(`ST0_LABELS`), not TSV — no transcription surface; only translation-fit was at risk. Clean.
+
+### st1 / st2 / market / osyare — no audit surface
+Translator-AUTHORED hardcoded English (no `*_labels.tsv`), so the transcription-misread class
+structurally cannot occur. Code-verified label sets: st1 = Hair/Color/Fit/Face/Skin;
+st2 = Last Name/First Name/Nickname/Clear All/Back/Confirm; market = Back/Open Shop;
+osyare L/R = runtime-font (not patched). All `confirmed-good` in-game. Not given a 3-reviewer
+pass (nothing to transcribe-misread); spot-checked against the original JP labels — correct.
+
+**Adjudication of disputes — DONE.** scenario_chr u76 → **CONFIRMED** misread (親展, by glyph
+render). Remaining open item is **mg1 u43**, which is NOT a misread (アオサイ transcribed
+correctly) but a localization nit: the joke set is サイ=犀 "rhino" (クロサイ=black rhino is
+real), so アカサイ/クロサイ/アオサイ → "Red/Black/Blue Sai"; current u43 "Ao Dai" (a real-garment
+pun) breaks the trio. Defensible either way → **user decision in Phase 4** (accept-as-is, or
+change to "Blue Sai").
+
+## PHASE 3 — COMPLETE
+Every translated group with a transcription surface reviewed by ≥3 independent reviewers;
+all disputes adjudicated by direct glyph render. **Final: 9 confirmed misreads** (loc_com u26;
+map u31; scenario_chr u76, u478, u545; mg1 u231, u439, u450, u453), **1 nit→Blue Sai**
+(mg1 u43), **1 dismissed** (mg1 u238), **1 FALSE POSITIVE caught at Phase 4** (map u10 — 3/3
+reviewers inverted ユニ↔コミ; reverted to "Right-On Unique"). The BAD-junk minigame groups
+(mg4_256 / endsel_256/128 / mg0_64/128 / mg1_48) are NOT separately misread-audited because
+their *renders* are already flagged BAD in Phase 2 and slated for rework — their text gets
+re-checked when re-rendered in Phase 4.
+
+## PHASE 4 — misread fixes APPLIED (offline-verified)
+9 confirmed fixes + 1 nit (Blue Sai) applied as pure TSV text edits (same clean renderers,
+no method change), rebuilt into v4, each changed button re-rendered orig-vs-v4 and eyeballed:
+centered, white-fill+outline, background fully wiped, no overflow. **map u10 was reverted**
+(false positive — see map section). Plus a project-wide band-name standardization.
+
+| group | TSV idx | jp fixed | en now | render check |
+|---|---|---|---|---|
+| loc_com | 26 | へ→人について | About Person | clean, fits LONG pill |
+| ~~map~~ | ~~10~~ | — | **REVERTED to "Right-On Unique"** | false positive (ユニ≠コミ) |
+| map | 31 | 鯛→銀平 (金 radical glyph-confirmed) | Gatten Ginpei | clean blue 64t |
+| scenario_chr | 76 | 個→親展 | Confidential | clean, centered |
+| scenario_chr | 478 | ン→ネ (トラネス) | TRAPNEST song | clean, centered |
+| scenario_chr | 545 | 凱→飢える | Craving conversation | clean, long text fits |
+| mg1 | 43 | (アオサイ kept) | Blue Sai | clean SHORT pill |
+| mg1 | 231 | 眠→眩しそう | Look Dazzled | clean, centered |
+| mg1 | 439 | 開→閉店から閉店 | Close to Close | clean, centered |
+| mg1 | 450 | カアシア→オアシス | Oasis | clean SHORT pill |
+| mg1 | 453 | プ→フラッシャー | Flasher | clean SHORT pill |
+
+**Band-name standardization (user rule: always "Trapnest", never "Trapness").** The project
+was inconsistent — `endsel` used "Trapnest" but `scenario_chr`/`shop` used "TRAPNESS".
+Fixed all 5 all-caps occurrences → **TRAPNEST** (matches sibling BLAST styling):
+`scenario_chr_labels.tsv` idx 13, 66, 69, 478; `shop_labels.tsv` idx 136. (endsel's
+"Trapnest" already correct, untouched.)
+
+mg1 u43 resolved per user → **"Blue Sai"** (matches Red/Black Sai rhino trio). Verification
+montages: `tools/_v4chk_<group>_u<idx>.png` + `tools/_map_u10_*.png` (gitignored scratch).
+**Pending:** rebuild v4 (with u10 revert + TRAPNEST), in-game spot-check, human OK, commit.
+
+## Notes / open
+- `scenario_chr` dialogue buttons share the SHORT/LONG template path inside
+  `patch_scenario_chr`; classified NEW/HYBRID — user-confirmed excellent, low priority.
+- Misread risk is rated by translated-row count (scenario_chr 577, mg1 455, shop 218,
+  loc_com 107 = high). The Phase-3 skip-exploit sweep covers every TSV regardless.
+- `mg3.R00` is NOT patched (narrative icons/onomatopoeia, intentionally untranslated) — no
+  ledger row; its `mg3_labels.tsv` is reference only.

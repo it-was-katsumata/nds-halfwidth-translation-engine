@@ -1,5 +1,17 @@
 # R00 Graphics Translation Progress
 
+> **QA audit in progress (offline-first).** The live per-chunk status now lives in
+> [`docs/r00_audit_ledger.md`](r00_audit_ledger.md) (one code-verified row per patch op,
+> old/new render method, junk + misread risk). This prose doc is the narrative tracker;
+> the ledger is the working artifact. Plan: `~/.claude/plans/abstract-doodling-token.md`.
+>
+> **Recent fixes (post-2026-05-24, not yet folded into the tables below):**
+> - `loc_com.R00` idx 16 was mistranscribed `＋＋` (no kana → skipped), leaving the phone
+>   contact ナナ untranslated. Corrected to `Nana` (commit `c98ecd4`).
+> - `mg_rslt.R00` chunk 6 is two stacked buttons (続ける/終了); the generic 128-tile pass
+>   garbled it. Added `patch_mg_rslt_buttons` → custom Continue/Quit (`_render_mg128_button`);
+>   chunk 2 (ゲーム敗北 title) reverted to JP pending a layout capture (commit `cb5a6d2`).
+
 ## Pipeline overview
 
 Each R00 file follows this workflow:

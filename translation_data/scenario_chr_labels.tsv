@@ -12,7 +12,7 @@ index	japanese	english
 10	お客さんとして参加	Join as a guest
 11	フリマには行かない	Skip the flea market
 12	ブラスト	BLAST
-13	トラネス	TRAPNESS
+13	トラネス	TRAPNEST
 14	友達に読んでもらう	Ask a friend to read
 15	がんばって読む	Try reading it
 16	燃やす	Burn it
@@ -65,17 +65,17 @@ index	japanese	english
 63	薄味	Mild
 64	演歌	Enka
 65	バラード	Ballad
-66	トラネスの曲	TRAPNESS song
+66	トラネスの曲	TRAPNEST song
 67	演歌	Enka
 68	有線まかせ	Radio's choice
-69	トラネスの曲	TRAPNESS song
+69	トラネスの曲	TRAPNEST song
 70	天道虫のサンバ	Ladybug Samba
 71	純愛ソング	Love song
 72	失恋ソング	Heartbreak song
 73	スキンヘッド	Shave it
 74	伸ばして隠す	Grow it out
 75	マジックで塗る	Draw it on
-76	個展	Solo show
+76	親展	Confidential
 77	緊急	Emergency
 78	バック転	Backflip
 79	麻雀	Mahjong
@@ -477,7 +477,7 @@ index	japanese	english
 475	一生ラブ♥	Love Forever
 476	俺についてこい	Follow Me
 477	言わせない	Won't Say It
-478	トランスの曲	Trance Music
+478	トラネスの曲	TRAPNEST song
 479	懐メロ	Oldies
 480	ブラストの曲	Blast Music
 481	パンクロック	Punk Rock
@@ -544,7 +544,7 @@ index	japanese	english
 542	花占い	Flower Fortune
 543	靴投げ	Shoe Toss
 544	あみだくじ	Drawing Lots
-545	会話に凱えること	Talking Back
+545	会話に飢えること	Craving conversation
 546	じっとして太ること	Getting Fat
 547	旦那がうるさいこと	Nagging Husband
 548	河原	Riverbank
