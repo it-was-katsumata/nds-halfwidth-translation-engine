@@ -2356,7 +2356,241 @@ def patch_market(rom, arm9, orig_rom):
             (136, 8, 2, "Back"),
             (192, 8, 2, "Open Shop"),
         ],
+        # Phase 4B: market 所持金 -> "Money" DEFERRED to in-game OAM mapping.
+        # The ch2 t280 10x2 "block" also contains the coin symbol on the left;
+        # render_st1_label centers across the whole block and clobbers the coin
+        # (user wants only the white kanji translated). Needs the real on-screen
+        # layout (save-state-1 OAM dump) to sub-target just the 所持金 columns.
     }, "market")
+
+
+# ── mg0.R00 announcement CARDS (64t): パス/ギブアップ/あがり ──────────
+# CRITICAL: these 64 tiles are ONE 8x8 (64x64) framed CARD, NOT the (2,32,8,4)
+# 128x32 split that _tile_layout(64) assumes (that split is for map.R00 names).
+# Card = decorative double-frame border + interior (light-gray idx 11 / white
+# checker) holding the stacked katakana. We KEEP the frame, wipe ONLY the
+# interior to its background, and overlay English (white 15 + red 2 outline +
+# gray 4 shadow) — i.e. rebuild the card cleanly and replace the kanji.
+# ALL-CAPS: blocky uppercase stays legible at the small width-limited size a
+# tall narrow card forces (lowercase "ass" fused into a smear), and reads as a
+# punchy minigame announcement.
+MG0_CARD = {5: "PASS", 7: "GIVE UP", 9: "DONE"}
+
+# Border-design mask for the announce cards. '#' = card border (red frame, white bevel
+# bands, the two diagonal corner folds) -> PRESERVE byte-for-byte; '.' = checker+kanji
+# interior -> regenerate checker (wipes the kanji) + overlay English. Traced from the
+# user's painted reference (qa/phase4b/mg0_64/_layout_8x8_painted.png). All three cards
+# (PASS/GIVE UP/DONE) share the same border, so one mask serves all.
+MG0_BORDER_MASK = (
+    "################################################################"
+    "################################################################"
+    "################################################################"
+    "################################################################"
+    "################################################################"
+    "################################################################"
+    "################################################################"
+    "###############............................#####################"
+    "###############.............................####################"
+    "###############..............................###################"
+    "###############..............................###################"
+    "###############..............................###################"
+    "###############..............................###################"
+    "###############...............................##################"
+    "###############................................#################"
+    "###############.................................################"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "###############..................................###############"
+    "################.................................###############"
+    "#################................................###############"
+    "###################..............................###############"
+    "####################.............................###############"
+    "####################.............................###############"
+    "#####################............................###############"
+    "################################################################"
+    "################################################################"
+    "################################################################"
+    "################################################################"
+    "################################################################"
+    "################################################################"
+    "################################################################"
+)
+_MG0_PRESERVE = [[MG0_BORDER_MASK[y * 64 + x] == '#' for x in range(64)] for y in range(64)]
+_mg0_int = [(x, y) for y in range(64) for x in range(64) if not _MG0_PRESERVE[y][x]]
+MG0_IBOX = (min(x for x, _ in _mg0_int), max(x for x, _ in _mg0_int) + 1,
+            min(y for _, y in _mg0_int), max(y for _, y in _mg0_int) + 1)
+del _mg0_int
+
+
+def _mg0_checker(x, y):
+    """The interior's 4x4-px gray(11)/white(15) checker, phase-matched to the
+    original card (origin x=14, y=2). Regenerating it lets us erase the kanji
+    while leaving the checkerboard texture visually identical."""
+    return 11 if (((x - 14) // 4) + ((y - 2) // 4)) % 2 == 1 else 15
+
+
+def _mg0_decode_8x8(tile_bytes):
+    P = [[0] * 64 for _ in range(64)]
+    for t in range(64):
+        c, r = t % 8, t // 8
+        for y in range(8):
+            for x in range(0, 8, 2):
+                b = tile_bytes[t * 32 + y * 4 + x // 2]
+                P[r * 8 + y][c * 8 + x] = b & 0xF
+                P[r * 8 + y][c * 8 + x + 1] = (b >> 4) & 0xF
+    return P
+
+
+def _mg0_encode_8x8(P):
+    tb = bytearray(64 * 32)
+    for t in range(64):
+        c, r = t % 8, t // 8
+        for y in range(8):
+            for x in range(0, 8, 2):
+                lo = P[r * 8 + y][c * 8 + x] & 0xF
+                hi = P[r * 8 + y][c * 8 + x + 1] & 0xF
+                tb[t * 32 + y * 4 + x // 2] = lo | (hi << 4)
+    return bytes(tb)
+
+
+def _render_mg0_card(tile_bytes, text, fill_idx=15, outline_idx=2, shadow_idx=4):
+    P = _mg0_decode_8x8(tile_bytes)
+    pres = _MG0_PRESERVE
+    # regenerate the checker on every interior (non-border) pixel -> wipes the kanji
+    # while leaving the border design (frame + bevel bands + diagonal folds) untouched.
+    for y in range(64):
+        for x in range(64):
+            if not pres[y][x]:
+                P[y][x] = _mg0_checker(x, y)
+    ix0, ix1, iy0, iy1 = MG0_IBOX
+    bw, bh = ix1 - ix0, iy1 - iy0
+
+    def fit(lines):
+        for size in range(48, 6, -1):               # biggest that fits = punchy
+            f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, size)
+            d = ImageDraw.Draw(Image.new("L", (1, 1)))
+            dims = [d.textbbox((0, 0), ln, font=f, stroke_width=2) for ln in lines]
+            wmax = max(b[2] - b[0] for b in dims)
+            htot = sum(b[3] - b[1] for b in dims) + (len(lines) - 1) * 3
+            if wmax <= bw and htot <= bh:
+                return f, dims, size
+        return None
+
+    # multi-word labels stack vertically (fills the tall card like the katakana
+    # did and allows a bigger font); single words go on one line.
+    words = text.split()
+    layouts = [[text]] if len(words) == 1 else [[words[0], " ".join(words[1:])], [text]]
+    best = None
+    for lines in layouts:
+        r = fit(lines)
+        if r and (best is None or r[2] > best[0][2]):
+            best = (r, lines)
+    if best is None:                                # last-resort tiny single line
+        lines = [text]
+        f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, 7)
+        d = ImageDraw.Draw(Image.new("L", (1, 1)))
+        dims = [d.textbbox((0, 0), text, font=f, stroke_width=2)]
+        best = ((f, dims, 7), lines)
+    (f, dims, _sz), lines = best
+    # small fonts (width-limited single words like "Pass") fuse if the red
+    # outline is 2px — adjacent letters' rings merge. Use a 1px outline (bare
+    # white fill) when small; keep the 2px outline + fattened fill when big.
+    sw_out = 1 if _sz <= 15 else 2
+    sw_fill = max(0, sw_out - 1)
+    LGAP = 3
+    lhs = [b[3] - b[1] for b in dims]
+    htot = sum(lhs) + (len(lines) - 1) * LGAP
+    cy = iy0 + (bh - htot) // 2                      # vertical-center on the interior
+    cx = (ix0 + ix1) // 2
+    SHX, SHY = 1, 2
+    for li, ln in enumerate(lines):
+        b = dims[li]
+        lx = cx - (b[2] - b[0]) // 2 - b[0]
+        ly = cy - b[1]
+        out_img = Image.new("L", (64, 64), 0)
+        ImageDraw.Draw(out_img).text((lx, ly), ln, fill=255, font=f,
+                                     stroke_width=sw_out, stroke_fill=255)
+        fill_img = Image.new("L", (64, 64), 0)
+        if sw_fill:
+            ImageDraw.Draw(fill_img).text((lx, ly), ln, fill=255, font=f,
+                                          stroke_width=sw_fill, stroke_fill=255)
+        else:
+            ImageDraw.Draw(fill_img).text((lx, ly), ln, fill=255, font=f)
+        # draw only on interior pixels -> the border design is never overwritten.
+        for y in range(64):
+            for x in range(64):
+                if pres[y][x]:
+                    continue
+                if fill_img.getpixel((x, y)) > 128:
+                    P[y][x] = fill_idx
+                elif out_img.getpixel((x, y)) > 128:
+                    P[y][x] = outline_idx
+                else:
+                    sx, sy = x - SHX, y - SHY
+                    if 0 <= sy < 64 and 0 <= sx < 64 and not pres[sy][sx] and \
+                            out_img.getpixel((sx, sy)) > 128:
+                        P[y][x] = shadow_idx
+        cy += lhs[li] + LGAP
+    return _mg0_encode_8x8(P)
+
+
+def patch_mg0_announce(rom, arm9, orig_rom):
+    """mg0.R00 cards 5/7/9 (Pass/Give Up/Done): keep the framed 8x8 card,
+    replace only the interior katakana with English."""
+    orig_arm9 = orig_rom.arm9
+    orig_data = orig_rom.getFileByName("bmp/mg0.R00")
+    entries = [read_chunk_entry(orig_arm9, 0x02064DA4, i) for i in range(19)]
+    modified = {}
+    for ci, text in MG0_CARD.items():
+        o, s = entries[ci]
+        dec, _ = decode_lzss_blob(bytes(orig_data[o:o + s]))
+        new_tiles = _render_mg0_card(bytearray(dec[8:]), text)
+        modified[ci] = compress_with_header(dec[:8] + bytes(new_tiles))
+        print(f"  mg0 card chunk[{ci}]: {text}")
+    new_data = bytearray()
+    new_off = {}
+    for i, (o, s) in enumerate(entries):
+        while len(new_data) % 4:
+            new_data.append(0)
+        new_off[i] = len(new_data)
+        new_data.extend(modified[i] if i in modified else orig_data[o:o + s])
+    for i, (o, s) in enumerate(entries):
+        write_chunk_entry(arm9, 0x02064DA4, i, new_off[i],
+                          len(modified[i]) if i in modified else s)
+    rom.setFileByName("bmp/mg0.R00", bytes(new_data))
 
 
 MG_SEL_TABLE = 0x02079d94
@@ -3475,6 +3709,78 @@ def _render_mg128_button(tile_bytes, base_tile, text, zone_l, zone_r,
                     tile_bytes[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
 
 
+# mg_rslt arrival banners (chunks 9-18): 128t = 2 sprites of 8x8 = 128x64 OVAL.
+# Green oval frame + yellow rayed interior + big katakana "Xが来た!" (+ お手伝い終了).
+# NAME + "!" (not "X IS HERE!"): the oval interior is too small to render the
+# long phrase cleanly (white fill erodes, glyphs fuse, longest touches the
+# frame). A big bold ALL-CAPS name reads as the arrival call "X's here!" in
+# context and renders crisply. お手伝い終了 (chunk 18) -> "HELP OVER!".
+MG_RSLT_BANNER = {
+    9: "NANA!", 10: "NOBU!", 11: "YASU!", 12: "SHIN!", 13: "TAKUMI!",
+    14: "REN!", 15: "REIRA!", 16: "NAOKI!", 17: "HACHI!", 18: "HELP'S OVER!",
+}
+MG_RSLT_BAN_SIZE = 16    # fixed letter size: TAKUMI! (longest single name) = ideal; all banners match
+
+# Clean banner background (green oval frame + two-lobe sunburst, kanji removed): the real ROM
+# frame composited with a user-cleaned interior, quantized to the mg_rslt palette. 128x64, one
+# index byte per pixel, shared by all 10 arrival banners. Built by tools/_mg_rslt_bake_bg.py.
+_MG_RSLT_BG_BIN = Path(__file__).resolve().parents[2] / "translation_data" / "mg_rslt_banner_bg.bin"
+_mg_rslt_bg_cache = None
+
+
+def _mg_rslt_bg():
+    global _mg_rslt_bg_cache
+    if _mg_rslt_bg_cache is None:
+        raw = _MG_RSLT_BG_BIN.read_bytes()
+        _mg_rslt_bg_cache = [[raw[y * 128 + x] for x in range(128)] for y in range(64)]
+    return _mg_rslt_bg_cache
+
+
+def _render_mg_rslt_banner(tile_bytes, text):
+    """Render one 128x64 mg_rslt arrival banner: paint the shared clean background
+    (green oval frame + two-lobe sunburst, kanji removed — _mg_rslt_bg()), then
+    overlay the EN name in style C (white 15 fill + brown 1 inner + black 0 outer
+    outline) at the FIXED letter size MG_RSLT_BAN_SIZE so every banner matches.
+    Single names go on one line; multi-word ("HELP'S OVER!") wraps to two."""
+    W, H = 128, 64
+    px = [row[:] for row in _mg_rslt_bg()]
+    f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, MG_RSLT_BAN_SIZE)
+    d0 = ImageDraw.Draw(Image.new("L", (1, 1)))
+    lines = text.split() if " " in text else [text]
+    dims = [d0.textbbox((0, 0), ln, font=f, stroke_width=2) for ln in lines]
+    htot = sum(b[3] - b[1] for b in dims) + (len(lines) - 1) * 2
+    cx, cy = 64, 32 - htot // 2
+    for li, ln in enumerate(lines):
+        b = dims[li]
+        lx = cx - (b[2] - b[0]) // 2 - b[0]
+        ly = cy - b[1]
+        outer = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(outer).text((lx, ly), ln, fill=255, font=f, stroke_width=2, stroke_fill=255)
+        inner = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(inner).text((lx, ly), ln, fill=255, font=f, stroke_width=1, stroke_fill=255)
+        fill = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(fill).text((lx, ly), ln, fill=255, font=f)
+        for y in range(H):
+            for x in range(W):
+                if outer.getpixel((x, y)) > 128:
+                    px[y][x] = 0          # black outer outline
+                if inner.getpixel((x, y)) > 128:
+                    px[y][x] = 1          # brown inner outline
+                if fill.getpixel((x, y)) > 128:
+                    px[y][x] = 15         # white fill
+        cy += (b[3] - b[1]) + 2
+    out = bytearray(len(tile_bytes))
+    for spr in range(2):
+        for t in range(64):
+            ti = spr * 64 + t; tx = spr * 64 + (t % 8) * 8; ty = (t // 8) * 8
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    lo = px[ty + y][tx + x] & 0xF
+                    hi = px[ty + y][tx + x + 1] & 0xF
+                    out[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+    return bytes(out)
+
+
 def patch_mg_rslt_buttons(rom, arm9, orig_rom):
     """Fix the two mg_rslt.R00 chunks the generic 128-tile pass corrupts.
 
@@ -3508,6 +3814,16 @@ def patch_mg_rslt_buttons(rom, arm9, orig_rom):
     new2 = orig_data[o2:o2 + s2]
 
     replace = {2: new2, 6: new6}
+
+    # Chunks 9-18 — arrival banners ("Xが来た!" + お手伝い終了): keep the green
+    # oval + yellow interior, wipe the katakana, overlay English. Rendered from
+    # the ORIGINAL clean banner tiles (the generic 128t pass garbled them).
+    for ci, text in MG_RSLT_BANNER.items():
+        oc, sc = read_chunk_entry(orig_arm9, MG_RSLT_TABLE, ci)
+        decc, _ = decode_lzss_blob(orig_data[oc:oc + sc])
+        new_tiles = _render_mg_rslt_banner(bytearray(decc[8:]), text)
+        replace[ci] = compress_with_header(decc[:8] + bytes(new_tiles))
+
     new_data = bytearray()
     new_offsets = {}
     for i, (o, s) in enumerate(entries):
@@ -3522,8 +3838,492 @@ def patch_mg_rslt_buttons(rom, arm9, orig_rom):
         new_size = len(replace[i]) if i in replace else s
         write_chunk_entry(arm9, MG_RSLT_TABLE, i, new_offsets[i], new_size)
     rom.setFileByName("bmp/mg_rslt.R00", bytes(new_data))
-    print("  mg_rslt: chunk6 Continue/Quit custom-rendered; "
-          "chunk2 (Game Over) reverted to JP pending layout capture")
+    print("  mg_rslt: chunk6 Continue/Quit + chunks9-18 arrival banners "
+          "custom-rendered; chunk2 (Game Over) reverted to JP")
+
+
+# mg4.R00 topic/instruction banners (chunks 101-109): 256t = 4 sprites of 8x8 =
+# 256x64. A wide pink pill (body magenta 3 / pink 13, transparent cyan-key 0
+# outside) holding white(15)+dark(1) JP text. The generic 256t pass ghosted +
+# squashed it; this keeps the pill, wipes the text per-row, overlays English
+# (white 15 + dark 1 outline), word-wrapped to fit the wide pill.
+MG4_BANNER = {
+    101: "Topic: Sandwich", 102: "Topic: Perm",
+    103: "Photograph the Model Above to Complete the Shot",
+    104: "Cut the Colored Ticket Above to Let Customers In",
+    105: "Bring What's on the Order Above",
+    106: "Topic: Breakfast", 107: "Topic: Seafood Pasta",
+    108: "Topic: Haircut", 109: "Topic: Makeup",
+}
+MG4_GLYPH = {1, 15}                 # dark outline + white fill = the JP text
+MG4_BAN_SIZE = 15                   # uniform letter size for EVERY banner (was _fit_wrap 7-26)
+MG4_FILL_IDX = 15                   # white fill
+MG4_OUTLINE_IDX = 1                 # dark-pink (140,8,115) outline
+MG4_MAXW = 200                      # usable text width inside the 250px pill (end-caps eat the rest)
+
+# Two clean pink-pill backgrounds (kanji removed, Gemini-rendered), one per layout:
+#   short = 1-line "Topic: X" pill (ch101/102/106-109);  tall = 2-line instruction pill (ch103-105)
+_MG4_BG_BINS = {
+    "short": Path(__file__).resolve().parents[2] / "translation_data" / "mg4_256_bg_short.bin",
+    "tall":  Path(__file__).resolve().parents[2] / "translation_data" / "mg4_256_bg_tall.bin",
+}
+_mg4_bg_cache = {}
+
+
+def _mg4_bg(layout):
+    if layout not in _mg4_bg_cache:
+        raw = _MG4_BG_BINS[layout].read_bytes()
+        _mg4_bg_cache[layout] = [[raw[y * 256 + x] for x in range(256)] for y in range(64)]
+    return _mg4_bg_cache[layout]
+
+
+def _fit_wrap(text, maxw, maxh, draw, font_path, max_lines=3, smin=7, smax=26):
+    """Biggest font where `text` greedy-wraps into <=max_lines fitting (maxw,maxh)."""
+    words = text.split()
+    for size in range(smax, smin - 1, -1):
+        f = ImageFont.truetype(font_path, size)
+        lines, cur = [], ""
+        for w in words:
+            t = (cur + " " + w).strip()
+            if cur and draw.textbbox((0, 0), t, font=f, stroke_width=2)[2] > maxw:
+                lines.append(cur); cur = w
+            else:
+                cur = t
+        if cur:
+            lines.append(cur)
+        if len(lines) > max_lines:
+            continue
+        dims = [draw.textbbox((0, 0), ln, font=f, stroke_width=2) for ln in lines]
+        wmax = max(d[2] - d[0] for d in dims)
+        htot = sum(d[3] - d[1] for d in dims) + (len(lines) - 1) * 2
+        if wmax <= maxw and htot <= maxh:
+            return f, lines, dims
+    return None
+
+
+def _render_mg4_banner(tile_bytes, text):
+    """Render one 256x64 mg4 banner. Paint the shared clean pink-pill background for the
+    matching layout (kanji removed, Gemini-rendered — _mg4_bg()), then overlay English at the
+    UNIFORM size MG4_BAN_SIZE: white fill (15) + dark-pink (1) outline, greedy-wrapped to the
+    pill. Layout (short 1-line / tall 2-line pill) is detected from the original pill height."""
+    W, H = 256, 64
+    # decode the ORIGINAL to detect layout by pill height (short ~32px / tall ~50px)
+    opx = [[0] * W for _ in range(H)]
+    for spr in range(4):
+        for t in range(64):
+            ti = spr * 64 + t; tx = spr * 64 + (t % 8) * 8; ty = (t // 8) * 8
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    b = tile_bytes[ti * 32 + y * 4 + x // 2]
+                    opx[ty + y][tx + x] = b & 0xF
+                    opx[ty + y][tx + x + 1] = (b >> 4) & 0xF
+    oys = [y for y in range(H) for x in range(W) if opx[y][x]]
+    layout = "tall" if (oys and (max(oys) - min(oys) + 1) >= 40) else "short"
+    # start from the clean baked background for this layout
+    px = [row[:] for row in _mg4_bg(layout)]
+    pys = [y for y in range(H) for x in range(W) if px[y][x]]
+    cy_pill = (min(pys) + max(pys)) // 2 if pys else H // 2
+    cx = W // 2
+    # greedy word-wrap at the fixed uniform size
+    f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, MG4_BAN_SIZE)
+    draw = ImageDraw.Draw(Image.new("L", (1, 1)))
+    lines, cur = [], ""
+    for w in text.split():
+        t = (cur + " " + w).strip()
+        if cur and draw.textbbox((0, 0), t, font=f, stroke_width=1)[2] > MG4_MAXW:
+            lines.append(cur); cur = w
+        else:
+            cur = t
+    if cur:
+        lines.append(cur)
+    dims = [draw.textbbox((0, 0), ln, font=f, stroke_width=1) for ln in lines]
+    htot = sum(d[3] - d[1] for d in dims) + (len(lines) - 1) * 2
+    cy = cy_pill - htot // 2
+    for li, ln in enumerate(lines):
+        b = dims[li]; lw, lh = b[2] - b[0], b[3] - b[1]
+        lx = cx - lw // 2 - b[0]; ly = cy - b[1]
+        out_img = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(out_img).text((lx, ly), ln, fill=255, font=f,
+                                     stroke_width=1, stroke_fill=255)
+        fill_img = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(fill_img).text((lx, ly), ln, fill=255, font=f)  # exact glyph, NO dilation
+        for y in range(H):
+            for x in range(W):
+                if fill_img.getpixel((x, y)) > 128:
+                    px[y][x] = MG4_FILL_IDX            # thin white fill (exact glyph)
+                elif out_img.getpixel((x, y)) > 128:
+                    px[y][x] = MG4_OUTLINE_IDX         # 1px dark-pink outline
+        cy += lh + 2
+    out = bytearray(tile_bytes)
+    for spr in range(4):
+        for t in range(64):
+            ti = spr * 64 + t; tx = spr * 64 + (t % 8) * 8; ty = (t // 8) * 8
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    lo = px[ty + y][tx + x] & 0xF
+                    hi = px[ty + y][tx + x + 1] & 0xF
+                    out[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+    return bytes(out)
+
+
+def patch_mg4_banners(rom, arm9, orig_rom):
+    """mg4.R00 topic/instruction banners (chunks 101-109): keep the pink pill,
+    wipe the JP, overlay word-wrapped English."""
+    TBL = 0x020EB244
+    orig_arm9 = orig_rom.arm9
+    orig_data = orig_rom.getFileByName("bmp/mg4.R00")
+    n = 110
+    entries = [read_chunk_entry(orig_arm9, TBL, i) for i in range(n)]
+    modified = {}
+    for ci, text in MG4_BANNER.items():
+        o, s = entries[ci]
+        dec, _ = decode_lzss_blob(bytes(orig_data[o:o + s]))
+        modified[ci] = compress_with_header(dec[:8] + _render_mg4_banner(bytearray(dec[8:]), text))
+        print(f"  mg4 banner chunk[{ci}]: {text}")
+    new_data = bytearray(); new_off = {}
+    for i, (o, s) in enumerate(entries):
+        while len(new_data) % 4:
+            new_data.append(0)
+        new_off[i] = len(new_data)
+        new_data.extend(modified[i] if i in modified else orig_data[o:o + s])
+    for i, (o, s) in enumerate(entries):
+        write_chunk_entry(arm9, TBL, i, new_off[i],
+                          len(modified[i]) if i in modified else s)
+    rom.setFileByName("bmp/mg4.R00", bytes(new_data))
+
+
+# endsel.R00 ending-choice cards (128t): 8x16 = 64x128 TALL card. Purple frame +
+# transparent(0) interior with a red-dot(11) grid + speech-bubble icon + the
+# choice label in VERTICAL 2-column Japanese. Keep the frame + dots + bubble,
+# wipe the vertical JP, overlay wrapped horizontal English (light fill + dark
+# outline). The generic 128t pass used a wide layout and garbled it.
+# Card text-zone masks (user-painted: card interior filled black = where the kanji is wiped
+# and English is drawn; frame + inner border + speech bubble preserved). 64x128, 1 byte/pixel,
+# 1 = text zone. The ROM has TWO card designs: A = full-width (x0-63), shorter; B = inset
+# (x2-61), taller/leaner. Each has its own mask. Built by tools/_endsel_bake_mask.py from
+# qa/phase4b/endsel_128/_lay_8x16_clean.png (A) and _lay_8x16_B_clean.png (B).
+_ENDSEL_MASK_BINS = {
+    "A": Path(__file__).resolve().parents[2] / "translation_data" / "endsel_128_textmask_A.bin",
+    "B": Path(__file__).resolve().parents[2] / "translation_data" / "endsel_128_textmask_B.bin",
+}
+_endsel_mask_cache = {}
+
+
+def _endsel_mask(design):
+    if design not in _endsel_mask_cache:
+        raw = _ENDSEL_MASK_BINS[design].read_bytes()
+        m = [[raw[y * 64 + x] == 1 for x in range(64)] for y in range(128)]
+        xs = [x for y in range(128) for x in range(64) if m[y][x]]
+        ys = [y for y in range(128) for x in range(64) if m[y][x]]
+        _endsel_mask_cache[design] = (m, (min(xs), max(xs), min(ys), max(ys)))
+    return _endsel_mask_cache[design]
+
+
+# Standardized card text sizes. The longest single word caps the size on the narrow card, so
+# labels with long words are abbreviated in endsel_128_labels.tsv (American->USA, Japanese->JP,
+# European->EU, Trapnest->band, etc.). The largest size whose greedy word-wrap fits the card's
+# text mask wins; 8 is the last-resort fallback (only "Pompadour"-class single words hit it).
+ENDSEL_SIZES = (13, 11, 9)
+
+
+def _endsel_wrap(text, size, maxw, maxh, draw):
+    f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, size)
+    words = text.split() or [text]
+    lines, cur = [], ""
+
+    def w(s):
+        b = draw.textbbox((0, 0), s, font=f)
+        return b[2] - b[0]
+
+    for word in words:
+        t = (cur + " " + word).strip()
+        if w(t) <= maxw:
+            cur = t
+        else:
+            if cur:
+                lines.append(cur)
+            cur = word
+            if w(word) > maxw:               # single word too wide at this size
+                return None
+    if cur:
+        lines.append(cur)
+    dims = [draw.textbbox((0, 0), ln, font=f) for ln in lines]
+    if sum(d[3] - d[1] for d in dims) + (len(lines) - 1) * 2 > maxh:
+        return None
+    return f, lines, dims
+
+
+def _render_endsel_card(tile_bytes, text):
+    P = [[0] * 64 for _ in range(128)]
+    for t in range(128):
+        c, r = t % 8, t // 8
+        for y in range(8):
+            for x in range(0, 8, 2):
+                b = tile_bytes[t * 32 + y * 4 + x // 2]
+                P[r * 8 + y][c * 8 + x] = b & 0xF
+                P[r * 8 + y][c * 8 + x + 1] = (b >> 4) & 0xF
+    # detect card design by its drawn extent: A is full-width (left edge at x0-1), B is inset.
+    nzx = [x for y in range(128) for x in range(64) if P[y][x] != 0]
+    design = "A" if (nzx and min(nzx) <= 1) else "B"
+    mask, (mx0, mx1, my0, my1) = _endsel_mask(design)
+    # clear the text zone to SOLID BLACK (idx1); frame, inner border, dots and the
+    # speech bubble (all outside the mask) are preserved untouched.
+    for y in range(128):
+        for x in range(64):
+            if mask[y][x]:
+                P[y][x] = 1
+    draw = ImageDraw.Draw(Image.new("L", (1, 1)))
+    mw, mh = (mx1 - mx0) - 2, (my1 - my0) - 6
+    res = None
+    for sz in ENDSEL_SIZES:                  # largest standardized size that fits wins
+        res = _endsel_wrap(text, sz, mw, mh, draw)
+        if res:
+            break
+    if res is None:                          # last resort: size 8
+        f8 = ImageFont.truetype(SCHED_OVAL_FONT_PATH, 8)
+        res = _endsel_wrap(text, 8, mw, mh, draw) or (
+            f8, [text], [draw.textbbox((0, 0), text, font=f8)])
+    f, lines, dims = res
+    htot = sum(d[3] - d[1] for d in dims) + (len(lines) - 1) * 2
+    cy = my0 + ((my1 - my0) - htot) // 2
+    cx = (mx0 + mx1) // 2
+    for li, ln in enumerate(lines):
+        b = dims[li]
+        lx = cx - (b[2] - b[0]) // 2 - b[0]; ly = cy - b[1]
+        # crisp WHITE glyph (idx15), NO outline — sharpest legibility at small sizes (per user)
+        glyph = Image.new("L", (64, 128), 0)
+        ImageDraw.Draw(glyph).text((lx, ly), ln, fill=255, font=f)
+        for y in range(128):
+            for x in range(64):
+                if mask[y][x] and glyph.getpixel((x, y)) > 128:
+                    P[y][x] = 15
+        cy += b[3] - b[1] + 2
+    out = bytearray(tile_bytes)
+    for t in range(128):
+        c, r = t % 8, t // 8
+        for y in range(8):
+            for x in range(0, 8, 2):
+                lo = P[r * 8 + y][c * 8 + x] & 0xF
+                hi = P[r * 8 + y][c * 8 + x + 1] & 0xF
+                out[t * 32 + y * 4 + x // 2] = lo | (hi << 4)
+    return bytes(out)
+
+
+def patch_endsel_cards(rom, arm9, orig_rom):
+    """endsel.R00 ending-choice cards (128t, 8x16): keep the framed card, wipe
+    the vertical JP, overlay wrapped English. TSV order == 128t-chunk order."""
+    import csv
+    from pathlib import Path
+    TBL = 0x020EBB9C; N = 69
+    orig_arm9 = orig_rom.arm9
+    orig_data = orig_rom.getFileByName("bmp/endsel.R00")
+    cur_data = bytes(rom.getFileByName("bmp/endsel.R00"))     # compose on current
+    cur_entries = [read_chunk_entry(arm9, TBL, i) for i in range(N)]
+    orig_entries = [read_chunk_entry(orig_arm9, TBL, i) for i in range(N)]
+    labels = {}
+    with open(Path("translation_data") / "endsel_128_labels.tsv", encoding="utf-8") as fh:
+        for row in csv.DictReader(fh, delimiter="\t"):
+            labels[int(row["index"])] = row["english"]
+    # collect 128t ANCG chunks (clean ORIG) in order -> u-index
+    order = []
+    for i in range(N):
+        o, s = orig_entries[i]
+        if s < 4 or o + s > len(orig_data):
+            continue
+        try:
+            dec, info = decode_lzss_blob(bytes(orig_data[o:o + s]))
+        except Exception:
+            continue
+        if info.get("match") and dec[:4] == b"ANCG" and (len(dec) - 8) // 32 == 128:
+            order.append(i)
+    modified = {}
+    for u, ci in enumerate(order):
+        if u not in labels:
+            continue
+        o, s = orig_entries[ci]
+        dec, _ = decode_lzss_blob(bytes(orig_data[o:o + s]))   # render from clean orig
+        modified[ci] = compress_with_header(dec[:8] + _render_endsel_card(bytearray(dec[8:]), labels[u]))
+        print(f"  endsel card chunk[{ci}] (u{u}): {labels[u]}")
+    new_data = bytearray(); new_off = {}
+    for i in range(N):
+        while len(new_data) % 4:
+            new_data.append(0)
+        new_off[i] = len(new_data)
+        if i in modified:
+            new_data.extend(modified[i])
+        else:                                                  # preserve current chunk
+            o, s = cur_entries[i]
+            new_data.extend(cur_data[o:o + s])
+    for i in range(N):
+        new_size = len(modified[i]) if i in modified else cur_entries[i][1]
+        write_chunk_entry(arm9, TBL, i, new_off[i], new_size)
+    rom.setFileByName("bmp/endsel.R00", bytes(new_data))
+
+
+# endsel.R00 ending NARRATION banners (256t = 256x64, 4 sprites side-by-side): a purple
+# THOUGHT-BUBBLE (frame 14, dark-purple 12 upper band, maroon 11 stripe, black lower band,
+# tail bubbles) holding a 1-2 line JP narration. The JP glyphs share shades with the bubble
+# structure, so instead of in-place removal we paint a BAKED CLEAN BUBBLE — user-cleaned,
+# glyph-free: translation_data/endsel_256_bubble_bg.bin, baked by tools/_endsel256_bake_bg.py
+# from qa/phase4b/endsel_256/_spr_side_clean.png — and overlay English at the UNIFORM size
+# ENDSEL_NARR_SIZE (largest where every label greedy-wraps to <=2 lines at ENDSEL_NARR_MAXW):
+# lavender-white 15 exact-glyph fill + 1px black 1 outline, centred on the bubble BODY and
+# clipped to it (text can never spill past the frame or into the tail).
+ENDSEL_NARR_SIZE = 11
+ENDSEL_NARR_MAXW = 216
+ENDSEL_NARR_FT = 3                  # frame-ring thickness excluded from the text zone
+_ENDSEL_NARR_BG_BIN = Path(__file__).resolve().parents[2] / "translation_data" / "endsel_256_bubble_bg.bin"
+_endsel_narr_cache = None
+
+
+def _endsel_narr_bg():
+    """(bg idx grid, body text-mask, (cx, cy) text centre) — computed once from the bake."""
+    global _endsel_narr_cache
+    if _endsel_narr_cache is not None:
+        return _endsel_narr_cache
+    from collections import deque
+    W, H = 256, 64
+    raw = _ENDSEL_NARR_BG_BIN.read_bytes()
+    bg = [[raw[y * W + x] for x in range(W)] for y in range(H)]
+    # exterior = transparent pixels reachable from the image border
+    ext = [[False] * W for _ in range(H)]
+    dq = deque()
+    for x in range(W):
+        for y in (0, H - 1):
+            if bg[y][x] == 0 and not ext[y][x]:
+                ext[y][x] = True; dq.append((x, y))
+    for y in range(H):
+        for x in (0, W - 1):
+            if bg[y][x] == 0 and not ext[y][x]:
+                ext[y][x] = True; dq.append((x, y))
+    while dq:
+        x, y = dq.popleft()
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nx, ny = x + dx, y + dy
+            if 0 <= nx < W and 0 <= ny < H and not ext[ny][nx] and bg[ny][nx] == 0:
+                ext[ny][nx] = True; dq.append((nx, ny))
+    # BFS depth into the bubble; deep = past the frame ring
+    INF = 1 << 30
+    dist = [[INF] * W for _ in range(H)]
+    dq = deque()
+    for y in range(H):
+        for x in range(W):
+            if ext[y][x]:
+                dist[y][x] = 0; dq.append((x, y))
+    while dq:
+        x, y = dq.popleft()
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nx, ny = x + dx, y + dy
+            if 0 <= nx < W and 0 <= ny < H and dist[ny][nx] == INF:
+                dist[ny][nx] = dist[y][x] + 1; dq.append((nx, ny))
+    # text zone = deep rows wide enough to be the bubble BODY (excludes frame + tail)
+    mask = [[False] * W for _ in range(H)]
+    rows = []
+    for y in range(H):
+        deep = [dist[y][x] > ENDSEL_NARR_FT for x in range(W)]
+        if sum(deep) >= 180:
+            rows.append(y); mask[y] = deep
+    xs = [x for y in rows for x in range(W) if mask[y][x]]
+    cx = (min(xs) + max(xs)) // 2
+    cy = (rows[0] + rows[-1] + 1) // 2
+    _endsel_narr_cache = (bg, mask, (cx, cy))
+    return _endsel_narr_cache
+
+
+def _render_endsel_narration(tile_bytes, text):
+    W, H = 256, 64
+    bg, mask, (cx, cyc) = _endsel_narr_bg()
+    px = [row[:] for row in bg]                     # start from the clean bubble
+    f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, ENDSEL_NARR_SIZE)
+    draw = ImageDraw.Draw(Image.new("L", (1, 1)))
+    lines, cur = [], ""
+    for w in text.split():
+        t = (cur + " " + w).strip()
+        if cur and draw.textbbox((0, 0), t, font=f, stroke_width=1)[2] > ENDSEL_NARR_MAXW:
+            lines.append(cur); cur = w
+        else:
+            cur = t
+    if cur:
+        lines.append(cur)
+    dims = [draw.textbbox((0, 0), ln, font=f, stroke_width=1) for ln in lines]
+    htot = sum(d[3] - d[1] for d in dims) + (len(lines) - 1) * 2
+    cy = cyc - htot // 2
+    for li, ln in enumerate(lines):
+        b = dims[li]; lx = cx - (b[2] - b[0]) // 2 - b[0]; ly = cy - b[1]
+        oi = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(oi).text((lx, ly), ln, fill=255, font=f, stroke_width=1, stroke_fill=255)
+        fi = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(fi).text((lx, ly), ln, fill=255, font=f)   # exact glyph, NO dilation
+        for y in range(H):
+            for x in range(W):
+                if not mask[y][x]:
+                    continue
+                if fi.getpixel((x, y)) > 128:
+                    px[y][x] = 15
+                elif oi.getpixel((x, y)) > 128:
+                    px[y][x] = 1
+        cy += b[3] - b[1] + 2
+    out = bytearray(tile_bytes)
+    for spr in range(4):
+        for t in range(64):
+            ti = spr * 64 + t; tx = spr * 64 + (t % 8) * 8; ty = (t // 8) * 8
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    lo = px[ty + y][tx + x] & 0xF
+                    hi = px[ty + y][tx + x + 1] & 0xF
+                    out[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+    return bytes(out)
+
+
+def patch_endsel_narration(rom, arm9, orig_rom):
+    """endsel.R00 narration banners (256t): flat-fill body, overlay wrapped EN.
+    Composes on current ROM (so it doesn't clobber the 128t cards)."""
+    import csv
+    from pathlib import Path
+    TBL = 0x020EBB9C; N = 69
+    orig_arm9 = orig_rom.arm9
+    orig_data = orig_rom.getFileByName("bmp/endsel.R00")
+    cur_data = bytes(rom.getFileByName("bmp/endsel.R00"))
+    cur_entries = [read_chunk_entry(arm9, TBL, i) for i in range(N)]
+    orig_entries = [read_chunk_entry(orig_arm9, TBL, i) for i in range(N)]
+    labels = {}
+    with open(Path("translation_data") / "endsel_256_labels.tsv", encoding="utf-8") as fh:
+        for row in csv.DictReader(fh, delimiter="\t"):
+            labels[int(row["index"])] = row["english"]
+    modified = {}
+    seen = {}; u = 0
+    for i in range(N):
+        o, s = orig_entries[i]
+        if s < 4 or o + s > len(orig_data):
+            continue
+        try:
+            dec, info = decode_lzss_blob(bytes(orig_data[o:o + s]))
+        except Exception:
+            continue
+        if not (info.get("match") and dec[:4] == b"ANCG" and (len(dec) - 8) // 32 == 256):
+            continue
+        td = dec[8:]
+        if td in seen:
+            uidx = seen[td]
+        else:
+            seen[td] = u; uidx = u; u += 1
+        if uidx in labels:
+            modified[i] = compress_with_header(dec[:8] + _render_endsel_narration(bytearray(td), labels[uidx]))
+            print(f"  endsel narration chunk[{i}] (u{uidx}): {labels[uidx][:40]}")
+    new_data = bytearray(); new_off = {}
+    for i in range(N):
+        while len(new_data) % 4:
+            new_data.append(0)
+        new_off[i] = len(new_data)
+        if i in modified:
+            new_data.extend(modified[i])
+        else:
+            o, s = cur_entries[i]
+            new_data.extend(cur_data[o:o + s])
+    for i in range(N):
+        new_size = len(modified[i]) if i in modified else cur_entries[i][1]
+        write_chunk_entry(arm9, TBL, i, new_off[i], new_size)
+    rom.setFileByName("bmp/endsel.R00", bytes(new_data))
 
 
 def patch_osyare_fashion_lr(rom, arm9, orig_rom):
@@ -4540,6 +5340,15 @@ def main() -> int:
     args = parser.parse_args()
     skip = set(args.skip)
 
+    # Phase 4B reverts (user decision 2026-06-07): leave these as original JP.
+    # mg1_48 = Sevens round headers (第N回 emblem; OLD-shared left junk residue).
+    # mg0_128 = ranking emblems (1位-4位; restore the stylized original art).
+    # (endsel_256 narration is now TRANSLATED via patch_endsel_narration — the
+    #  full-text-region maroon flat-fill removes the index-sharing text cleanly.)
+    # Forcing these into skip makes their `if "<name>" not in skip` guards no-op,
+    # so the chunks stay byte-identical to the original ROM. See r00_audit_ledger.
+    skip |= {"mg1_48", "mg0_128"}
+
     # Pre-flight: refuse to write if the output file is locked by another
     # process (typically BizHawk holding it open via File → Open ROM).
     # Renaming a file under Windows fails with PermissionError when another
@@ -4655,10 +5464,8 @@ def main() -> int:
                              tile_count=64, label_start=14)
 
     if "mg0_64" not in skip:
-        print("\nPatching mg0.R00 (minigame buttons, 64t)...")
-        patch_r00_with_table(rom, arm9, orig_rom, "bmp/mg0.R00",
-                             0x02064DA4, 19, "mg0_64_labels.tsv",
-                             tile_count=64, label_start=0)
+        print("\nPatching mg0.R00 (announcement graphics 5/7/9, flashy restyle)...")
+        patch_mg0_announce(rom, arm9, orig_rom)
 
     if "mg0_128" not in skip:
         print("\nPatching mg0.R00 (minigame rankings, 128t)...")
@@ -4685,23 +5492,16 @@ def main() -> int:
                              use_patched="mg1" not in skip)
 
     if "mg4_256" not in skip:
-        print("\nPatching mg4.R00 (minigame topics, 256t)...")
-        patch_r00_with_table(rom, arm9, orig_rom, "bmp/mg4.R00",
-                             0x020EB244, 110, "mg4_256_labels.tsv",
-                             tile_count=256, label_start=0)
+        print("\nPatching mg4.R00 (topic/instruction banners, 256t)...")
+        patch_mg4_banners(rom, arm9, orig_rom)
 
     if "endsel_256" not in skip:
-        print("\nPatching endsel.R00 (end selection banners, 256t)...")
-        patch_r00_with_table(rom, arm9, orig_rom, "bmp/endsel.R00",
-                             0x020EBB9C, 69, "endsel_256_labels.tsv",
-                             tile_count=256, label_start=0)
+        print("\nPatching endsel.R00 (narration banners, 256t)...")
+        patch_endsel_narration(rom, arm9, orig_rom)
 
     if "endsel_128" not in skip:
-        print("\nPatching endsel.R00 (end selection buttons, 128t)...")
-        patch_r00_with_table(rom, arm9, orig_rom, "bmp/endsel.R00",
-                             0x020EBB9C, 69, "endsel_128_labels.tsv",
-                             tile_count=128, label_start=0,
-                             use_patched="endsel_256" not in skip)
+        print("\nPatching endsel.R00 (ending-choice cards, 128t = 8x16)...")
+        patch_endsel_cards(rom, arm9, orig_rom)
 
     if "mg_rslt_96" not in skip:
         print("\nPatching mg_rslt.R00 (minigame effects, 96t)...")

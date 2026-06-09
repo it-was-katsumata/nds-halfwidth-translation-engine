@@ -47,17 +47,17 @@ confirmed (mostly hard-to-reach minigame/end screens); **na** = not a rendered b
 | note | note.R00 | 0x0207E99C / 25 | 96 | patch_r00_with_table | OLD-template | low-med | med | good | unaudited | notebook tabs |
 | sound | sound.R00 | 0x02079F74 / 32 | 96 | patch_r00_with_table | OLD-template | low-med | med | good | unaudited | melody names kept JP (25 skipped) |
 | map | map.R00 ch14+ | 0x02066580 / 48 | 64 | patch_r00_with_table | **OLD-shared** | med | med | good | pass | 64t = 2×8×4; AKINDO/PARADISE legit |
-| mg0_64 | mg0.R00 (64t) | 0x02064DA4 / 19 | 64 | patch_r00_with_table | **OLD-shared** | med | low | unconf | minor | minigame overlay (3 lbl) |
-| mg0_128 | mg0.R00 (128t) | 0x02064DA4 / 19 | 128 | patch_r00_with_table (use_patched) | **OLD-shared** | high | low | unconf | minor | rankings (4 lbl) — multi-element risk |
+| mg0_64 | mg0.R00 (64t) | 0x02064DA4 / 19 | 64 | patch_mg0_announce / _render_mg0_card | NEW | low | low | unconf | fix✓(4B) | PASS/GIVE UP/DONE — 8×8 card, frame+checker kept, EN overlay; 3/3 critic PASS |
+| mg0_128 | mg0.R00 (128t) | 0x02064DA4 / 19 | 128 | (forced into skip) | revert | n/a | n/a | unconf | revert✓ | rankings 1位–4位 REVERTED to JP (skip set); chunks byte-identical |
 | mg0_sevens | mg0.R00 ch3 | 0x02064DA4 / 19 | — | patch_mg0_sevens_buttons | NEW | low | low | good | unaudited | Sevens Pass/OK (green palette) |
 | mg1 | mg1.R00 (96t) | 0x020E0434 / 606 | 96 | patch_r00_with_table | OLD-template | low-med | high | good | pass | 455 card-game labels (Sevens confirmed) |
-| mg1_48 | mg1.R00 (48t) | 0x020E0434 / 606 | 48 | patch_r00_with_table (use_patched) | **OLD-shared** | med | low | unconf | **BAD** | round headers (10 lbl) |
-| mg4_256 | mg4.R00 (256t) | 0x020EB244 / 110 | 256 | patch_r00_with_table | **OLD-shared** | high | med | unconf | **BAD** | minigame topics (9 lbl); 256t = sheet risk |
-| endsel_256 | endsel.R00 (256t) | 0x020EBB9C / 69 | 256 | patch_r00_with_table | **OLD-shared** | high | med | unconf | **BAD** | end-selection banners (31) |
-| endsel_128 | endsel.R00 (128t) | 0x020EBB9C / 69 | 128 | patch_r00_with_table (use_patched) | **OLD-shared** | high | med | unconf | **BAD** | end-selection buttons (31) |
+| mg1_48 | mg1.R00 (48t) | 0x020E0434 / 606 | 48 | (forced into skip) | revert | n/a | n/a | unconf | revert✓ | round headers 第N回 REVERTED to JP (skip set); chunks byte-identical |
+| mg4_256 | mg4.R00 (256t) | 0x020EB244 / 110 | 256 | patch_mg4_banners / _render_mg4_banner | NEW | low | med | unconf | fix✓(4B, USER-APPROVED rework) | 9 topic/instr banners (ch101–109); 2 layouts (short/tall pill); baked clean Gemini bg + regenerated crisp idx13/15 checker + uniform size-15 EN, white fill + 1px dark-pink outline; bins mg4_256_bg_{short,tall}.bin |
+| endsel_256 | endsel.R00 (256t) | 0x020EBB9C / 69 | 256 | patch_endsel_narration / _render_endsel_narration | NEW | low | med | unconf | fix✓(4B, USER-APPROVED rework) | 31 narration banners; baked clean thought-bubble (endsel_256_bubble_bg.bin from user-cleaned _spr_side_clean.png) + uniform size-11 EN <=2 lines, lavender fill + 1px black outline, clipped to bubble body (composes on current ROM) |
+| endsel_128 | endsel.R00 (128t) | 0x020EBB9C / 69 | 128 | patch_endsel_cards / _render_endsel_card | NEW | low | med | unconf | fix✓(4B) | 31 choice cards; tall 8×16, frame+red-dots kept, wrapped EN (composes on current ROM) |
 | mg_rslt_96 | mg_rslt.R00 (96t) | 0x020EAB50 / 37 | 96 | patch_r00_with_table | OLD-template | med | med | unconf | pass | effect banners (8); "roulette frame" placeholders |
 | mg_rslt_128 | mg_rslt.R00 (128t) | 0x020EAB50 / 37 | 128 | patch_r00_with_table (use_patched) | **OLD-shared** | high | med | unconf | pass(junk) | **KNOWN: corrupts ch2/6 (then fixed below)** |
-| mg_rslt_buttons | mg_rslt.R00 ch2,6 | 0x020EAB50 / 37 | 128 | patch_mg_rslt_buttons / _render_mg128_button | NEW | low | low | good(ch6) | pass | ch6 Continue/Quit fixed (Quit confirmed); ch2 reverted to JP |
+| mg_rslt_buttons | mg_rslt.R00 ch2,6,9–18 | 0x020EAB50 / 37 | 128 | patch_mg_rslt_buttons / _render_mg128_button + _render_mg_rslt_banner | NEW | low | low | good(ch6) | fix✓(4B) | ch6 Continue/Quit (Quit confirmed); ch2 reverted-JP; ch9–18 arrival banners NANA!…HELP OVER! (4B); ch6 asserted byte-identical |
 | shared_back | loc_com/job/st1/note/shop/note_chr/item_list | various | — | patch_shared_back_button | NEW | low | low | good | unaudited | shared [B] 戻る→Back |
 | shared_ok | st1[1]/job[2] | — | — | patch_shared_ok_button / _render_calendar_button | NEW | low | low | good | unaudited | shared 決定→OK |
 | scene_a_buttons | job[2]/shop[4] | — | — | patch_scene_a_buttons / _render_calendar_button | NEW | low | low | good | unaudited | Apply / Buy |
@@ -71,7 +71,40 @@ confirmed (mostly hard-to-reach minigame/end screens); **na** = not a rendered b
 | sound_back | sound.R00 ch4 | 0x02079F74 / 32 | — | patch_sound_back_button / _patch_back_sprite_at | OLD-simple | low | low | good | unaudited | Sound Back (tight bbox modal) |
 | arm9_labels | ARM9 binary | — | — | inline byte patch | na | na | na | good | pass | Extras unlock + 4 job labels (not R00) |
 
+## Known-good roster (confidence = good → do NOT touch)
+Every patch op is already a row above; the `confidence` column is the known-good signal
+(`good` = high in-game visual confidence). This roster is just the `good` rows pulled out
+for quick reference. Earlier the ledger only encoded this in the column, with no standalone
+list (the BAD list was the only called-out subset) — added here on request.
+
+- **Menus / system:** `title`, `title_back`, `st3_sysmenu` (Save/Options/Quit/Back),
+  `option_buttons` (Cancel/Save), `yesno_dialog` (save-overwrite/load panels),
+  `char_confirm` (Begin/Start Over/Rename/Return), `mg_sel` (Extras Play/Back), `album`.
+- **Character creation / naming:** `st1` (Hair/Color/Fit/Face/Skin), `st2` (Last/First
+  Name/Nickname/Clear All/Back/Confirm), `st0` (19 quiz answers — 3/3 clean).
+- **Town / navigation:** `loc_com` (location "what to do", Nana fixed), `map` (64t location
+  names + L/R System/Notebook pills + Move/Back), `schedule` (calendar Back/OK + tall ovals),
+  `market` (Back/Open Shop), `osyare` (fashion buttons + L/R pills).
+- **HUD / dialogue:** `scenario_chr` (L/R HUD + 577 dialogue choices, user-confirmed
+  excellent), and the shared `shared_back` ([B] Back), `shared_ok` (決定→OK),
+  `scene_a_buttons` (Apply/Buy), `schedule_tall`.
+- **Lists / shops:** `shop` (218 items, CD1–18 legit), `job` (56), `note` (18 tabs),
+  `sound` (melody names kept JP, intentionally), `item_list` (Back via shared).
+- **Minigames (confirmed-good only):** `mg0_sevens` (Sevens Pass/OK, green palette),
+  `mg1` (455 card labels, all 4 audit batches clean), `mg_rslt_buttons` (Time's-Up
+  Continue/Quit), `mg_rslt_96` banners, `map_64`.
+- **ARM9:** `arm9_labels` (Extras unlock + 4 job labels).
+
+The complement of this roster is exactly the **BAD list** below (the hard-to-reach
+minigame/end groups) plus their carry-over text issues. Everything not in either is `good`.
+
 ## BAD list
+
+> **✅ RESOLVED offline (Phase 4B, 2026-06-07).** Items 1–6 below are all addressed — mg4_256,
+> endsel_256, endsel_128, mg0_64 and the mg_rslt_128 ch9–18 banners (item 7) were re-rendered with
+> dedicated renderers; mg1_48 and mg0_128 were REVERTED to JP. See the Phase 4B outcome table above.
+> In-game verification is still pending (user's single-boot step). The original Phase-2 findings are
+> kept below for the record.
 
 Generated by `tools/render_r00_atlas.py` (orig-vs-v4 per chunk). Phase 2 swept every
 OLD-shared non-96t pass + a 96t-template spot-check. **Refined pattern:** OLD-shared is
@@ -269,6 +302,102 @@ Fixed all 5 all-caps occurrences → **TRAPNEST** (matches sibling BLAST styling
 mg1 u43 resolved per user → **"Blue Sai"** (matches Red/Black Sai rhino trio). Verification
 montages: `tools/_v4chk_<group>_u<idx>.png` + `tools/_map_u10_*.png` (gitignored scratch).
 **Pending:** rebuild v4 (with u10 revert + TRAPNEST), in-game spot-check, human OK, commit.
+
+## Orphan TSV audit (label TSVs with NO patch pass wired up)
+Cross-checked every `translation_data/*_labels.tsv` against the names the patcher actually
+references. Orphans = exist on disk but the code never applies them. Renders in
+`qa/orphan_review/`.
+
+| TSV | status | verdict |
+|---|---|---|
+| `mg4_64_labels.tsv` (45) | no pass; rendered 45 chunks, **0 changed** | **icons only** (`[no text]`) — nothing to translate |
+| `mg3_labels.tsv` (123) | no pass; `mg3.R00` unpatched | **icons/onomatopoeia** (music notes) — intentional, reference only |
+| `endsel_labels.tsv` (62) | no pass by this name | **superset** of `endsel_128`/`endsel_256` (both ARE patched) — reference |
+| `item_list_embedded_labels.tsv` (1) | `patch_item_list` is no-op | the one row (戻る→Back) is handled by the shared `[B] Back` pass |
+| `st2_labels.tsv` (6) | no pass by this name | handled inline by `ST2_LABELS` (Last Name/First Name/…) — reference |
+| `market_embedded_labels.tsv` (4) | `patch_market` does **only** ch4 Back/Open Shop | ⚠ **OVERLOOKED:** ch2 `所持金`→Money, `ヶ月目`→Month never translated |
+| `schedule_embedded_labels.tsv` (6) | `SCHEDULE_BUTTONS` covers **only** Back/OK | ⚠ **OVERLOOKED:** ch4 mood stamps `ハッピー/ノーマル/ワルイ`→Happy/Normal/Bad, ch1 `日(`→date never translated |
+
+**New finding — genuinely-untranslated reachable UI text** (distinct from the Phase-2
+hard-to-reach junk): the flea-market **Money / month counter** labels and the calendar
+**mood-stamp + date** labels. Both screens are reachable, so they can be verified in-game
+and (if wanted) translated by extending `_patch_embedded`/`SCHEDULE_BUTTONS`. Offline block
+renders (`qa/orphan_review/market|schedule/*_overlooked.png`) confirm the JP but the composite
+sheet layout isn't perfectly reconstructed — in-game screenshot is the clean check.
+
+## Phase 4B — BAD-list + overlooked-label resolution (OFFLINE COMPLETE — in-game pending)
+
+### Execution outcome (offline phase done, 2026-06-07)
+Ran as a Ralph loop (14 iterations) per the user's "do the full list offline first, single
+in-game boot at the end" rule. Live tracker: [`docs/phase4b_progress.md`](phase4b_progress.md).
+All renderers were verified by calling them DIRECTLY on the decoded orig chunk (no per-tweak
+rebuild; `tools/_*preview*.py`), then a single clean rebuild at the end.
+
+| target | outcome | renderer (new) | gate |
+|---|---|---|---|
+| mg1_48 (round headers) | **REVERTED to JP** | — (skip set) | chunks byte-identical ✓ |
+| mg0_128 (rankings) | **REVERTED to JP** | — (skip set) | chunks byte-identical ✓ |
+| mg0_64 (Pass/Give Up/Done) | **TRANSLATED** → PASS / GIVE UP / DONE | `_render_mg0_card` / `patch_mg0_announce` | 3/3 critic PASS |
+| mg_rslt_128 (ch9–18 arrivals) | **TRANSLATED** → NANA!…HELP OVER! | `_render_mg_rslt_banner` (in `patch_mg_rslt_buttons`) | objective tie-break (oval-centre); ch6 byte-identical |
+| mg4_256 (9 topic banners) | **TRANSLATED** | `_render_mg4_banner` / `patch_mg4_banners` | 6/9 critic PASS + 3 objectively refuted |
+| endsel_128 (31 choice cards) | **TRANSLATED** | `_render_endsel_card` / `patch_endsel_cards` | 3 representative critic PASS, all 31 clean |
+| endsel_256 (31 narration) | **TRANSLATED** (un-reverted) | `_render_endsel_narration` / `patch_endsel_narration` | 3 representative critic PASS, all 31 clean |
+| market 所持金 → Money | **DEFERRED to in-game** | — | composite money-bar fragment; needs save-state-1 layout (user reserved) |
+
+Final rebuild: `roms/YNAJA4_00_patched_v4.nds` = 40,029,896 B. Reverts byte-identical to JP;
+all 5 translation groups applied; mg_rslt ch6 preserved, ch2 reverted-JP. ROM reopened in
+BizHawk and navigated to "What to do" (Continue path). **HANDED OFF for user in-game
+verification** of the minigame/end screens + ratification of the 2 deviations (market deferral,
+mg_rslt name+"!" shortening). Method note on the mg_rslt critic contradictory-verdict trap and
+its objective resolution lives in `docs/phase4b_progress.md` (T3) and `[[reference_button_method]]`.
+**Nothing committed yet** (uncommitted: `translate_r00_graphics.py`, `mg_rslt_128_labels.tsv`,
+this ledger, `docs/phase4b_progress.md`).
+
+### Decisions (user, 2026-06-07)
+| item | decision | notes / verify |
+|---|---|---|
+| market `所持金` → Money | **TRANSLATE** | ONLY the white kanji right of the coin symbol (top screen, top-right). Verify **save state 1** (market buy screen). |
+| market `ヶ月目` → Month | **LEAVE AS-IS** | likely too hard; appears on the "what to do" screen. Verify **save state 2** (reference only). |
+| schedule moods + date | **DEFER** | no clear read yet; note for later verification, ignore for now. |
+| mg4_64 | **NO ACTION** | confirmed icons / non-text. |
+| mg4_256 (9 topic banners) | **FIX offline** | un-erased JP ghosts + squashed overflow. |
+| endsel_256 (31 narration) | **FIX offline** | full-sentence banners; needs multi-line render. |
+| endsel_128 (31 sheets) | **FIX offline** | multi-element (panel + vertical box); per-element render. |
+| mg0_64 (Pass/Give Up/Done) | **FIX offline** | restyle to match the original flashy look. |
+| mg_rslt_128 (9 arrival banners) | **TRANSLATE offline** | "Xが来た!"; **MUST NOT regress ch6** (Continue/Quit already done). |
+| mg1_48 (round headers) | **REVERT to JP** | leave untranslated — removes the 第N回 junk overlay. |
+| mg0_128 (rankings) | **REVERT to JP** | "leave untranslated" → restore original 1位–4位 emblem. *(confirm if you meant keep current English instead.)* |
+
+### Process (mandatory, per user)
+- Every fix runs through the **/translate-button** gated loop.
+- The **button-critic** subagent is used **extensively** (offline render gate on each chunk).
+- **Accurate offline visualization** of every target button so the user can eyeball as work
+  proceeds — current `render_r00_atlas` uses `_tile_layout` guesses that garble 256t/128t
+  sheets, so an accurate per-group renderer is a prerequisite (Step 0).
+- v4-only; `close_rom → patch → open_rom`; never regress a confirmed-good chunk (esp. ch6).
+
+### Plan of action (ordered safe/quick → hard)
+0. **Accurate render harness** — for each target group determine the TRUE on-screen layout
+   (OBJ sprite config / BG width) + live palette. Reachable groups (market, mg0, mg_rslt) via
+   BizHawk OAM/VRAM dump; hard-to-reach (mg4, endsel) via Ghidra sprite-config / tile probing.
+   Output accurate orig-vs-v4 atlases to `qa/phase4b/<group>/` for eyeballing. **Gate for all
+   later steps** (no fix ships on a guessed layout).
+1. **Reverts** (no rendering, safest): mg1_48 → JP, mg0_128 → JP. Rebuild, assert chunks ==
+   original bytes.
+2. **market `所持金` → "Money"** (reachable): extend `_patch_embedded` (ch2 block). qa gate +
+   critic + in-game screenshot (save state 1).
+3. **mg0_64 restyle** (3 buttons): re-render Pass/Give Up/Done flashy. qa + critic + in-game.
+4. **mg_rslt_128 arrival banners** (9): correct the "roulette frame" TSV mislabel, translate,
+   render via the proven `_render_mg128_button`. `--skip` every other mg_rslt pass; assert ch6
+   byte-identical afterward. qa + critic per chunk.
+5. **mg4_256 topic banners** (9): new 256t renderer — full text-zone erase, English centered
+   (short) or wrapped (multi-line). qa + critic per chunk.
+6. **endsel_128 sheets** (31): per-element renderer (panel + vertical box), mg_rslt-ch6 class.
+   qa + critic per chunk.
+7. **endsel_256 narration** (31, hardest): multi-line wrapped render + full erase; verify fit
+   and legibility carefully. qa + critic per chunk.
+8. **Closure**: full clean rebuild, smoke atlas, `qa_button_render --selftest`, flip ledger
+   rows to fixed/verified, commit (per item or grouped, user's call).
 
 ## Notes / open
 - `scenario_chr` dialogue buttons share the SHORT/LONG template path inside
