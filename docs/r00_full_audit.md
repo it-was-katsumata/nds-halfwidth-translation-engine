@@ -35,8 +35,19 @@ session as it-was-katsumata, never push, never stage `tools/_*`.
       st1: fallback-grid render inconclusive for layout, but BOTH have explicit user
       in-game confirmation (2026-06-10: "character-creation labels are fine. Extras is
       also fine") — naive-method risk accepted on that evidence. NEW: FIND-003, FIND-004.
-- [ ] S4 — quality sweep batch B (bulk templates): shop loc_com job note st0 sound map(64t)
-      + programmatic qa_button_render.measure() batch over every translated chunk.
+- [x] S4 — quality sweep batch B (2026-06-10): shop/loc_com/job/note/st0 swept (sound +
+      map already covered in batch A). **Method note:** the planned per-chunk
+      qa_button_render gate is NOT applicable to OLD-template groups — it false-fails by
+      construction (408/408, incl. st0's 19 user-approved-perfect chunks) because
+      body_preserved/no_overflow assume surgical edits while these groups are whole-template
+      replacements (tools/_gate_batch.py kept for surgical-render groups). Verdict instrument
+      = orig-vs-v4 eyeball under correct palettes: shop/job/note/loc_com/st0 labels all clean
+      and style-consistent (the interior oval decorations are legit template furniture
+      matching the originals). shop identical ch151-168 = the 18 native-EN CD labels ✓.
+      Notes: shop ch1 = same untranslated money/month furniture sheet as market ch2
+      (known-deferred class, now spanning market/shop/map); loc_com ch1 has residual JP
+      tiles beyond the patched Back (screens user-confirmed in-game — likely unused states,
+      LOW).
 - [ ] S5 — quality sweep batch C (minigame/end): mg1(96t) mg1_48+mg0_128 reverts
       (byte-identical assert) mg0 mg4 mg_rslt endsel scenario_chr.
 - [ ] S6 — fix wave (work findings register by severity; gates: qa floor + button-critic).
