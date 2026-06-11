@@ -668,9 +668,11 @@ SHARED_BACK_CHUNKS = [
     ("bmp/shop.R00",      0x020810DC, 231, 4, [96,  128, 144]),
     ("bmp/note_chr.R00",  0x0207EAC8, 12,  1, [130, 162, 178]),
     ("bmp/item_list.R00", 0x0208078C, 230, 3, [128, 160, 176]),
-    # Skipped: schedule.R00[4] and market.R00[4] already have explicit
-    # Back patches via _patch_embedded at different tile offsets — those
-    # are smaller 8x2 Back buttons, not the 8+4+1 layout.
+    # Skipped: schedule.R00[4] has its own explicit Back patch (patch_schedule).
+    # market.R00[4] IS the 8+4+1 layout (live sub-OAM 2026-06-09: Back at
+    # [128,160,176] + 出店 Open Shop at [180,212,228]) but its pinstripe pill
+    # art differs from the shared graphic, so patch_market renders it with
+    # scene-measured geometry instead of this shared pass.
 ]
 
 
@@ -737,8 +739,8 @@ SHARED_OK_CHUNKS = [
     ("bmp/st1.R00", 0x020E8CA0, 3,   1, [360, 392, 408]),
     ("bmp/job.R00", 0x02081E40, 123, 2, [200, 232, 248]),
     # schedule.R00[4] also matches the signature but is already covered by
-    # patch_schedule (the existing 8x2 OK at tile 280 paints over a
-    # *different* visual on that scene).
+    # patch_schedule, which renders Back/OK with _render_calendar_button on
+    # the OAM-derived 8+4+1 sprite starts (SCHEDULE_BUTTONS).
 ]
 
 # ── Scene-specific A-button labels ──────────────────────────────────
@@ -2350,18 +2352,51 @@ def patch_schedule(rom, arm9, orig_rom):
 
 
 def patch_market(rom, arm9, orig_rom):
-    _patch_embedded(rom, arm9, orig_rom, "bmp/market.R00",
-                    MARKET_TABLE, 6, {
-        4: [
-            (136, 8, 2, "Back"),
-            (192, 8, 2, "Open Shop"),
-        ],
-        # Phase 4B: market 所持金 -> "Money" DEFERRED to in-game OAM mapping.
-        # The ch2 t280 10x2 "block" also contains the coin symbol on the left;
-        # render_st1_label centers across the whole block and clobbers the coin
-        # (user wants only the white kanji translated). Needs the real on-screen
-        # layout (save-state-1 OAM dump) to sub-target just the 所持金 columns.
-    }, "market")
+    """market.R00[4] stall-screen bottom-bar buttons: Ⓑ戻る (Back) + 出店Ⓐ (Open Shop).
+
+    LIVE sub-OAM (flea-market stall screen, 2026-06-09) proves each button is the
+    standard 8+4+1-sprite 104x32 pill (boundary x2; VRAM tiles 128-231 map 1:1 to
+    chunk-4 tiles): Back = sprites [128,160,176] with the Ⓑ icon on the LEFT,
+    Open Shop = [180,212,228] with the Ⓐ icon on the RIGHT.  The old 8x2 blocks at
+    t136/t192 landed MID-SPRITE (text split across sprite rows + un-erased 戻る
+    residue) — the in-game "Shop ... Open" garble.  Pill body = horizontal
+    pinstripes (rows alternate idx 10/13, border lines 3/15), so we reuse
+    _render_calendar_button: per-row sample fill reconstructs the stripes, then
+    white(14) + blue(3) outline English — same look as the shared/sysmenu Back.
+
+    (Phase 4B: market ch2 所持金 -> "Money" stays DEFERRED to in-game OAM mapping:
+    the t280 10x2 block also holds the coin symbol; needs sub-targeting.)
+    """
+    orig_arm9 = orig_rom.arm9
+    orig_data = orig_rom.getFileByName("bmp/market.R00")
+    entries = [read_chunk_entry(orig_arm9, MARKET_TABLE, i) for i in range(6)]
+    c_o, c_s = entries[4]
+    ancg, _ = decode_lzss_blob(bytes(orig_data[c_o:c_o + c_s]))
+    tile_bytes = bytearray(ancg[8:])
+
+    # Back: JP 戻る ink x47-72 (centre 60); icon x1-22; clear icon→right border.
+    _render_calendar_button(tile_bytes, [128, 160, 176], "Back", 14,
+                            36, 90, 9, 30, [26, 28, 34], cx=60, cy=20,
+                            white_idx=14, outline_idx=3)
+    # Open Shop: JP 出店 ink x30-55; icon x81+; font 13 (65px) fits the 6-78 zone.
+    _render_calendar_button(tile_bytes, [180, 212, 228], "Open Shop", 13,
+                            8, 78, 9, 30, [8, 12, 70], cx=42, cy=20,
+                            white_idx=14, outline_idx=3)
+    print("  market chunk[4]: Back + Open Shop (8+4+1 pills, OAM-verified)")
+    compressed = compress_with_header(ancg[:8] + bytes(tile_bytes))
+
+    new_data = bytearray()
+    new_offsets = {}
+    for i, (o, s) in enumerate(entries):
+        while len(new_data) % 4:
+            new_data.append(0)
+        new_offsets[i] = len(new_data)
+        new_data.extend(compressed if i == 4 else orig_data[o:o + s])
+    for i, (o, s) in enumerate(entries):
+        write_chunk_entry(arm9, MARKET_TABLE, i, new_offsets[i],
+                          len(compressed) if i == 4 else s)
+    rom.setFileByName("bmp/market.R00", bytes(new_data))
+    print(f"  bmp/market.R00: {len(orig_data):,} -> {len(new_data):,} bytes")
 
 
 # ── mg0.R00 announcement CARDS (64t): パス/ギブアップ/あがり ──────────
@@ -3721,29 +3756,90 @@ MG_RSLT_BANNER = {
 }
 MG_RSLT_BAN_SIZE = 16    # fixed letter size: TAKUMI! (longest single name) = ideal; all banners match
 
-# Clean banner background (green oval frame + two-lobe sunburst, kanji removed): the real ROM
-# frame composited with a user-cleaned interior, quantized to the mg_rslt palette. 128x64, one
-# index byte per pixel, shared by all 10 arrival banners. Built by tools/_mg_rslt_bake_bg.py.
-_MG_RSLT_BG_BIN = Path(__file__).resolve().parents[2] / "translation_data" / "mg_rslt_banner_bg.bin"
-_mg_rslt_bg_cache = None
-
-
-def _mg_rslt_bg():
-    global _mg_rslt_bg_cache
-    if _mg_rslt_bg_cache is None:
-        raw = _MG_RSLT_BG_BIN.read_bytes()
-        _mg_rslt_bg_cache = [[raw[y * 128 + x] for x in range(128)] for y in range(64)]
-    return _mg_rslt_bg_cache
+# JP glyph indices on the arrival banners (probed, tools/_idx_probe.py): fill 15
+# (white in EVERY ch7/ch8 theme palette), outline ramp 5 (theme mid) -> 3 (theme
+# dark), 1 = darkest rim, 7/9 = anti-alias between outline and interior. The
+# interior sunburst/lobes use 6/8/10..14; the oval ring uses 2/4/6. These chunks
+# are PALETTE-SWAPPED art (ch7 holds six theme palettes: red/green/yellow/pink/
+# blue/orange, ch8 a pale one) so the render must stay strictly index-faithful —
+# never bake colors picked under one palette (the old RGB-quantized bg bin did,
+# under the WRONG palette, and its idx-0 "black" outline was actually the
+# transparency key: see-through halos in-game).
+MG_RSLT_GLYPH_IDXS = {1, 3, 5, 7, 9, 15}
 
 
 def _render_mg_rslt_banner(tile_bytes, text):
-    """Render one 128x64 mg_rslt arrival banner: paint the shared clean background
-    (green oval frame + two-lobe sunburst, kanji removed — _mg_rslt_bg()), then
-    overlay the EN name in style C (white 15 fill + brown 1 inner + black 0 outer
-    outline) at the FIXED letter size MG_RSLT_BAN_SIZE so every banner matches.
-    Single names go on one line; multi-word ("HELP'S OVER!") wraps to two."""
+    """Render one 128x64 mg_rslt arrival banner index-faithfully: decode the
+    ORIGINAL tiles, wipe the JP glyph indices inside the text zone and inpaint
+    the hole from the nearest surrounding background pixels (BFS — the lobes
+    are near-flat so the seam is invisible), then overlay the EN name with the
+    ORIGINAL glyph indices (fill 15, outline 5 inner / 3 outer) at the FIXED
+    letter size MG_RSLT_BAN_SIZE so every banner matches and the game's
+    palette swapping recolors text and background together."""
+    from collections import deque
     W, H = 128, 64
-    px = [row[:] for row in _mg_rslt_bg()]
+    px = [[0] * W for _ in range(H)]
+    for spr in range(2):
+        for t in range(64):
+            ti = spr * 64 + t; tx = spr * 64 + (t % 8) * 8; ty = (t // 8) * 8
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    b = tile_bytes[ti * 32 + y * 4 + x // 2]
+                    px[ty + y][tx + x] = b & 0xF
+                    px[ty + y][tx + x + 1] = (b >> 4) & 0xF
+    # text zone = bbox of the JP fill (idx 15) padded 4px, clamped inside the
+    # oval ring so the ring (which shares no glyph indices anyway) stays intact
+    f15 = [(x, y) for y in range(H) for x in range(W) if px[y][x] == 15]
+    if f15:
+        zx0 = max(12, min(p[0] for p in f15) - 4)
+        zx1 = min(115, max(p[0] for p in f15) + 4)
+        zy0 = max(12, min(p[1] for p in f15) - 4)
+        zy1 = min(51, max(p[1] for p in f15) + 4)
+    else:
+        zx0, zx1, zy0, zy1 = 20, 108, 16, 48
+    wiped = [[False] * W for _ in range(H)]
+    for y in range(zy0, zy1 + 1):
+        for x in range(zx0, zx1 + 1):
+            if px[y][x] in MG_RSLT_GLYPH_IDXS:
+                wiped[y][x] = True
+    # dilate the wipe 2px (8-neighbourhood): the JP glyph anti-aliasing bleeds
+    # into background indices (6/8/10/13) which would survive as confetti
+    for _ in range(2):
+        grow = []
+        for y in range(zy0, zy1 + 1):
+            for x in range(zx0, zx1 + 1):
+                if wiped[y][x]:
+                    continue
+                for dy in (-1, 0, 1):
+                    for dx in (-1, 0, 1):
+                        ny, nx = y + dy, x + dx
+                        if 0 <= ny < H and 0 <= nx < W and wiped[ny][nx]:
+                            grow.append((y, x))
+                            break
+                    else:
+                        continue
+                    break
+        for y, x in grow:
+            wiped[y][x] = True
+    # multi-source BFS inpaint: every un-wiped pixel seeds its index outward
+    q = deque()
+    for y in range(H):
+        for x in range(W):
+            if wiped[y][x]:
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = x + dx, y + dy
+                if 0 <= nx < W and 0 <= ny < H and wiped[ny][nx]:
+                    q.append((x, y))
+                    break
+    while q:
+        x, y = q.popleft()
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nx, ny = x + dx, y + dy
+            if 0 <= nx < W and 0 <= ny < H and wiped[ny][nx]:
+                px[ny][nx] = px[y][x]
+                wiped[ny][nx] = False
+                q.append((nx, ny))
     f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, MG_RSLT_BAN_SIZE)
     d0 = ImageDraw.Draw(Image.new("L", (1, 1)))
     lines = text.split() if " " in text else [text]
@@ -3763,11 +3859,11 @@ def _render_mg_rslt_banner(tile_bytes, text):
         for y in range(H):
             for x in range(W):
                 if outer.getpixel((x, y)) > 128:
-                    px[y][x] = 0          # black outer outline
+                    px[y][x] = 3          # theme-dark outer outline
                 if inner.getpixel((x, y)) > 128:
-                    px[y][x] = 1          # brown inner outline
+                    px[y][x] = 5          # theme-mid inner outline
                 if fill.getpixel((x, y)) > 128:
-                    px[y][x] = 15         # white fill
+                    px[y][x] = 15         # white fill (white in every theme)
         cy += (b[3] - b[1]) + 2
     out = bytearray(len(tile_bytes))
     for spr in range(2):
@@ -4066,12 +4162,32 @@ def _render_endsel_card(tile_bytes, text):
     nzx = [x for y in range(128) for x in range(64) if P[y][x] != 0]
     design = "A" if (nzx and min(nzx) <= 1) else "B"
     mask, (mx0, mx1, my0, my1) = _endsel_mask(design)
-    # clear the text zone to SOLID BLACK (idx1); frame, inner border, dots and the
-    # speech bubble (all outside the mask) are preserved untouched.
+    # clear the text zone to the card's DOMINANT interior index (the diamond-
+    # texture base, themed by the live palettes ch36/ch44). A hardcoded index
+    # only looked right under the wrong preview palette: idx1 is a fixed brown
+    # in every theme. Excluding 0 (transparent key) and 15 (JP glyph fill),
+    # the mode of the original mask pixels is the texture base. Flattening the
+    # diamond texture here is an accepted tradeoff. Frame, inner border, dots
+    # and the speech bubble (all outside the mask) are preserved untouched.
+    in_cnt, tot_cnt = {}, {}
+    for y in range(128):
+        for x in range(64):
+            v = P[y][x]
+            tot_cnt[v] = tot_cnt.get(v, 0) + 1
+            if mask[y][x]:
+                in_cnt[v] = in_cnt.get(v, 0) + 1
+    # glyph indices (fill AND outline — outline differs per design: 2 on A,
+    # 3 on B) live almost exclusively inside the mask, while the texture base
+    # also covers the interior margins outside it. On text-dense cards the
+    # outline can outnumber the base (ch57), so an in-mask-only mode is wrong.
+    cands = {v: c for v, c in in_cnt.items()
+             if v not in (0, 15) and c < 0.9 * tot_cnt.get(v, 1)}
+    body = max(cands, key=cands.get) if cands else (
+        max((v for v in in_cnt if v != 0), key=in_cnt.get, default=1))
     for y in range(128):
         for x in range(64):
             if mask[y][x]:
-                P[y][x] = 1
+                P[y][x] = body
     draw = ImageDraw.Draw(Image.new("L", (1, 1)))
     mw, mh = (mx1 - mx0) - 2, (my1 - my0) - 6
     res = None
