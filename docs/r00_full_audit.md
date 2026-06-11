@@ -48,10 +48,20 @@ session as it-was-katsumata, never push, never stage `tools/_*`.
       (known-deferred class, now spanning market/shop/map); loc_com ch1 has residual JP
       tiles beyond the patched Back (screens user-confirmed in-game — likely unused states,
       LOW).
-- [ ] S5 — quality sweep batch C (minigame/end): mg1(96t) mg1_48+mg0_128 reverts
-      (byte-identical assert) mg0 mg4 mg_rslt endsel scenario_chr.
-- [ ] S6 — fix wave (work findings register by severity; gates: qa floor + button-critic).
-- [ ] S7 — final rebuild + testing-checklist update + user single-boot pass.
+- [x] S5 — quality sweep batch C (2026-06-10): all swept. REVERTS VERIFIED byte-identical
+      (mg0_128 ch11/13/15/17, mg1_48 ch6-15, mg_rslt ch2). Labels clean: mg1 96t sample,
+      scenario_chr sample, mg0 cards/sevens, mg4 banners, endsel both (the palette-pass
+      renders stand). Big-sheet checks: mg0 ch1 = card deck art ✓, mg4 ch0/ch2 = game
+      art (+native "miss") ✓, endsel ch0 = small art ✓. NEW: FIND-005 (mg_rslt result
+      title cards 成功/時間切れ untranslated — biggest find of the campaign), FIND-006
+      (mg1 ch1 board sheet JP message text).
+- [ ] S6 — fix wave: **BLOCKED on user ratification** — zero BAD-render findings exist;
+      every FIND is an untranslated-JP scope decision (translate / leave / defer) that is
+      the user's call per the campaign rules. Once ratified: fixes use index-faithful
+      method + qa floor + button-critic; FIND-005 needs layout verification first
+      (Ghidra static, or the final-boot OAM capture — same blocker that reverted ch2).
+- [ ] S7 — final rebuild + user single-boot pass (after S6). Testing-checklist additions
+      prepared in r00_translation_progress.md.
 
 ## Coverage map (32 R00 files)
 
@@ -120,6 +130,17 @@ cosmetic) | evidence | proposed fix`
   qa/audit_sweep/st2/st2_p001.png | candidate translate; visible on the name-input screen
   the user already verified, so the prompts may be drawn from elsewhere — verify usage
   first — user call
+- FIND-005 | mg_rslt.R00 ch0 (208t 成功 Success + gold bonus rows) + ch4 (256t 時間切れ
+  Time's Up) | untranslated-JP (the minigame RESULT TITLE CARDS — most-visible JP left in
+  the minigame flow; same class as ch2 失敗 Failure which is deliberately reverted-JP
+  pending layout capture; neither ch0 nor ch4 appears in any labels TSV) |
+  qa/audit_sweep/mg_rslt/mg_rslt_p000.png | strong translate candidate; REQUIRES sprite
+  layout verification first (Ghidra or final-boot OAM — the exact blocker that reverted
+  ch2) — user call
+- FIND-006 | mg1.R00 ch1 (846t board sheet; ch3 likely same class) | untranslated-JP
+  (Sevens board furniture: dense JP message/help strings; card labels themselves are all
+  EN ✓) | qa/audit_sweep/mg1/mg1_p000.png | candidate translate; needs usage check (which
+  screens show these strings) — user call
 
 ## Tooling (all gitignored under tools/_)
 - `_audit_sweep.py` — universal orig-vs-v4 chunk sweep: own-ANCL palette resolution
@@ -135,6 +156,11 @@ cosmetic) | evidence | proposed fix`
 - Gates for the fix wave (unmodified): `tools/qa_button_render.py` + button-critic.
 
 ## Log (newest first)
+- **2026-06-10 S5:** batch C swept; all 3 reverts byte-identical-verified; FIND-005
+  (mg_rslt Success/Time's Up title cards) + FIND-006 (mg1 board JP strings) registered.
+  **Quality half of the campaign is CLOSED: zero bad EN renders found anywhere.** All
+  remaining findings are coverage (untranslated-JP) scope decisions awaiting the user.
+- **2026-06-10 S4:** batch B swept; gate-not-applicable note; shop money-furniture class.
 - **2026-06-10 S3:** batch A swept (14 files, ~95 pages in qa/audit_sweep/). Sweep tool
   now diffs RAW chunks (album/option were silent before — both render correctly). Zero
   BAD-render findings; two new untranslated-JP findings (FIND-003 note_chr char-info

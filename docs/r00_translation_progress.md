@@ -287,3 +287,12 @@ When testing the patched ROM:
 - [x] Flea market: Back/Open Shop buttons (market) — reworked on the OAM-proven 8+4+1 pills, user confirmed in-game 2026-06-09; 所持金→Money still DEFERRED, needs save-state-1 (Phase 4B T1)
 - [ ] Item list: Back button (item_list)
 - [ ] No freezes during screen transitions
+
+Full-audit campaign additions (2026-06-10, see docs/r00_full_audit.md findings register —
+ratify translate/leave for each):
+- [ ] FIND-001 sn_bg in-world JP signage (recommend leave)
+- [ ] FIND-002 mg3 ch3 minigame UI sheet JP strings
+- [ ] FIND-003 note_chr Character-Info page JP labels
+- [ ] FIND-004 st2 ch3 name-entry JP prompts (verify on name-input screen)
+- [ ] FIND-005 mg_rslt 成功 Success / 時間切れ Time's Up result title cards (needs OAM/layout capture on the result screens — same as the reverted 失敗 ch2)
+- [ ] FIND-006 mg1 Sevens board JP message strings (verify which screens show them)
