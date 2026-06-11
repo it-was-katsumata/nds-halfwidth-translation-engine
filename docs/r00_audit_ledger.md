@@ -11,8 +11,11 @@ or `BAD`. Only `BAD` rows get fixed (Phase 4), conservatively.
 
 > **Full-audit campaign (2026-06-10 →):** a multi-session completeness + quality sweep of
 > ALL 32 R00 files is tracked in `docs/r00_full_audit.md` (coverage map incl. the 7
-> never-touched files, findings register, session log). Rows here gain `sweep✓(date)`
-> annotations as their files pass that campaign's sweep.
+> never-touched files, findings register, session log).
+> **Sweep result 2026-06-10: EVERY row below = sweep✓** — all translated chunks rendered
+> orig-vs-v4 under their groups' own palettes, zero bad EN renders found; the 3 reverts
+> verified byte-identical. The campaign's open items are coverage findings (untranslated
+> JP) only — FIND-001..006 in the tracker, awaiting user ratification.
 
 ## Method legend
 - **OLD-shared** — generic `patch_r00_with_table()` on a **non-96t** chunk → per-pixel

@@ -58,8 +58,19 @@ session as it-was-katsumata, never push, never stage `tools/_*`.
 - [ ] S6 — fix wave: **BLOCKED on user ratification** — zero BAD-render findings exist;
       every FIND is an untranslated-JP scope decision (translate / leave / defer) that is
       the user's call per the campaign rules. Once ratified: fixes use index-faithful
-      method + qa floor + button-critic; FIND-005 needs layout verification first
-      (Ghidra static, or the final-boot OAM capture — same blocker that reverted ch2).
+      method + qa floor + button-critic.
+      **S6-prep done (2026-06-10, no emulator needed):**
+      - FIND-005 LAYOUTS VERIFIED by render coherence (tools/_mgrslt_titlecard_probe.py →
+        qa/audit_sweep/mg_rslt/titlecard_layouts.png): ch2 失敗 = standard 2×(8×8) 128×64,
+        ch4 時間切れ = standard 4×(8×8) 256×64, ch0 成功 = two 8×8 kanji sprites + 80t gold
+        bonus strip. The "unconfirmed layout" blocker that reverted ch2 is RESOLVED — all
+        three title cards are translate-ready.
+      - FIND-004 usage CONFIRMED on-screen: C:/BizHawk-mcp/dumps/v_nameinput.png shows
+        苗字を入力してください live on the name-input screen (st2 ch3 sheet).
+      - FIND-003 usage CONFIRMED: nana_profile.png shows JP page furniture (name header,
+        ページ counter; bio prose may be script-side, out of graphics scope).
+      - FIND-006 usage CONFIRMED: sevens_live.png shows the JP opponent plates
+        (レイラ/シン/淳子 + のこり/パス counters) on the live Sevens board.
 - [ ] S7 — final rebuild + user single-boot pass (after S6). Testing-checklist additions
       prepared in r00_translation_progress.md.
 
@@ -156,6 +167,10 @@ cosmetic) | evidence | proposed fix`
 - Gates for the fix wave (unmodified): `tools/qa_button_render.py` + button-critic.
 
 ## Log (newest first)
+- **2026-06-10 S6-prep:** all verification legwork done without the emulator. Title-card
+  layouts solved statically (ch2's revert blocker gone); FIND-003/004/006 usage confirmed
+  against existing in-game dumps; ledger banner updated (all rows sweep✓). S6 fixes remain
+  gated on per-finding translate/leave ratification.
 - **2026-06-10 S5:** batch C swept; all 3 reverts byte-identical-verified; FIND-005
   (mg_rslt Success/Time's Up title cards) + FIND-006 (mg1 board JP strings) registered.
   **Quality half of the campaign is CLOSED: zero bad EN renders found anywhere.** All
