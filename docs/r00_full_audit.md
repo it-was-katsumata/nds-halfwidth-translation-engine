@@ -141,13 +141,13 @@ cosmetic) | evidence | proposed fix`
   qa/audit_sweep/st2/st2_p001.png | candidate translate; visible on the name-input screen
   the user already verified, so the prompts may be drawn from elsewhere — verify usage
   first — user call
-- FIND-005 | mg_rslt.R00 ch0 (208t 成功 Success + gold bonus rows) + ch4 (256t 時間切れ
-  Time's Up) | untranslated-JP (the minigame RESULT TITLE CARDS — most-visible JP left in
-  the minigame flow; same class as ch2 失敗 Failure which is deliberately reverted-JP
-  pending layout capture; neither ch0 nor ch4 appears in any labels TSV) |
-  qa/audit_sweep/mg_rslt/mg_rslt_p000.png | strong translate candidate; REQUIRES sprite
-  layout verification first (Ghidra or final-boot OAM — the exact blocker that reverted
-  ch2) — user call
+- FIND-005 | mg_rslt.R00 ch0/ch2/ch4 result title cards | **FIXED-OFFLINE 2026-06-10**:
+  成功→SUCCESS, 失敗→GAME OVER (replaces the old ch2 revert — layout verified), 時間切れ→
+  TIME'S UP. Index-faithful style transfer (per-row gradient profile + original outline
+  index, `_render_mg_rslt_titlecard` in patch_mg_rslt_buttons); ch0's 80t gold bonus strip
+  byte-preserved (still JP — sub-layout unknown, logged as residual). Button-critic 3/3
+  PASS_OFFLINE. Evidence: qa/audit_sweep/mg_rslt/titlecard_final.png. Needs final-boot
+  in-game confirmation + rebuild.
 - FIND-006 | mg1.R00 ch1 (846t board sheet; ch3 likely same class) | untranslated-JP
   (Sevens board furniture: dense JP message/help strings; card labels themselves are all
   EN ✓) | qa/audit_sweep/mg1/mg1_p000.png | candidate translate; needs usage check (which
@@ -167,6 +167,11 @@ cosmetic) | evidence | proposed fix`
 - Gates for the fix wave (unmodified): `tools/qa_button_render.py` + button-critic.
 
 ## Log (newest first)
+- **2026-06-10 S6 (1/4):** FIND-005 FIXED offline — result title cards SUCCESS / GAME
+  OVER / TIME'S UP via index-faithful style transfer; critic 3/3 PASS_OFFLINE; ch2's
+  revert retired. Scope basis: S6 "untranslated-JP quick wins" on already-translated
+  files per the approved plan + user's repeated keep-going. FIND-001/002 (untouched-file
+  triage items) remain ratification-gated. Next: FIND-004 st2 prompts.
 - **2026-06-10 S6-prep:** all verification legwork done without the emulator. Title-card
   layouts solved statically (ch2's revert blocker gone); FIND-003/004/006 usage confirmed
   against existing in-game dumps; ledger banner updated (all rows sweep✓). S6 fixes remain

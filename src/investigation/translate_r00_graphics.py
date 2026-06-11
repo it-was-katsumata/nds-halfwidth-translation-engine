@@ -3767,6 +3767,108 @@ MG_RSLT_BAN_SIZE = 16    # fixed letter size: TAKUMI! (longest single name) = id
 # transparency key: see-through halos in-game).
 MG_RSLT_GLYPH_IDXS = {1, 3, 5, 7, 9, 15}
 
+# mg_rslt result TITLE CARDS (full-audit FIND-005, 2026-06-10): ch0 成功 (208t:
+# two 8x8 kanji sprites + an 80t gold bonus strip that stays untouched), ch2
+# 失敗 (128t = 2x(8x8); was reverted-JP while its layout was unconfirmed — the
+# layout is now verified by render coherence, tools/_mgrslt_titlecard_probe.py),
+# ch4 時間切れ (256t = 4x(8x8)). Full-bleed stylized kanji on transparent idx0:
+# vertical-gradient fill + outline ring. The EN render probes the ORIGINAL's
+# per-row fill-index profile and outline index and reuses them (index-faithful,
+# so the cards' palettes/fades keep working).
+MG_RSLT_TITLECARD = {0: ("SUCCESS", 2), 2: ("GAME OVER", 2), 4: ("TIME'S UP", 4)}
+
+
+def _render_mg_rslt_titlecard(tile_bytes, text, n_spr):
+    """Replace the kanji area (first n_spr 8x8 sprites) of a result title card
+    with EN text styled from the original: per-row gradient fill profile
+    (stretched onto each rendered line) + the original outline index."""
+    from collections import Counter
+    W, H = n_spr * 64, 64
+    px = [[0] * W for _ in range(H)]
+    for s in range(n_spr):
+        for t in range(64):
+            ti = s * 64 + t
+            tx = s * 64 + (t % 8) * 8; ty = (t // 8) * 8
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    b = tile_bytes[ti * 32 + y * 4 + x // 2]
+                    px[ty + y][tx + x] = b & 0xF
+                    px[ty + y][tx + x + 1] = (b >> 4) & 0xF
+    # style probe: outline = dominant index adjacent to transparent; fill
+    # profile = per-row dominant interior index over the glyph's y-extent
+    edge = Counter()
+    inner = [Counter() for _ in range(H)]
+    glob = Counter()
+    for y in range(H):
+        for x in range(W):
+            v = px[y][x]
+            if v == 0:
+                continue
+            glob[v] += 1
+            near0 = any(px[ny][nx] == 0
+                        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))
+                        if 0 <= nx < W and 0 <= ny < H)
+            if near0:
+                edge[v] += 1
+            else:
+                inner[y][v] += 1
+    outline = edge.most_common(1)[0][0] if edge else 1
+    ys = [y for y in range(H) if inner[y]]
+    oy0, oy1 = (min(ys), max(ys)) if ys else (0, H - 1)
+    fill = []
+    last = glob.most_common(1)[0][0]
+    for y in range(oy0, oy1 + 1):
+        cands = [(v, c) for v, c in inner[y].items() if v != outline]
+        if cands:
+            last = max(cands, key=lambda t: t[1])[0]
+        fill.append(last)
+    np_ = len(fill)
+    # erase the kanji area and render EN
+    px = [[0] * W for _ in range(H)]
+    d0 = ImageDraw.Draw(Image.new("L", (1, 1)))
+    lines = text.split() if (W <= 128 and " " in text) else [text]
+    best = None
+    for size in range(52, 9, -1):
+        f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, size)
+        dims = [d0.textbbox((0, 0), ln, font=f, stroke_width=2) for ln in lines]
+        wmax = max(b[2] - b[0] for b in dims)
+        htot = sum(b[3] - b[1] for b in dims) + (len(lines) - 1) * 2
+        if wmax <= W - 6 and htot <= H - 4:
+            best = (f, dims, htot)
+            break
+    f, dims, htot = best
+    cy = (H - htot) // 2
+    for li, ln in enumerate(lines):
+        b = dims[li]
+        lx = (W - (b[2] - b[0])) // 2 - b[0]
+        ly = cy - b[1]
+        om = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(om).text((lx, ly), ln, fill=255, font=f,
+                                stroke_width=2, stroke_fill=255)
+        fm = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(fm).text((lx, ly), ln, fill=255, font=f)
+        ly0 = cy
+        span = max(b[3] - b[1], 1)
+        for y in range(H):
+            for x in range(W):
+                if om.getpixel((x, y)) > 128:
+                    px[y][x] = outline
+                if fm.getpixel((x, y)) > 128:
+                    t = min(max((y - ly0) / span, 0.0), 1.0)
+                    px[y][x] = fill[min(int(t * (np_ - 1)), np_ - 1)]
+        cy += (b[3] - b[1]) + 2
+    out = bytearray(tile_bytes)
+    for s in range(n_spr):
+        for t in range(64):
+            ti = s * 64 + t
+            tx = s * 64 + (t % 8) * 8; ty = (t // 8) * 8
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    lo = px[ty + y][tx + x] & 0xF
+                    hi = px[ty + y][tx + x + 1] & 0xF
+                    out[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+    return bytes(out)
+
 
 def _render_mg_rslt_banner(tile_bytes, text):
     """Render one 128x64 mg_rslt arrival banner index-faithfully: decode the
@@ -4038,17 +4140,18 @@ def _render_mg_rslt_effect(tile_bytes, text):
 
 def patch_mg_rslt_buttons(rom, arm9, orig_rom):
     """Custom-render every mg_rslt.R00 chunk the generic passes mishandle:
-    chunk 6 (Continue/Quit), chunks 9-18 (arrival banners), chunks 20-27
-    (effect banners), and revert chunk 2.
+    chunks 0/2/4 (result title cards), chunk 6 (Continue/Quit), chunks 9-18
+    (arrival banners) and chunks 20-27 (effect banners).
 
     Chunk 6 is NOT a single label: it is two stacked 128x32 buttons,
     Ⓑ続ける (Continue, tiles 0-63) and 終了Ⓐ (Quit, tiles 64-127).  The
     generic renderer centres one label across a 128x64 canvas and destroys
     both.  Here we re-render English onto the ORIGINAL clean tiles, keeping
-    the [A]/[B] icons.  Chunk 2 (ゲーム敗北 title) has an unconfirmed sprite
-    layout, so we revert it to the original Japanese to remove its
-    corruption pending an in-game capture.  Must run AFTER the mg_rslt_128
-    pass so it overwrites that pass's output.
+    the [A]/[B] icons.  Chunk 2 was once reverted-JP because its sprite
+    layout was unconfirmed; the 2026-06-10 audit verified all three title
+    cards' layouts by render coherence, so 成功/失敗/時間切れ now become
+    SUCCESS / GAME OVER / TIME'S UP.  Must run AFTER the mg_rslt_128 pass so
+    it overwrites that pass's output.
     """
     MG_RSLT_TABLE = 0x020EAB50
     MG_RSLT_ENTRIES = 37
@@ -4066,11 +4169,14 @@ def patch_mg_rslt_buttons(rom, arm9, orig_rom):
     _render_mg128_button(tb6, 64, "Quit", 16, 91, 18, 89, 14)
     new6 = compress_with_header(dec6[:8] + bytes(tb6))
 
-    # Chunk 2 — revert to the original compressed bytes (un-corrupt).
-    o2, s2 = read_chunk_entry(orig_arm9, MG_RSLT_TABLE, 2)
-    new2 = orig_data[o2:o2 + s2]
-
-    replace = {2: new2, 6: new6}
+    # Chunks 0/2/4 — result title cards 成功/失敗/時間切れ -> EN (FIND-005;
+    # layouts verified by render coherence, which retired ch2's old revert).
+    replace = {6: new6}
+    for ci, (tc_text, tc_spr) in MG_RSLT_TITLECARD.items():
+        oc, sc = read_chunk_entry(orig_arm9, MG_RSLT_TABLE, ci)
+        decc, _ = decode_lzss_blob(orig_data[oc:oc + sc])
+        new_tiles = _render_mg_rslt_titlecard(bytearray(decc[8:]), tc_text, tc_spr)
+        replace[ci] = compress_with_header(decc[:8] + bytes(new_tiles))
 
     # Chunks 9-18 — arrival banners ("Xが来た!" + お手伝い終了): keep the green
     # oval + yellow interior, wipe the katakana, overlay English. Rendered from
@@ -4107,9 +4213,9 @@ def patch_mg_rslt_buttons(rom, arm9, orig_rom):
         new_size = len(replace[i]) if i in replace else s
         write_chunk_entry(arm9, MG_RSLT_TABLE, i, new_offsets[i], new_size)
     rom.setFileByName("bmp/mg_rslt.R00", bytes(new_data))
-    print("  mg_rslt: chunk6 Continue/Quit + chunks9-18 arrival banners "
-          "+ chunks20-27 effect banners custom-rendered; "
-          "chunk2 (Game Over) reverted to JP")
+    print("  mg_rslt: chunks0/2/4 title cards (SUCCESS/GAME OVER/TIME'S UP) "
+          "+ chunk6 Continue/Quit + chunks9-18 arrival banners "
+          "+ chunks20-27 effect banners custom-rendered")
 
 
 # mg4.R00 topic/instruction banners (chunks 101-109): 256t = 4 sprites of 8x8 =
