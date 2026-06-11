@@ -138,9 +138,12 @@ cosmetic) | evidence | proposed fix`
   render to read the labels — user call
 - FIND-004 | st2.R00 ch3 (540t, byte-identical) | untranslated-JP (name-entry screen
   prompt text sheet — multiple 入力/名前 prompt variants) |
-  qa/audit_sweep/st2/st2_p001.png | candidate translate; visible on the name-input screen
-  the user already verified, so the prompts may be drawn from elsewhere — verify usage
-  first — user call
+  qa/audit_sweep/st2/st2_p001.png | usage CONFIRMED on-screen (v_nameinput.png).
+  **S6 analysis (2026-06-10):** prompts identified (苗字/名前/あだ名 + 入力してください
+  variants); ink idx {1,2,3}, 42 ink-tile runs mapped (tools/_st2_prompt_strips.py) but
+  NO plain grid width reassembles the lines — the sheet is TILEMAP-ARRANGED (st2 ch0
+  OTHER chunk likely holds the screen map). Next step: ASCR-map decoder, which also
+  unlocks FIND-003 (note_chr) and FIND-006 (mg1 board) — same screen-furniture class.
 - FIND-005 | mg_rslt.R00 ch0/ch2/ch4 result title cards | **FIXED-OFFLINE 2026-06-10**:
   成功→SUCCESS, 失敗→GAME OVER (replaces the old ch2 revert — layout verified), 時間切れ→
   TIME'S UP. Index-faithful style transfer (per-row gradient profile + original outline
@@ -167,6 +170,9 @@ cosmetic) | evidence | proposed fix`
 - Gates for the fix wave (unmodified): `tools/qa_button_render.py` + button-critic.
 
 ## Log (newest first)
+- **2026-06-10 S6 (2/4, in progress):** FIND-004 analysis: prompt texts identified +
+  ink runs mapped, but the sheet needs its tilemap (ch0) to reassemble — building an
+  ASCR-map decoder is the next unit of work and unlocks FIND-003/004/006 together.
 - **2026-06-10 S6 (1/4):** FIND-005 FIXED offline — result title cards SUCCESS / GAME
   OVER / TIME'S UP via index-faithful style transfer; critic 3/3 PASS_OFFLINE; ch2's
   revert retired. Scope basis: S6 "untranslated-JP quick wins" on already-translated
