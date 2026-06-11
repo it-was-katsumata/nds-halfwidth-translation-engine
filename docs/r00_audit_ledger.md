@@ -9,6 +9,11 @@ Plan: `~/.claude/plans/abstract-doodling-token.md`. Prose tracker:
 Status flips each session. `offline_qa` starts `unaudited`; Phase 2/3 set it to `pass`
 or `BAD`. Only `BAD` rows get fixed (Phase 4), conservatively.
 
+> **Full-audit campaign (2026-06-10 →):** a multi-session completeness + quality sweep of
+> ALL 32 R00 files is tracked in `docs/r00_full_audit.md` (coverage map incl. the 7
+> never-touched files, findings register, session log). Rows here gain `sweep✓(date)`
+> annotations as their files pass that campaign's sweep.
+
 ## Method legend
 - **OLD-shared** — generic `patch_r00_with_table()` on a **non-96t** chunk → per-pixel
   `shared_bg` modal (can leave AA-halo / flattened stripe; garbles multi-element sheets).
