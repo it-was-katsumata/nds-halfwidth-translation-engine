@@ -294,5 +294,6 @@ ratify translate/leave for each):
 - [ ] FIND-002 mg3 ch3 minigame UI sheet JP strings
 - [ ] FIND-003 note_chr Character-Info page JP labels
 - [ ] FIND-004 st2 ch3 name-entry JP prompts (verify on name-input screen)
-- [ ] FIND-005 mg_rslt 成功 Success / 時間切れ Time's Up result title cards (needs OAM/layout capture on the result screens — same as the reverted 失敗 ch2)
-- [ ] FIND-006 mg1 Sevens board JP message strings (verify which screens show them)
+- [ ] FIND-005 result title cards now ENGLISH: verify SUCCESS / GAME OVER / TIME'S UP on the minigame result screens (translated 2026-06-10, critic-passed offline, in v4)
+- [ ] FIND-006 mg1 Sevens board JP plates (レイラ/シン/淳子, のこり/パス) — capture a BG-layer dump on the Sevens board during the boot
+- [ ] During the boot, also capture BG dumps on the name-input screen (FIND-004) and a Character-Info profile page (FIND-003) — these unlock the parked screen-furniture fixes

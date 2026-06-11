@@ -71,8 +71,12 @@ session as it-was-katsumata, never push, never stage `tools/_*`.
         ページ counter; bio prose may be script-side, out of graphics scope).
       - FIND-006 usage CONFIRMED: sevens_live.png shows the JP opponent plates
         (レイラ/シン/淳子 + のこり/パス counters) on the live Sevens board.
-- [ ] S7 — final rebuild + user single-boot pass (after S6). Testing-checklist additions
-      prepared in r00_translation_progress.md.
+- [~] S7 — v4 REBUILT 2026-06-10 (40,031,944 B, close→patch→reload done) including the
+      FIND-005 title cards. Remaining: the user's single-boot pass. During that boot,
+      capture BG-layer dumps on three screens to unlock the parked finds (the game's own
+      tilemaps give the arrangement the type-3 container hides): name-input screen
+      (FIND-004), notebook Character-Info profile page (FIND-003), Sevens board
+      (FIND-006). Fixes then land offline + one final rebuild.
 
 ## Coverage map (32 R00 files)
 
