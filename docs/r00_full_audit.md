@@ -24,9 +24,17 @@ session as it-was-katsumata, never push, never stage `tools/_*`.
       Triage table below; FIND-001/002 registered. Caveats (all LOW): item renders dark
       (palette-variant pick), Flash_data type3/0x2001 anim cells unrendered, logo tiny grid
       inconclusive.
-- [ ] S3 — quality sweep batch A (system/small): title st1 st2 st3 schedule market mg_sel
-      option album sound(back) item_list note_chr map(ch5) osyare. Extra rigor: static
-      layout analysis for mg_sel ch1 Back/Play + st1 labels (naive-method class).
+- [x] S3 — quality sweep batch A (2026-06-10): all 14 files swept (sweep tool upgraded to
+      diff+render RAW chunks — album ch0 / option ch1 were invisible to the ANCG-only diff).
+      PASS: title (menu + Back clean), st2 ch1, schedule (ch4 Back/OK; ch1 = known-deferred
+      moods), market, option ch1 (Cancel/Save), album ch0 (Back), sound (untouched chunks
+      are NATIVE EN "Now Playing"/"melody NN" — the 25-skip is correct), st3 (changed =
+      hardware-verified dialogs/sysmenu; identical ch9-25 = face icons, no text), item_list
+      (224 identical chunks = 32t item icons, no text), map (labels clean; ch3 = deferred
+      Month sheet), note_chr Back, osyare (259 identical = clothing thumbnails). mg_sel +
+      st1: fallback-grid render inconclusive for layout, but BOTH have explicit user
+      in-game confirmation (2026-06-10: "character-creation labels are fine. Extras is
+      also fine") — naive-method risk accepted on that evidence. NEW: FIND-003, FIND-004.
 - [ ] S4 — quality sweep batch B (bulk templates): shop loc_com job note st0 sound map(64t)
       + programmatic qa_button_render.measure() batch over every translated chunk.
 - [ ] S5 — quality sweep batch C (minigame/end): mg1(96t) mg1_48+mg0_128 reverts
@@ -92,6 +100,15 @@ cosmetic) | evidence | proposed fix`
   digit sets, "HIT?!" — beyond the ratified onomatopoeia-icon skip; ch1 sheet is already
   EN "TIME"/"miss") | qa/audit_sweep/mg3/triage_p001.png | candidate translate in fix wave;
   needs usage/layout check first — user call
+- FIND-003 | note_chr.R00 ch1 (182t) | untranslated-JP (Character Info notebook page
+  furniture: vertical JP columns + stat-label glyphs; only the shared Back was patched) |
+  qa/audit_sweep/note_chr/note_chr_p000.png | candidate translate; needs proper layout
+  render to read the labels — user call
+- FIND-004 | st2.R00 ch3 (540t, byte-identical) | untranslated-JP (name-entry screen
+  prompt text sheet — multiple 入力/名前 prompt variants) |
+  qa/audit_sweep/st2/st2_p001.png | candidate translate; visible on the name-input screen
+  the user already verified, so the prompts may be drawn from elsewhere — verify usage
+  first — user call
 
 ## Tooling (all gitignored under tools/_)
 - `_audit_sweep.py` — universal orig-vs-v4 chunk sweep: own-ANCL palette resolution
@@ -107,6 +124,11 @@ cosmetic) | evidence | proposed fix`
 - Gates for the fix wave (unmodified): `tools/qa_button_render.py` + button-critic.
 
 ## Log (newest first)
+- **2026-06-10 S3:** batch A swept (14 files, ~95 pages in qa/audit_sweep/). Sweep tool
+  now diffs RAW chunks (album/option were silent before — both render correctly). Zero
+  BAD-render findings; two new untranslated-JP findings (FIND-003 note_chr char-info
+  labels, FIND-004 st2 name-entry prompts). Known-deferred items confirmed visible where
+  expected (market ch2, schedule moods, map Month sheet).
 - **2026-06-10 S2:** untouched-file triage done. Compound formats solved for rendering
   (tools/_compound_probe.py, _compound_render_trial.py, _snbg_struct_probe.py,
   _untouched_atlas.py). 7 files triaged: 5 clean (chara/item/Flash_data/logo/touch),
