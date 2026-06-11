@@ -99,7 +99,7 @@ validating against a known-short list.
 | mg1.R00 | 455+10 | 133 | 0 | 0x020E0434 (606) | patch_r00_with_table | mg1_labels/48_labels.tsv |
 | mg4.R00 | 9 (256t) | 0 | 0 | 0x020EB244 (110) | patch_r00_with_table | mg4_256_labels.tsv |
 | endsel.R00 | 31+31 | 2 | 0 | 0x020EBB9C (69) | patch_r00_with_table | endsel_256/128_labels.tsv |
-| mg_rslt.R00 | 8+10 | 0 | 10 | 0x020EAB50 (37) | patch_r00_with_table | mg_rslt_96/128_labels.tsv |
+| mg_rslt.R00 | 8+10 | 0 | 10 | 0x020EAB50 (37) | patch_mg_rslt_buttons (custom, overwrites the generic passes for ch6/9-18/20-27) | mg_rslt_96/128_labels.tsv |
 | title.R00 | 7 | 0 | 0 | 0x02079648 (4) | patch_title | (hardcoded) |
 | st3.R00 sysmenu | 4 | 0 | 0 | 0x020E97E4 (63) | patch_st3_sysmenu | (hardcoded) |
 
@@ -279,11 +279,11 @@ When testing the patched ROM:
 - [ ] Map: location names in English, venue names preserved (map)
 - [ ] Card game (Sevens): card labels in English; Round headers kept JP (mg1_48 reverted, Phase 4B)
 - [ ] Minigame 0: PASS/GIVE UP/DONE card in English (mg0_64); 1st-4th rankings kept JP (mg0_128 reverted, Phase 4B)
-- [ ] Minigame results: NANA!…HELP'S OVER! arrival banners in English (mg_rslt_128 ch9-18, Phase 4B)
+- [ ] Minigame results: NANA!…HELP'S OVER! arrival banners in English (mg_rslt_128 ch9-18, Phase 4B; reworked index-faithful 2026-06-10 — outline now theme-colors)
 - [ ] Minigame topics: Topic cards in English (mg4_256, Phase 4B)
-- [ ] End selection: narration banners (endsel_256) + choice cards (endsel_128) in English (Phase 4B)
-- [ ] Minigame results: Continue/Quit + power-up effect banners (mg_rslt ch6 / mg_rslt_96)
+- [ ] End selection: narration banners (endsel_256) + choice cards (endsel_128) in English (Phase 4B; cards re-themed 2026-06-10 — body color follows the live palette)
+- [ ] Minigame results: Continue/Quit + power-up effect banners (mg_rslt ch6 / mg_rslt_96; effects reworked from template junk to original gold art 2026-06-10)
 - [ ] Schedule screen: Back/OK buttons (schedule)
-- [ ] Flea market: Back/Open Shop buttons (market); 所持金→Money DEFERRED, needs save-state-1 (Phase 4B T1)
+- [x] Flea market: Back/Open Shop buttons (market) — reworked on the OAM-proven 8+4+1 pills, user confirmed in-game 2026-06-09; 所持金→Money still DEFERRED, needs save-state-1 (Phase 4B T1)
 - [ ] Item list: Back button (item_list)
 - [ ] No freezes during screen transitions

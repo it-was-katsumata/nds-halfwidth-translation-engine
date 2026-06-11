@@ -3877,8 +3877,169 @@ def _render_mg_rslt_banner(tile_bytes, text):
     return bytes(out)
 
 
+# mg_rslt effect banners (chunks 20-27): 96t = 3 sprites of 8x4 = 192x32 gold
+# pill with a horizontal gradient + shine bands and white JP text with an
+# orange outline. ch19 is their ANCL: pal0 = live gold, pal1 = darker variant,
+# pals 2-15 = near-black ramps (the popup's fade animation), so the render
+# must stay index-faithful or the fade flashes garbage. Probed indices
+# (tools/_idx_probe96.py): glyph outline core 2/3 (text-exclusive), AA 5/6,
+# fill 15 (shared with the gradient's brightest band — wiped pixels heal by
+# BFS because the bands run horizontally past the text on both sides).
+# idx 0 = transparency key, 1 = outer rim, 4 = pill border, 7-15 = gradient.
+MG_RSLT_EFFECT_GLYPH_IDXS = {2, 3, 5, 6, 15}
+MG_RSLT_EFFECT_SIZE = 15
+# The pill interior gradient indices ordered by luminance under ch19 pal0
+# (tools/_idx_probe96.py). Inpainted row gaps interpolate along this ramp so
+# bands fade into each other like the original instead of running flat.
+MG_RSLT_EFFECT_RAMP = (7, 9, 8, 10, 11, 12, 13, 14, 15)
+
+
+def _render_mg_rslt_effect(tile_bytes, text):
+    """Render one 192x32 mg_rslt effect banner index-faithfully: decode the
+    ORIGINAL tiles, wipe the JP glyph indices (dilated 2px for anti-alias
+    bleed) inside the text zone, BFS-inpaint the hole from the surrounding
+    gradient, then overlay the EN label with the ORIGINAL glyph indices
+    (fill 15, outline 5 inner / 2 outer) centered on one line."""
+    from collections import deque
+    W, H = 192, 32
+    px = [[0] * W for _ in range(H)]
+    for s in range(3):
+        for t in range(32):
+            ti = s * 32 + t; tx = s * 64 + (t % 8) * 8; ty = (t // 8) * 8
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    b = tile_bytes[ti * 32 + y * 4 + x // 2]
+                    px[ty + y][tx + x] = b & 0xF
+                    px[ty + y][tx + x + 1] = (b >> 4) & 0xF
+    # text zone = bbox of the text-exclusive outline core (idx 2/3) padded 4px,
+    # clamped inside the pill so the rim/border are untouched
+    core = [(x, y) for y in range(H) for x in range(W) if px[y][x] in (2, 3)]
+    if core:
+        zx0 = max(6, min(p[0] for p in core) - 4)
+        zx1 = min(185, max(p[0] for p in core) + 4)
+        zy0 = max(4, min(p[1] for p in core) - 4)
+        zy1 = min(27, max(p[1] for p in core) + 4)
+    else:
+        zx0, zx1, zy0, zy1 = 28, 168, 6, 26
+    wiped = [[False] * W for _ in range(H)]
+    for y in range(zy0, zy1 + 1):
+        for x in range(zx0, zx1 + 1):
+            if px[y][x] in MG_RSLT_EFFECT_GLYPH_IDXS:
+                wiped[y][x] = True
+    for _ in range(2):
+        grow = []
+        for y in range(zy0, zy1 + 1):
+            for x in range(zx0, zx1 + 1):
+                if wiped[y][x]:
+                    continue
+                for dy in (-1, 0, 1):
+                    for dx in (-1, 0, 1):
+                        ny, nx = y + dy, x + dx
+                        if 0 <= ny < H and 0 <= nx < W and wiped[ny][nx]:
+                            grow.append((y, x))
+                            break
+                    else:
+                        continue
+                    break
+        for y, x in grow:
+            wiped[y][x] = True
+    # ROW-WISE inpaint: the background is horizontal gradient bands that run
+    # the full pill width, so each wiped run is rebuilt from its own row's
+    # endpoints. Copying the nearest seed left flat over-long lines with a
+    # hard seam mid-gap; instead, when both endpoints sit on the gradient
+    # ramp, INTERPOLATE between their ramp positions across the gap with a
+    # 2-phase ordered dither — the same banding-with-dithered-fade structure
+    # the original art uses. (Isotropic BFS was worse still: it pulled from
+    # vertically-adjacent bands and made lines visibly fade out in place.)
+    rank = {v: i for i, v in enumerate(MG_RSLT_EFFECT_RAMP)}
+    for y in range(zy0, zy1 + 1):
+        x = 0
+        while x < W:
+            if not wiped[y][x]:
+                x += 1
+                continue
+            x0 = x
+            while x < W and wiped[y][x]:
+                x += 1
+            x1 = x - 1                          # maximal wiped run [x0, x1]
+            lv = px[y][x0 - 1] if x0 > 0 else None
+            rv = px[y][x1 + 1] if x1 + 1 < W else None
+            if lv is None and rv is None:
+                continue                        # full-row wipe: BFS net below
+            if lv is None:
+                lv = rv
+            if rv is None:
+                rv = lv
+            n = x1 - x0 + 1
+            if lv in rank and rv in rank:
+                r0, r1 = rank[lv], rank[rv]
+                for i in range(n):
+                    t = (i + 1) / (n + 1)
+                    v = r0 + (r1 - r0) * t
+                    base = int(v)
+                    thr = 0.25 if ((x0 + i + y) % 2 == 0) else 0.75
+                    step = 1 if (v - base) > thr else 0
+                    px[y][x0 + i] = MG_RSLT_EFFECT_RAMP[
+                        min(base + step, len(MG_RSLT_EFFECT_RAMP) - 1)]
+                    wiped[y][x0 + i] = False
+            else:                               # endpoint off-ramp (rim/border)
+                for i in range(n):
+                    px[y][x0 + i] = lv if i < n / 2 else rv
+                    wiped[y][x0 + i] = False
+    # safety net for any row with no seeds (never expected inside the pill)
+    q = deque()
+    for y in range(H):
+        for x in range(W):
+            if wiped[y][x]:
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = x + dx, y + dy
+                if 0 <= nx < W and 0 <= ny < H and wiped[ny][nx]:
+                    q.append((x, y))
+                    break
+    while q:
+        x, y = q.popleft()
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nx, ny = x + dx, y + dy
+            if 0 <= nx < W and 0 <= ny < H and wiped[ny][nx]:
+                px[ny][nx] = px[y][x]
+                wiped[ny][nx] = False
+                q.append((nx, ny))
+    f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, MG_RSLT_EFFECT_SIZE)
+    d0 = ImageDraw.Draw(Image.new("L", (1, 1)))
+    b = d0.textbbox((0, 0), text, font=f, stroke_width=2)
+    lx = 96 - (b[2] - b[0]) // 2 - b[0]
+    ly = 16 - (b[3] - b[1]) // 2 - b[1]
+    outer = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(outer).text((lx, ly), text, fill=255, font=f, stroke_width=2, stroke_fill=255)
+    inner = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(inner).text((lx, ly), text, fill=255, font=f, stroke_width=1, stroke_fill=255)
+    fill = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(fill).text((lx, ly), text, fill=255, font=f)
+    for y in range(H):
+        for x in range(W):
+            if outer.getpixel((x, y)) > 128:
+                px[y][x] = 2          # orange outline core
+            if inner.getpixel((x, y)) > 128:
+                px[y][x] = 5          # lighter orange inner ring
+            if fill.getpixel((x, y)) > 128:
+                px[y][x] = 15         # white fill
+    out = bytearray(len(tile_bytes))
+    for s in range(3):
+        for t in range(32):
+            ti = s * 32 + t; tx = s * 64 + (t % 8) * 8; ty = (t // 8) * 8
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    lo = px[ty + y][tx + x] & 0xF
+                    hi = px[ty + y][tx + x + 1] & 0xF
+                    out[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+    return bytes(out)
+
+
 def patch_mg_rslt_buttons(rom, arm9, orig_rom):
-    """Fix the two mg_rslt.R00 chunks the generic 128-tile pass corrupts.
+    """Custom-render every mg_rslt.R00 chunk the generic passes mishandle:
+    chunk 6 (Continue/Quit), chunks 9-18 (arrival banners), chunks 20-27
+    (effect banners), and revert chunk 2.
 
     Chunk 6 is NOT a single label: it is two stacked 128x32 buttons,
     Ⓑ続ける (Continue, tiles 0-63) and 終了Ⓐ (Quit, tiles 64-127).  The
@@ -3920,6 +4081,18 @@ def patch_mg_rslt_buttons(rom, arm9, orig_rom):
         new_tiles = _render_mg_rslt_banner(bytearray(decc[8:]), text)
         replace[ci] = compress_with_header(decc[:8] + bytes(new_tiles))
 
+    # Chunks 20-27 — effect banners (96t gold pills): the generic 96t template
+    # pass replaces the gradient art with roulette-frame junk, so re-render
+    # them index-faithfully from the clean ORIG (overwrites that pass's output).
+    import csv
+    with open(Path("translation_data") / "mg_rslt_96_labels.tsv", encoding="utf-8") as fh:
+        for row in csv.DictReader(fh, delimiter="\t"):
+            ci = 20 + int(row["index"])
+            oc, sc = read_chunk_entry(orig_arm9, MG_RSLT_TABLE, ci)
+            decc, _ = decode_lzss_blob(orig_data[oc:oc + sc])
+            new_tiles = _render_mg_rslt_effect(bytearray(decc[8:]), row["english"])
+            replace[ci] = compress_with_header(decc[:8] + bytes(new_tiles))
+
     new_data = bytearray()
     new_offsets = {}
     for i, (o, s) in enumerate(entries):
@@ -3935,7 +4108,8 @@ def patch_mg_rslt_buttons(rom, arm9, orig_rom):
         write_chunk_entry(arm9, MG_RSLT_TABLE, i, new_offsets[i], new_size)
     rom.setFileByName("bmp/mg_rslt.R00", bytes(new_data))
     print("  mg_rslt: chunk6 Continue/Quit + chunks9-18 arrival banners "
-          "custom-rendered; chunk2 (Game Over) reverted to JP")
+          "+ chunks20-27 effect banners custom-rendered; "
+          "chunk2 (Game Over) reverted to JP")
 
 
 # mg4.R00 topic/instruction banners (chunks 101-109): 256t = 4 sprites of 8x8 =

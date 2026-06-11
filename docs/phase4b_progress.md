@@ -51,6 +51,9 @@ Rebuild cmd (ROM stays closed in BizHawk during offline work):
       (chunks 9-18); ch6 Continue/Quit + ch2 reverted-JP untouched (ch6 byte-identical). All 10
       verified from the real renderer: qa/phase4b/mg_rslt_128/_baked_all.png. (Asset: committed .bin;
       source Gemini PNG is the user's, not committed.) No rebuild yet (pending user).
+      **SUPERSEDED 2026-06-10 (palette pass):** the baked-bg method was quantized under the WRONG
+      palette and its idx0 outer outline = the transparency key. Replaced by an index-faithful
+      rework — see "Palette-faithfulness pass" below.
 - [x] T4 — mg4_256: 9 topic/instruction banners. **offline-DONE, USER-APPROVED (2026-06-08, reworked).**
       256x64 wide pink pill in **TWO layouts** (same 250px width, x3-252): SHORT pill (h~32, y25-56) =
       the 6 one-line "Topic: X" banners (ch101/102/106-109); TALL pill (h~50, y7-56) = the 3 two-line
@@ -86,6 +89,8 @@ Rebuild cmd (ROM stays closed in BizHawk during offline work):
       リーゼント Pompadour→Quiff). All 31 now s9-13, readable: qa/phase4b/endsel_128/_all31.png (real
       renderer). `patch_endsel_cards` composes on current ROM (with endsel_256). Both .bin masks + the
       rewritten endsel_128_labels.tsv committed.
+      **AMENDED 2026-06-10 (palette pass):** the SOLID-BLACK idx1 wipe was a fixed brown in every
+      live theme — replaced by the card's dominant interior index. See "Palette-faithfulness pass".
 - [x] T6 — endsel_256 (31 narration banners): **offline-DONE, USER-APPROVED (2026-06-09, reworked).**
       Layout = 256x64 purple THOUGHT-BUBBLE (4 sprites side-by-side): frame 14, dark-purple 12 upper
       band, maroon 11 stripe, black lower band, tail bubbles; shell byte-identical across all 31
@@ -100,6 +105,50 @@ Rebuild cmd (ROM stays closed in BizHawk during offline work):
       ring, rows with deep-span >=180 — text can never hit the frame/tail). Mask/centre computed once
       from the bake and cached (`_endsel_narr_bg`). All 31 verified (narr_p0-p5). Composes on current
       ROM (runs before endsel_128, both preserve each other). "Trapnest" spelling correct.
+      **Pal-audit note 2026-06-10:** previews showed the WRONG palette (ch1p0 maroon; live is likely
+      ch1p1 lavender / ch1p2 pink), but the bake is index-EXACT (5-color CMAP) so the in-game art is
+      unaffected — v4 verified clean under all candidates (pal_audit/v4_endsel256.png). No change.
+
+## Palette-faithfulness pass (2026-06-10)
+
+Triggered by the user questioning the mg_rslt_96 "original" renders, which exposed that EVERY
+Phase-4B preview/bake used `first_ancl_pal` — usually the WRONG palette, because most groups are
+PALETTE-SWAPPED art (one ANCG under several ANCL theme palettes; full findings in
+`docs/r00_audit_ledger.md` § "Palette audit", evidence in `qa/phase4b/pal_audit/`).
+Principle adopted: **edits write only palette indices probed from the original tiles** so the
+game's own palette swapping (themes AND fade animations) recolors text + background together.
+
+- [x] P1 — market.R00[4] Back/Open Shop (user-found in-game garble, 2026-06-09): live sub-OAM
+      proved standard 8+4+1 104×32 pills; rewrote `patch_market` on `_render_calendar_button`
+      (cx=60 = JP 戻る centre after "Back needs to be centered"). Gate PASS (driver
+      tools/_market_qa_driver.py feeds the true 8+4+1 canvas to the UNMODIFIED gate) + critic
+      PASS_OFFLINE + **user confirmed in-game**.
+- [x] P2 — endsel_128 wipe color: hardcoded idx1 → dominant interior index (excluding indices
+      that live ~only inside the text mask = glyph indices; the in-mask-only mode broke on
+      text-dense ch57). Body/frame/text now theme together (ch36p0/p1, ch44p0/p1). Diamond-texture
+      flattening = USER-ACCEPTED tradeoff. Preview: pal_audit/fix_endsel_p0-p3 + _themes.png.
+- [x] P3 — mg_rslt_128 arrival banners reworked index-faithfully (replaces the T3 baked bg, whose
+      RGB quantization under ch1p0 caused speckle under the TRUE ch7/ch8 palettes and whose idx0
+      "black" outer outline was actually the TRANSPARENCY key = see-through halos in-game):
+      `_render_mg_rslt_banner` now decodes the ORIGINAL tiles, wipes glyph indices {1,3,5,7,9,15}
+      (probed via tools/_idx_probe.py) + 2px dilation (AA confetti), BFS-inpaints, then draws EN
+      fill 15 / outline 5 inner + 3 outer — the outline theme-colors (red/green/pink/…) exactly like
+      the JP. `mg_rslt_banner_bg.bin` + `tools/_mg_rslt_bake_bg.py` retired. Preview:
+      pal_audit/fix_arrival_p0/p1 + _themes.png (all 7 palettes). **USER-APPROVED.**
+- [x] P4 — mg_rslt_96 effect banners ch20-27 (192×32 gold pill, ch19 ANCL: pal0 gold live, pal1
+      variant, pals 2-15 fade ramps): the OLD-template pass had replaced the art with "roulette
+      frame" junk — only visible once rendered under the CORRECT palette (the ledger's old "pass"
+      was judged under the wrong one). New `_render_mg_rslt_effect` (wired into
+      `patch_mg_rslt_buttons`, overwriting the generic pass): glyph wipe (core 2/3 text-exclusive,
+      AA 5/6, fill 15 shared with the shine bands) + 2px dilate + **row-wise inpaint that
+      interpolates along the luminance ramp (7,9,8,10,11,12,13,14,15) with 2-phase ordered dither**
+      (isotropic BFS made bands fade in place; nearest-copy made over-long flat lines) + EN size 15
+      fill 15 / outline 5+2. Fade ramps verified (text fades with the pill). Preview:
+      pal_audit/fix_effects_p0/p1 + _themes.png. **USER-APPROVED** ("good enough" after 2
+      inpaint iterations).
+- [x] P5 — rebuild + commits: v4 rebuilt 2026-06-10 (40,035,016 B, close→patch→reload cycle),
+      ROM reopened in BizHawk. Commits: `aa5ba78` (P1-P3), `23f74d2` (P4). In-game confirmation
+      of P2-P4 pending (user's pass; save states stale → boot via Continue).
 
 ## Final (only after ALL above are offline-complete)
 - [x] F1 — full clean rebuild DONE + verified: reverts (mg1_48/mg0_128/endsel_256) byte-identical
@@ -132,6 +181,9 @@ Per-group accurate eyeball atlases → `qa/phase4b/<group>/`.
   button-critic with honest accurate extraction.
 
 ## Log (newest first)
+- **2026-06-10 (palette pass):** mg_rslt_96 originals questioned → palette audit → P1-P5 above.
+  st0 quiz offline renders (19/19) user-approved; mg_rslt_96 offline renders exposed the template
+  junk. Memory rule saved: never `first_ancl_pal`, index-faithful only, QA under ALL palettes.
 - **iter 1:** tracker created. R1 mg1_48 + R2 mg0_128 reverted (forced into skip set; chunks
   byte-identical to orig, verified). T1 market attempted → DEFERRED to in-game (coin in same
   block; needs OAM layout).

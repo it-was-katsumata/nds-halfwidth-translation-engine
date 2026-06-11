@@ -34,7 +34,7 @@ confirmed (mostly hard-to-reach minigame/end screens); **na** = not a rendered b
 | st2 | st2.R00 ch1 (6 lbl) | 0x020E8F70 / 5 | 202 | patch_st2 | NEW | low | low | good | unaudited | name-input labels |
 | st3_sysmenu | st3.R00 ch7 | 0x020E97E4 / 63 | 404 | patch_st3_sysmenu (consensus + sysmenu) | NEW | low | low | good | unaudited | Save/Options/Quit/Back |
 | schedule | schedule.R00 ch4 | 0x0207FDC8 / 6 | 104 | patch_schedule / _render_calendar_button | NEW | low | low | good | unaudited | calendar Back/OK |
-| market | market.R00 ch4 (2 lbl) | 0x020E9310 / 6 | 96 | patch_market / _patch_embedded | NEW | low | low | good | unaudited | Back / Open Shop |
+| market | market.R00 ch4 (2 lbl) | 0x020E9310 / 6 | 96 | patch_market / _render_calendar_button | NEW | low | low | good | fix✓(2026-06-09, user-found) | Back / Open Shop REWORKED: live sub-OAM proved both are standard 8+4+1-sprite 104×32 pills (the old `_patch_embedded` 8×2 blocks at t136/t192 landed mid-sprite → the in-game "Shop … Open" garble + 戻る residue). Gate PASS + critic PASS_OFFLINE + user confirmed in-game |
 | mg_sel | mg_sel.R00 (3) | 0x02079d94 / 3 | — | patch_mg_sel / _patch_embedded | NEW | low | low | good | unaudited | Extras sub-menu (Play/Back) |
 | item_list | item_list.R00 ch3 | 0x0208078C / 230 | — | patch_item_list | no-op | n/a | n/a | good | pass | Back handled by shared_back |
 | st0 | st0.R00 ch7–25 (19) | 0x020E40F0 / 26 | 96 | patch_st0 / render_quiz_button | NEW | low | med | good | unaudited | consensus frame + clear-to-white |
@@ -52,12 +52,12 @@ confirmed (mostly hard-to-reach minigame/end screens); **na** = not a rendered b
 | mg0_sevens | mg0.R00 ch3 | 0x02064DA4 / 19 | — | patch_mg0_sevens_buttons | NEW | low | low | good | unaudited | Sevens Pass/OK (green palette) |
 | mg1 | mg1.R00 (96t) | 0x020E0434 / 606 | 96 | patch_r00_with_table | OLD-template | low-med | high | good | pass | 455 card-game labels (Sevens confirmed) |
 | mg1_48 | mg1.R00 (48t) | 0x020E0434 / 606 | 48 | (forced into skip) | revert | n/a | n/a | unconf | revert✓ | round headers 第N回 REVERTED to JP (skip set); chunks byte-identical |
-| mg4_256 | mg4.R00 (256t) | 0x020EB244 / 110 | 256 | patch_mg4_banners / _render_mg4_banner | NEW | low | med | unconf | fix✓(4B, USER-APPROVED rework) | 9 topic/instr banners (ch101–109); 2 layouts (short/tall pill); baked clean Gemini bg + regenerated crisp idx13/15 checker + uniform size-15 EN, white fill + 1px dark-pink outline; bins mg4_256_bg_{short,tall}.bin |
-| endsel_256 | endsel.R00 (256t) | 0x020EBB9C / 69 | 256 | patch_endsel_narration / _render_endsel_narration | NEW | low | med | unconf | fix✓(4B, USER-APPROVED rework) | 31 narration banners; baked clean thought-bubble (endsel_256_bubble_bg.bin from user-cleaned _spr_side_clean.png) + uniform size-11 EN <=2 lines, lavender fill + 1px black outline, clipped to bubble body (composes on current ROM) |
-| endsel_128 | endsel.R00 (128t) | 0x020EBB9C / 69 | 128 | patch_endsel_cards / _render_endsel_card | NEW | low | med | unconf | fix✓(4B) | 31 choice cards; tall 8×16, frame+red-dots kept, wrapped EN (composes on current ROM) |
-| mg_rslt_96 | mg_rslt.R00 (96t) | 0x020EAB50 / 37 | 96 | patch_r00_with_table | OLD-template | med | med | unconf | pass | effect banners (8); "roulette frame" placeholders |
+| mg4_256 | mg4.R00 (256t) | 0x020EB244 / 110 | 256 | patch_mg4_banners / _render_mg4_banner | NEW | low | med | unconf | fix✓(4B, USER-APPROVED rework) | 9 topic/instr banners (ch101–109); 2 layouts (short/tall pill); baked clean Gemini bg + regenerated crisp idx13/15 checker + uniform size-15 EN, white fill + 1px dark-pink outline; bins mg4_256_bg_{short,tall}.bin. Pal audit 2026-06-10: PALETTE-SWAP art (~13 themes); v4 verified clean under all candidates (pal_audit/v4_mg4_*.png) |
+| endsel_256 | endsel.R00 (256t) | 0x020EBB9C / 69 | 256 | patch_endsel_narration / _render_endsel_narration | NEW | low | med | unconf | fix✓(4B, USER-APPROVED rework) | 31 narration banners; baked clean thought-bubble (endsel_256_bubble_bg.bin from user-cleaned _spr_side_clean.png) + uniform size-11 EN <=2 lines, lavender fill + 1px black outline, clipped to bubble body (composes on current ROM). Pal audit 2026-06-10: previews used the WRONG palette (ch1p0 maroon; live is likely ch1p1 lavender / ch1p2 pink); the bake is index-EXACT so in-game art is safe — v4 verified clean under all candidates |
+| endsel_128 | endsel.R00 (128t) | 0x020EBB9C / 69 | 128 | patch_endsel_cards / _render_endsel_card | NEW | low | med | unconf | fix✓(4B; pal-fix 2026-06-10) | 31 choice cards; tall 8×16, frame+bubble kept, wrapped EN. Pal-fix: wipe fill changed from hardcoded idx1 (a FIXED brown in every theme — only looked like the body under the wrong preview palette) to the card's dominant interior index (glyph-only indices excluded), so body/frame/text theme together under ch36p0/p1 + ch44p0/p1. Diamond-texture flattening in the text zone = USER-ACCEPTED tradeoff |
+| mg_rslt_96 | mg_rslt.R00 (96t) | 0x020EAB50 / 37 | 96 | patch_r00_with_table → overwritten by patch_mg_rslt_buttons / _render_mg_rslt_effect | NEW (was OLD-template) | low | med | unconf | fix✓(2026-06-10, USER-APPROVED rework) | 8 effect banners ch20–27 (192×32 gold pill, ch19 ANCL: pal0 gold live, pal1 variant, pals2–15 FADE ramps). Old template pass replaced the art with "roulette frame" junk (only visible once rendered under the CORRECT palette). Rework = index-faithful glyph wipe (core 2/3, AA 5/6, fill 15) + row-wise ramp-interpolated dithered inpaint + EN size-15 in original style (fill 15, outline 5/2) |
 | mg_rslt_128 | mg_rslt.R00 (128t) | 0x020EAB50 / 37 | 128 | patch_r00_with_table (use_patched) | **OLD-shared** | high | med | unconf | pass(junk) | **KNOWN: corrupts ch2/6 (then fixed below)** |
-| mg_rslt_buttons | mg_rslt.R00 ch2,6,9–18 | 0x020EAB50 / 37 | 128 | patch_mg_rslt_buttons / _render_mg128_button + _render_mg_rslt_banner | NEW | low | low | good(ch6) | fix✓(4B) | ch6 Continue/Quit (Quit confirmed); ch2 reverted-JP; ch9–18 arrival banners NANA!…HELP OVER! (4B); ch6 asserted byte-identical |
+| mg_rslt_buttons | mg_rslt.R00 ch2,6,9–18,20–27 | 0x020EAB50 / 37 | 128/96 | patch_mg_rslt_buttons / _render_mg128_button + _render_mg_rslt_banner + _render_mg_rslt_effect | NEW | low | low | good(ch6) | fix✓(4B; pal-rework 2026-06-10) | ch6 Continue/Quit (Quit confirmed; v4 verified under all ch7 themes); ch2 reverted-JP; ch9–18 arrival banners NANA!…HELP'S OVER! REWORKED index-faithful 2026-06-10: old RGB-quantized bake (mg_rslt_banner_bg.bin) used the WRONG palette (ch1p0; true = ch7 6 themes + ch8) → speckle + idx0 "black" outline that is really the TRANSPARENCY key (see-through halos in-game). Now: glyph-idx wipe {1,3,5,7,9,15} + 2px dilate + BFS inpaint on the ORIGINAL tiles, EN fill 15 / outline 5+3 (theme-colors like the JP did); ch20–27 effects added (see mg_rslt_96 row) |
 | shared_back | loc_com/job/st1/note/shop/note_chr/item_list | various | — | patch_shared_back_button | NEW | low | low | good | unaudited | shared [B] 戻る→Back |
 | shared_ok | st1[1]/job[2] | — | — | patch_shared_ok_button / _render_calendar_button | NEW | low | low | good | unaudited | shared 決定→OK |
 | scene_a_buttons | job[2]/shop[4] | — | — | patch_scene_a_buttons / _render_calendar_button | NEW | low | low | good | unaudited | Apply / Buy |
@@ -81,7 +81,8 @@ list (the BAD list was the only called-out subset) — added here on request.
   `option_buttons` (Cancel/Save), `yesno_dialog` (save-overwrite/load panels),
   `char_confirm` (Begin/Start Over/Rename/Return), `mg_sel` (Extras Play/Back), `album`.
 - **Character creation / naming:** `st1` (Hair/Color/Fit/Face/Skin), `st2` (Last/First
-  Name/Nickname/Clear All/Back/Confirm), `st0` (19 quiz answers — 3/3 clean).
+  Name/Nickname/Clear All/Back/Confirm), `st0` (19 quiz answers — all 19 offline renders
+  user-approved 2026-06-10, qa/phase4b/st0_quiz_all_p*.png).
 - **Town / navigation:** `loc_com` (location "what to do", Nana fixed), `map` (64t location
   names + L/R System/Notebook pills + Move/Back), `schedule` (calendar Back/OK + tall ovals),
   `market` (Back/Open Shop), `osyare` (fashion buttons + L/R pills).
@@ -92,11 +93,36 @@ list (the BAD list was the only called-out subset) — added here on request.
   `sound` (melody names kept JP, intentionally), `item_list` (Back via shared).
 - **Minigames (confirmed-good only):** `mg0_sevens` (Sevens Pass/OK, green palette),
   `mg1` (455 card labels, all 4 audit batches clean), `mg_rslt_buttons` (Time's-Up
-  Continue/Quit), `mg_rslt_96` banners, `map_64`.
+  Continue/Quit), `map_64`. (`mg_rslt_96` moved out 2026-06-10: the old template output
+  was junk under the correct palette — reworked, pending in-game confirmation.)
 - **ARM9:** `arm9_labels` (Extras unlock + 4 job labels).
 
 The complement of this roster is exactly the **BAD list** below (the hard-to-reach
 minigame/end groups) plus their carry-over text issues. Everything not in either is `good`.
+
+## Palette audit (2026-06-10)
+
+Triggered by the user questioning the "weird" mg_rslt_96 original renders: every Phase-4B
+preview/bake used `first_ancl_pal` (the file's FIRST ANCL), which usually belongs to a
+*different* chunk (mg_rslt ch1 pairs with ch0, not the banners). The audit
+(`tools/_pal_audit.py` chunk/ANCL map, `_pal_audit_render.py` originals under all candidate
+palettes, `_pal_audit_v4.py` v4 under all candidates) established:
+
+- **Most groups are PALETTE-SWAPPED art** — one ANCG shown under several ANCL palettes
+  (mg_rslt ch7 = 6 arrival themes, ch19 = gold + 14 fade ramps, mg4 ≈ 13 banner themes,
+  endsel ch36/ch44 = per-group card themes). A preview under one (wrong) palette can hide
+  index scrambling and lie to approval.
+- **Verdicts:** st0 quiz / mg4_256 / endsel_256 / mg_rslt ch6 → v4 clean under every
+  candidate (index-exact or index-sampled edits survive theming). endsel_128 → wipe used a
+  hardcoded non-themed index (fixed). mg_rslt_128 arrivals → RGB-quantized bake under the
+  wrong palette caused speckle + an idx0 (transparency-key!) outline (reworked
+  index-faithful). mg_rslt_96 effects → old template junk only visible under the correct
+  gold palette (reworked index-faithful with ramp-interpolated dithered inpaint).
+- **Standing rules** (memory: palette-swap-art): never `first_ancl_pal`; probe a group's
+  own ANCL; edits index-faithful only; idx0 = OBJ transparency key; QA sheets must sweep
+  ALL of a group's palettes. Evidence: `qa/phase4b/pal_audit/*.png`.
+- Fix commits: `aa5ba78` (market + arrivals + cards), `23f74d2` (effects). v4 rebuilt
+  2026-06-10 (40,035,016 B) with all three palette fixes; in-game confirmation pending.
 
 ## BAD list
 
