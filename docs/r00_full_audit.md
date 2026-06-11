@@ -17,8 +17,13 @@ session as it-was-katsumata, never push, never stage `tools/_*`.
       advisories on endsel narration + mg4 instructions, both have verified wrap logic),
       `tools/_r00_table_finder.py` (found all 6 untouched-file tables, sanity-checked
       against st2/mg_rslt), `tools/_untouched_scan.py` (classification below).
-- [ ] S2 — untouched-file triage (user-in-loop): compound-container probe
-      (sn_bg/chara/Flash_data/logo sub-format), sample atlases, JP-text triage table.
+- [x] S2 — untouched-file triage (2026-06-10): compound formats cracked enough to render —
+      type4 (chara 128×192 pal@0x20 pix@0x220; Flash_data fullscreen, pixels=last dsize bytes,
+      pal 512B before) and type3 (tiled 8bpp, pal@20, start auto-picked by smoothness; no
+      tilemap assembly needed for glyph-spotting). Atlases in qa/audit_sweep/<stem>/triage_*.
+      Triage table below; FIND-001/002 registered. Caveats (all LOW): item renders dark
+      (palette-variant pick), Flash_data type3/0x2001 anim cells unrendered, logo tiny grid
+      inconclusive.
 - [ ] S3 — quality sweep batch A (system/small): title st1 st2 st3 schedule market mg_sel
       option album sound(back) item_list note_chr map(ch5) osyare. Extra rigor: static
       layout analysis for mg_sel ch1 Back/Play + st1 labels (naive-method class).
@@ -64,22 +69,29 @@ Known deferred items (re-ratify in S7, do not re-investigate): market ch2 所持
 ヶ月目 Month, schedule moods, st3 profiles, title block 7 (shared UI sheet), osyare
 runtime-font katakana (ARM9 class), mg_rslt ch2 (reverted-JP, layout unconfirmed).
 
-### Never touched (7) — tables discovered S1 (`tools/_r00_table_finder.py`)
-| file | size | table / entries | S1 classification | triage (S2) |
+### Never touched (7) — tables discovered S1, triaged S2
+| file | size | table / entries | content (S2 triage) | verdict (user to ratify) |
 |---|---|---|---|---|
-| bmp/sn_bg.R00 | 4,184,622 | 0x0207419C / 126 | 126× compound bin (0x03000000 container) | needs sub-format probe |
-| bmp/chara.R00 | 1,400,825 | 0x02073008 / 207 | 207× compound bin (mostly 0x04000002) | needs sub-format probe |
-| bmp/item.R00 | 1,120,658 | 0x0207A358 / 673 | 224 items × (ANCG 64t icon + ANCG 384t art + ANCL 16p) | likely pure art; sample-render |
-| bmp/Flash_data.R00 | 1,044,162 | 0x020EB618 / 99 | 99× compound bin (0x04000002 / 0x012001xx) | needs sub-format probe |
-| bmp/logo.R00 | 1,395 | (no table; whole file = one LZSS compound 0x03) | splash logo? | render |
-| bmp/touch.R00 | 2,148 | 0x020EB960 / 3 | 1× ANCG 80t + ANCL 2p + 1 bin | render (tiny) |
-| bmp/mg3.R00 | 126,956 | 0x020EA17C / 251 | 123× (ANCG 64t + ANCL 1p) + ANCG 454t + ANCG 966t | intentional skip per ledger — confirm by sample |
+| bmp/sn_bg.R00 | 4,184,622 | 0x0207419C / 126 | scenario backgrounds (stages, rooms, street, magazine collage) | **FIND-001**: in-world JP signage/print in several (ch12 magazine paragraphs + BLACK STONES wall, ch66 storefronts, ch102 info-board). Recommend LEAVE-AS-IS (baked flavor art) |
+| bmp/chara.R00 | 1,400,825 | 0x02073008 / 207 | chibi character sprites 128×192 (+small cells) | no text — NO ACTION |
+| bmp/item.R00 | 1,120,658 | 0x0207A358 / 673 | 224 items × (64t icon + 384t art + ANCL 16p) | no text expected; sample renders dark (palette variant) — NO ACTION, optional pal-sweep re-render |
+| bmp/Flash_data.R00 | 1,044,162 | 0x020EB618 / 99 | fullscreen cutscene stills + full-body character art (type4); type3/0x2001 anim cells unrendered | no text in rendered art — NO ACTION |
+| bmp/logo.R00 | 1,395 | (single LZSS type3 blob) | tiny; grid render shows no readable text | LOW — leave |
+| bmp/touch.R00 | 2,148 | 0x020EB960 / 3 | one 80t graphic, no glyphs | NO ACTION |
+| bmp/mg3.R00 | 126,956 | 0x020EA17C / 251 | 123 onomatopoeia icon pairs (skip stands) + 2 big UI sheets | **FIND-002**: ch3 (966t) has JP strings + digit sets + "HIT?!"; ch1 (454t) already EN (TIME/miss). Candidate translate — user call |
 
 ## Findings register
 Format: `FIND-NNN | file/chunk | severity (BAD-render / untranslated-JP / text-QA /
 cosmetic) | evidence | proposed fix`
 
-(none yet — sweeps start S3; S1 TSV sweep produced zero real findings)
+- FIND-001 | sn_bg.R00 ch12 (+ch66/ch102 signage class) | untranslated-JP (baked into
+  background art: magazine paragraphs, storefront signs, info board) |
+  qa/audit_sweep/sn_bg/triage_p000/p003/p005.png | recommend LEAVE-AS-IS (in-world flavor
+  art; translating baked BG print = large art effort, atypical for fan patches) — user call
+- FIND-002 | mg3.R00 ch3 (966t big UI sheet) | untranslated-JP (minigame UI strings, two
+  digit sets, "HIT?!" — beyond the ratified onomatopoeia-icon skip; ch1 sheet is already
+  EN "TIME"/"miss") | qa/audit_sweep/mg3/triage_p001.png | candidate translate in fix wave;
+  needs usage/layout check first — user call
 
 ## Tooling (all gitignored under tools/_)
 - `_audit_sweep.py` — universal orig-vs-v4 chunk sweep: own-ANCL palette resolution
@@ -95,6 +107,11 @@ cosmetic) | evidence | proposed fix`
 - Gates for the fix wave (unmodified): `tools/qa_button_render.py` + button-critic.
 
 ## Log (newest first)
+- **2026-06-10 S2:** untouched-file triage done. Compound formats solved for rendering
+  (tools/_compound_probe.py, _compound_render_trial.py, _snbg_struct_probe.py,
+  _untouched_atlas.py). 7 files triaged: 5 clean (chara/item/Flash_data/logo/touch),
+  FIND-001 (sn_bg in-world JP signage, recommend leave) + FIND-002 (mg3 ch3 UI sheet JP,
+  candidate translate) await user ratification.
 - **2026-06-10 S1:** tracker created. Tools built + proven (st2/market smoke). TSV sweep
   clean (1,853 rows). Untouched-file tables found (6/6 + logo single-blob) and classified;
   compound-container sub-format identified as the S2 unlock for sn_bg/chara/Flash_data/logo.
