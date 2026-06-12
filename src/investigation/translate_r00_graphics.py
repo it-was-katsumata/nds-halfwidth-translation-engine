@@ -3796,6 +3796,57 @@ def patch_mg0_sevens_buttons(rom, arm9, orig_rom):
     write_back((0,), plate)
     print("  mg0 sevens plate: Left/Pass (t0-31)")
 
+    # P7 (2026-06-11 audit): the twelve opponent NAME plates (specs 2-13,
+    # tiles 32-223): each = two 32x16 sprites (4x2 tiles).  Same style as
+    # the counter plate — ink 3 + white halo 15, centered on the stripe
+    # field between the riveted frame columns (wipe zone x7-56, rows 3-15).
+    names = ["Nana", "Hachi", "Yasu", "Nobu", "Shin", "Ren",
+             "Takumi", "Reira", "Naoki", "Misato", "Junko", "Kyosuke"]
+    f_nm = ImageFont.truetype(SCHED_OVAL_FONT_PATH, 10)
+    for pi, name in enumerate(names):
+        nbase = 32 + pi * 16
+        cv = [[0] * 64 for _ in range(16)]
+        for si, t0 in enumerate((nbase, nbase + 8)):
+            for i in range(8):
+                tx8, ty8 = i % 4, i // 4
+                for y in range(8):
+                    for x in range(0, 8, 2):
+                        b = tile_bytes[(t0 + i) * 32 + y * 4 + x // 2]
+                        cv[ty8 * 8 + y][si * 32 + tx8 * 8 + x] = b & 0xF
+                        cv[ty8 * 8 + y][si * 32 + tx8 * 8 + x + 1] = \
+                            (b >> 4) & 0xF
+        for y in range(3, 16):
+            sv = [cv[y][x] for x in range(7, 14) if cv[y][x] in (11, 13)]
+            stripe = Counter(sv).most_common(1)[0][0] if sv else 13
+            for x in range(7, 57):
+                if cv[y][x] not in (11, 13):
+                    cv[y][x] = stripe
+        bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
+            (0, 0), name, font=f_nm)
+        ntx = 32 - (bb[2] - bb[0]) // 2 - bb[0]
+        nty = 9 - (bb[3] - bb[1]) // 2 - bb[1]
+        fimg = Image.new("L", (64, 16), 255)
+        ImageDraw.Draw(fimg).text((ntx, nty), name, fill=0, font=f_nm)
+        himg = Image.new("L", (64, 16), 255)
+        ImageDraw.Draw(himg).text((ntx, nty), name, fill=0, font=f_nm,
+                                  stroke_width=1, stroke_fill=0)
+        for y in range(3, 16):
+            for x in range(7, 57):
+                if fimg.getpixel((x, y)) < 128:
+                    cv[y][x] = 3
+                elif himg.getpixel((x, y)) < 128:
+                    cv[y][x] = 15
+        for si, t0 in enumerate((nbase, nbase + 8)):
+            for i in range(8):
+                tx8, ty8 = i % 4, i // 4
+                for y in range(8):
+                    for x in range(0, 8, 2):
+                        lo = cv[ty8 * 8 + y][si * 32 + tx8 * 8 + x] & 0xF
+                        hi = cv[ty8 * 8 + y][si * 32 + tx8 * 8 + x + 1] & 0xF
+                        tile_bytes[(t0 + i) * 32 + y * 4 + x // 2] = \
+                            lo | (hi << 4)
+    print("  mg0 sevens name plates: " + ", ".join(names))
+
     ITY0, ITY1 = 3, 20   # interior rows (keep top/bottom frame bands at y0-2,21-23)
     for bases, text, tx0, tx1, draw, draw_cx in MG0_SEVENS_BUTTONS:
         bw = cw * len(bases)
