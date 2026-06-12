@@ -746,6 +746,188 @@ def patch_mg3_banners(rom, arm9, orig_rom):
     print(f"  mg3.R00: {len(cur):,} -> {len(new_data):,} bytes")
 
 
+# ── mg1.R00 ch1/ch3: interview minigame text (P6, 2026-06-11 audit) ────
+# OBJ clusters located by the ARM9 spec lists @0x020DF548 (ch1) and
+# @0x020DF920 (ch3).  All are floating text on transparency:
+#   ch1 (magenta pal): light-pink fill (12) + dark outline (1) + pink halo
+#       (14) — three 128x64 "starting soon" banners + three 128x32 status
+#       plates;
+#   ch3 (blue pal): dark-blue ink (1) + white halo (15) — four 128x64
+#       instruction cards + the (残り…間) time frame (live counter renders
+#       in the middle gap) + the スタート! banner (white->blue gradient
+#       letters, dark outline, white rim — same treatment as mg3's START!).
+MG1_TABLE = 0x020E0434
+MG1_CH1_TEXT = [
+    # (sprite parts, [(lines, center y)...])  parts: (t0, tw, th, dx, dy)
+    ([(270, 8, 8, 0, 0), (334, 8, 8, 64, 0)],
+     [("Interview", 16), ("starting soon", 44)]),
+    ([(398, 8, 8, 0, 0), (462, 8, 8, 64, 0)],
+     [("Memorizing", 16), ("starting soon", 44)]),
+    ([(526, 8, 8, 0, 0), (590, 8, 8, 64, 0)],
+     [("Crowd calling", 16), ("starting soon", 44)]),
+    ([(654, 8, 4, 0, 0), (686, 8, 4, 64, 0)], [("Interviewing", 15)]),
+    ([(718, 8, 4, 0, 0), (750, 8, 4, 64, 0)], [("Memorizing", 15)]),
+    ([(782, 8, 4, 0, 0), (814, 8, 4, 64, 0)], [("Pitch lecture", 15)]),
+]
+MG1_CH3_TEXT = [
+    ([(0, 8, 8, 0, 0), (64, 8, 8, 64, 0)],
+     [("Prepare what the", 20), ("customer asks for.", 42)]),
+    ([(128, 8, 8, 0, 0), (192, 8, 8, 64, 0)],
+     [("Prepare what the", 20), ("customer wants.", 42)]),
+    ([(256, 8, 8, 0, 0), (320, 8, 8, 64, 0)],
+     [("Answer the makeup", 20), ("artist correctly.", 42)]),
+    ([(384, 8, 8, 0, 0), (448, 8, 8, 64, 0)],
+     [("Answer the", 12), ("cameraman", 31), ("correctly.", 50)]),
+]
+
+
+def patch_mg1_text(rom, arm9, orig_rom):
+    fname = "bmp/mg1.R00"
+    cur = bytes(rom.getFileByName(fname))
+    entries = [read_chunk_entry(arm9, MG1_TABLE, i) for i in range(606)]
+    tiles = {}
+    headers = {}
+    for ci in (1, 3):
+        o, s = entries[ci]
+        dec, _ = decode_lzss_blob(cur[o:o + s])
+        headers[ci] = dec[:8]
+        tiles[ci] = bytearray(dec[8:])
+
+    def encode(tb, parts, cv):
+        for t0, tw, th, dx, dy in parts:
+            for i in range(tw * th):
+                tx, ty = i % tw, i // tw
+                for y in range(8):
+                    for x in range(0, 8, 2):
+                        lo = cv[dy + ty * 8 + y][dx + tx * 8 + x] & 0xF
+                        hi = cv[dy + ty * 8 + y][dx + tx * 8 + x + 1] & 0xF
+                        tb[(t0 + i) * 32 + y * 4 + x // 2] = lo | (hi << 4)
+
+    def render_lines(W, H, lines, size, fill, outline, halo, ow, hw):
+        """Full-wipe canvas: per line draw fill/outline/halo, centered x."""
+        cv = [[0] * W for _ in range(H)]
+        f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, size)
+        fimg = Image.new("L", (W, H), 255)
+        himg = Image.new("L", (W, H), 255)
+        rimg = Image.new("L", (W, H), 255)
+        for text, cy in lines:
+            bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
+                (0, 0), text, font=f)
+            tx = (W - (bb[2] - bb[0])) // 2 - bb[0]
+            ty = cy - (bb[3] - bb[1]) // 2 - bb[1]
+            ImageDraw.Draw(fimg).text((tx, ty), text, fill=0, font=f)
+            ImageDraw.Draw(himg).text((tx, ty), text, fill=0, font=f,
+                                      stroke_width=ow, stroke_fill=0)
+            ImageDraw.Draw(rimg).text((tx, ty), text, fill=0, font=f,
+                                      stroke_width=hw, stroke_fill=0)
+        for y in range(H):
+            for x in range(W):
+                if fimg.getpixel((x, y)) < 128:
+                    cv[y][x] = fill
+                elif himg.getpixel((x, y)) < 128:
+                    cv[y][x] = outline
+                elif rimg.getpixel((x, y)) < 128:
+                    cv[y][x] = halo
+        return cv
+
+    for parts, lines in MG1_CH1_TEXT:
+        H = max(dy + th * 8 for _, tw, th, dx, dy in parts)
+        size = 15 if H == 64 else 13
+        cv = render_lines(128, H, lines, size, 12, 1, 14, 1, 3)
+        encode(tiles[1], parts, cv)
+        print(f"  mg1 ch1: {' / '.join(t for t, _ in lines)}")
+    for parts, lines in MG1_CH3_TEXT:
+        cv = render_lines(128, 64, lines, 12, 1, 1, 15, 1, 2)
+        encode(tiles[3], parts, cv)
+        print(f"  mg1 ch3: {' / '.join(t for t, _ in lines)}")
+    # (残り…間) time frame: keep the live-counter gap in the middle
+    cv = [[0] * 128 for _ in range(32)]
+    f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, 12)
+    for text, cx in [("(Time", 18), ("left)", 94)]:
+        bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
+            (0, 0), text, font=f)
+        tx = cx - (bb[2] - bb[0]) // 2 - bb[0]
+        ty = 15 - (bb[3] - bb[1]) // 2 - bb[1]
+        fimg = Image.new("L", (128, 32), 255)
+        ImageDraw.Draw(fimg).text((tx, ty), text, fill=0, font=f)
+        himg = Image.new("L", (128, 32), 255)
+        ImageDraw.Draw(himg).text((tx, ty), text, fill=0, font=f,
+                                  stroke_width=2, stroke_fill=0)
+        for y in range(32):
+            for x in range(128):
+                if fimg.getpixel((x, y)) < 128:
+                    cv[y][x] = 1
+                elif himg.getpixel((x, y)) < 128 and cv[y][x] == 0:
+                    cv[y][x] = 15
+    encode(tiles[3], [(512, 8, 4, 0, 0), (544, 8, 4, 64, 0)], cv)
+    print("  mg1 ch3: (Time ... left)")
+    # スタート! banner: blue gradient ramp
+    parts = [(1156, 8, 8, 0, 0), (1220, 8, 8, 64, 0), (1284, 4, 8, 128, 0)]
+    W, H = 160, 64
+    cvd = [[0] * W for _ in range(H)]
+    for t0, tw, th, dx, dy in parts:
+        for i in range(tw * th):
+            tx, ty = i % tw, i // tw
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    b = tiles[3][(t0 + i) * 32 + y * 4 + x // 2]
+                    cvd[dy + ty * 8 + y][dx + tx * 8 + x] = b & 0xF
+                    cvd[dy + ty * 8 + y][dx + tx * 8 + x + 1] = (b >> 4) & 0xF
+    pts = [(x, y) for y in range(H) for x in range(W) if cvd[y][x] in (1, 15)]
+    gcx = (min(x for x, _ in pts) + max(x for x, _ in pts) + 1) // 2 \
+        if pts else W // 2
+    gcy = (min(y for _, y in pts) + max(y for _, y in pts) + 1) // 2 \
+        if pts else H // 2
+    text = "START!"
+    f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, 30)
+    bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
+    tx = gcx - (bb[2] - bb[0]) // 2 - bb[0]
+    ty = gcy - (bb[3] - bb[1]) // 2 - bb[1]
+    fimg = Image.new("L", (W, H), 255)
+    ImageDraw.Draw(fimg).text((tx, ty), text, fill=0, font=f)
+    himg = Image.new("L", (W, H), 255)
+    ImageDraw.Draw(himg).text((tx, ty), text, fill=0, font=f,
+                              stroke_width=3, stroke_fill=0)
+    rimg = Image.new("L", (W, H), 255)
+    ImageDraw.Draw(rimg).text((tx, ty), text, fill=0, font=f,
+                              stroke_width=5, stroke_fill=0)
+    frows = [y for y in range(H)
+             if any(fimg.getpixel((x, y)) < 128 for x in range(W))]
+    fy0, fy1 = (min(frows), max(frows)) if frows else (0, H - 1)
+    RAMP = [(0.45, 15), (0.65, 14), (0.80, 12), (0.92, 10), (1.01, 8)]
+    cv = [[0] * W for _ in range(H)]
+    for y in range(H):
+        t = (y - fy0) / max(1, fy1 - fy0)
+        fv = next(v for stop, v in RAMP if t < stop) if t < 1.01 else 8
+        for x in range(W):
+            if fimg.getpixel((x, y)) < 128:
+                cv[y][x] = fv
+            elif himg.getpixel((x, y)) < 128:
+                cv[y][x] = 1
+            elif rimg.getpixel((x, y)) < 128:
+                cv[y][x] = 15
+    encode(tiles[3], parts, cv)
+    print("  mg1 ch3: START!")
+
+    comp = {ci: compress_with_header(bytes(headers[ci]) + bytes(tiles[ci]))
+            for ci in (1, 3)}
+    new_data = bytearray()
+    new_offsets = {}
+    for i, (o, s) in enumerate(entries):
+        while len(new_data) % 4:
+            new_data.append(0)
+        new_offsets[i] = len(new_data)
+        if i in comp:
+            new_data.extend(comp[i])
+        else:
+            new_data.extend(cur[o:o + s])
+    for i, (o, s) in enumerate(entries):
+        new_size = len(comp[i]) if i in comp else s
+        write_chunk_entry(arm9, MG1_TABLE, i, new_offsets[i], new_size)
+    rom.setFileByName(fname, bytes(new_data))
+    print(f"  mg1.R00: {len(cur):,} -> {len(new_data):,} bytes")
+
+
 # ── title.R00: title screen menu buttons ──────────────────────────
 
 TITLE_TABLE = 0x02079648
@@ -6357,6 +6539,10 @@ def main() -> int:
     if "mg3_banners" not in skip:
         print("\nPatching mg3.R00 (START! + instruction banners)...")
         patch_mg3_banners(rom, arm9, orig_rom)
+
+    if "mg1_text" not in skip:
+        print("\nPatching mg1.R00 (interview minigame text)...")
+        patch_mg1_text(rom, arm9, orig_rom)
 
     if "st3_sysmenu" not in skip:
         print("\nPatching st3.R00 (system menu buttons)...")
