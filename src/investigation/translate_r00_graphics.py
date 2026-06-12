@@ -505,6 +505,99 @@ def patch_st2_tabs(rom, arm9, orig_rom):
     print(f"  st2.R00: {len(cur)} -> {len(new_st2)} bytes")
 
 
+# ── st2.R00 ch3: name-entry prompt strips (P4, 2026-06-11 audit) ───────
+# Three 192x32 OBJ strips, each three 8x4 sprites side by side (ARM9 spec
+# list 0x33 @0x020E907E, specs 55-57): 苗字/名前/あだな を入力してください.
+# Floating glyphs on transparency: cream fill (15), pink outline (2), and a
+# 1px dark-blue drop shadow (1) — the JP's two-tone bevel.  Full wipe +
+# redraw, centered on the JP bbox.
+ST2_PROMPTS = [
+    ((252, 284, 316), "Enter your last name"),
+    ((348, 380, 412), "Enter your first name"),
+    ((444, 476, 508), "Enter your nickname"),
+]
+
+
+def patch_st2_prompts(rom, arm9, orig_rom):
+    fname = "bmp/st2.R00"
+    cur = bytes(rom.getFileByName(fname))
+    entries = [read_chunk_entry(arm9, ST2_TABLE, i) for i in range(5)]
+    c_o, c_s = entries[3]
+    ancg, _ = decode_lzss_blob(cur[c_o:c_o + c_s])
+    tile_bytes = bytearray(ancg[8:])
+    ancg_header = ancg[:8]
+
+    W, H = 192, 32
+    f = ImageFont.truetype(FONT_PATH, 14)
+    for bases, text in ST2_PROMPTS:
+        # decode the strip, find the JP bbox for centering
+        cv = [[0] * W for _ in range(H)]
+        for si, t0 in enumerate(bases):
+            for t in range(32):
+                for y in range(8):
+                    for x in range(0, 8, 2):
+                        b = tile_bytes[(t0 + t) * 32 + y * 4 + x // 2]
+                        cx0 = si * 64 + (t % 8) * 8 + x
+                        cv[(t // 8) * 8 + y][cx0] = b & 0xF
+                        cv[(t // 8) * 8 + y][cx0 + 1] = (b >> 4) & 0xF
+        ink = [(x, y) for y in range(H) for x in range(W) if cv[y][x]]
+        gcx = (min(x for x, _ in ink) + max(x for x, _ in ink) + 1) // 2 \
+            if ink else W // 2
+        gcy = (min(y for _, y in ink) + max(y for _, y in ink) + 1) // 2 \
+            if ink else H // 2
+        bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
+            (0, 0), text, font=f)
+        tw, th = bb[2] - bb[0], bb[3] - bb[1]
+        tx = gcx - tw // 2 - bb[0]
+        ty = gcy - th // 2 - bb[1]
+        fimg = Image.new("L", (W, H), 255)
+        ImageDraw.Draw(fimg).text((tx, ty), text, fill=0, font=f)
+        himg = Image.new("L", (W, H), 255)
+        ImageDraw.Draw(himg).text((tx, ty), text, fill=0, font=f,
+                                  stroke_width=1, stroke_fill=0)
+        simg = Image.new("L", (W, H), 255)
+        ImageDraw.Draw(simg).text((tx + 1, ty + 1), text, fill=0, font=f,
+                                  stroke_width=1, stroke_fill=0)
+        for y in range(H):
+            for x in range(W):
+                if fimg.getpixel((x, y)) < 128:
+                    cv[y][x] = 15
+                elif himg.getpixel((x, y)) < 128:
+                    cv[y][x] = 2
+                elif simg.getpixel((x, y)) < 128:
+                    cv[y][x] = 1
+                else:
+                    cv[y][x] = 0
+        for si, t0 in enumerate(bases):
+            for t in range(32):
+                for y in range(8):
+                    for x in range(0, 8, 2):
+                        cx0 = si * 64 + (t % 8) * 8 + x
+                        lo = cv[(t // 8) * 8 + y][cx0] & 0xF
+                        hi = cv[(t // 8) * 8 + y][cx0 + 1] & 0xF
+                        tile_bytes[(t0 + t) * 32 + y * 4 + x // 2] = \
+                            lo | (hi << 4)
+        print(f"  st2 prompt t{bases[0]}: {text}")
+
+    new_ancg = ancg_header + bytes(tile_bytes)
+    compressed = compress_with_header(new_ancg)
+    new_st2 = bytearray()
+    new_offsets = {}
+    for i, (o, s) in enumerate(entries):
+        while len(new_st2) % 4:
+            new_st2.append(0)
+        new_offsets[i] = len(new_st2)
+        if i == 3:
+            new_st2.extend(compressed)
+        else:
+            new_st2.extend(cur[o:o + s])
+    for i, (o, s) in enumerate(entries):
+        new_size = len(compressed) if i == 3 else s
+        write_chunk_entry(arm9, ST2_TABLE, i, new_offsets[i], new_size)
+    rom.setFileByName(fname, bytes(new_st2))
+    print(f"  st2.R00: {len(cur)} -> {len(new_st2)} bytes")
+
+
 # ── title.R00: title screen menu buttons ──────────────────────────
 
 TITLE_TABLE = 0x02079648
@@ -6108,6 +6201,10 @@ def main() -> int:
     if "st2_tabs" not in skip:
         print("\nPatching st2.R00 (keyboard mode tabs, chunk 0)...")
         patch_st2_tabs(rom, arm9, orig_rom)
+
+    if "st2_prompts" not in skip:
+        print("\nPatching st2.R00 (name-entry prompts, chunk 3)...")
+        patch_st2_prompts(rom, arm9, orig_rom)
 
     if "st3_sysmenu" not in skip:
         print("\nPatching st3.R00 (system menu buttons)...")
