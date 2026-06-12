@@ -71,12 +71,16 @@ session as it-was-katsumata, never push, never stage `tools/_*`.
         ページ counter; bio prose may be script-side, out of graphics scope).
       - FIND-006 usage CONFIRMED: sevens_live.png shows the JP opponent plates
         (レイラ/シン/淳子 + のこり/パス counters) on the live Sevens board.
+      **S6 cell-map crack (2026-06-11):** the parked "ASCR decoder" is DONE and went
+      further — FIND-003 and FIND-004 are now fully READ offline (exact layouts, no BG
+      dumps needed); FIND-006 sheets characterized as the same OAM-spec class. See the
+      findings register + Log.
 - [~] S7 — v4 REBUILT 2026-06-10 (40,031,944 B, close→patch→reload done) including the
-      FIND-005 title cards. Remaining: the user's single-boot pass. During that boot,
-      capture BG-layer dumps on three screens to unlock the parked finds (the game's own
-      tilemaps give the arrangement the type-3 container hides): name-input screen
-      (FIND-004), notebook Character-Info profile page (FIND-003), Sevens board
-      (FIND-006). Fixes then land offline + one final rebuild.
+      FIND-005 title cards. Remaining: the user's single-boot pass. (2026-06-11: the
+      planned BG-layer dumps are NO LONGER NEEDED — FIND-003/004 layouts solved
+      statically by the cell-map + OAM-spec decode; FIND-006's mg1 spec lists are the
+      only arrangement still open, and those are statically decodable the same way.)
+      Ratified fixes then land offline + one final rebuild.
 
 ## Coverage map (32 R00 files)
 
@@ -136,18 +140,28 @@ cosmetic) | evidence | proposed fix`
   digit sets, "HIT?!" — beyond the ratified onomatopoeia-icon skip; ch1 sheet is already
   EN "TIME"/"miss") | qa/audit_sweep/mg3/triage_p001.png | candidate translate in fix wave;
   needs usage/layout check first — user call
-- FIND-003 | note_chr.R00 ch1 (182t) | untranslated-JP (Character Info notebook page
-  furniture: vertical JP columns + stat-label glyphs; only the shared Back was patched) |
-  qa/audit_sweep/note_chr/note_chr_p000.png | candidate translate; needs proper layout
-  render to read the labels — user call
-- FIND-004 | st2.R00 ch3 (540t, byte-identical) | untranslated-JP (name-entry screen
-  prompt text sheet — multiple 入力/名前 prompt variants) |
-  qa/audit_sweep/st2/st2_p001.png | usage CONFIRMED on-screen (v_nameinput.png).
-  **S6 analysis (2026-06-10):** prompts identified (苗字/名前/あだ名 + 入力してください
-  variants); ink idx {1,2,3}, 42 ink-tile runs mapped (tools/_st2_prompt_strips.py) but
-  NO plain grid width reassembles the lines — the sheet is TILEMAP-ARRANGED (st2 ch0
-  OTHER chunk likely holds the screen map). Next step: ASCR-map decoder, which also
-  unlocks FIND-003 (note_chr) and FIND-006 (mg1 board) — same screen-furniture class.
+- FIND-003 | note_chr.R00 ch3-ch11 (+ch1) | untranslated-JP — **FULLY READ 2026-06-11**:
+  ch3-11 = nine section-blobs, each ONE full-screen cell (256×192, 8bpp, 554-661 tiles)
+  = the Character-Info bio pages: ナナ(大崎ナナ)/ノブ(寺島伸夫)/ヤス(高木泰士)/
+  シン(岡崎真一)/タクミ(一ノ瀬巧)/レン(本城蓮)/レイラ(芹澤レイラ)/ナオキ(藤枝直樹)/
+  ハチ(小松奈々) — katakana name header + kanji full name + 6-8 line JP bio paragraph
+  baked into the page art. ch0 blob = memo-pad backdrop ("memo" already Latin, no JP).
+  ch1 (182t OBJ sheet, S3's "vertical JP columns") still needs its OAM-spec list (same
+  decode as st2 ch1). | qa/audit_sweep/note_chr/ch03..ch11_cell0.png, cells_p000.png |
+  translate = paragraph-scale re-render inside 9 single-cell screens (format cracked;
+  repack supports growth; 10-bit tile ceiling 1024/page vs ~554-661 now) — user call
+- FIND-004 | st2.R00 ch0/ch1/ch3 | untranslated-JP — **FULLY READ 2026-06-11** (cell-map
+  + ARM9 OAM-spec decode; the "tilemap-arranged" blocker is GONE):
+  ch0 section-blob, 17 cells = name-entry mode tabs かな/カナ/英数/漢字 in 3 states
+  (bright cells 3-6 / dim 8-11 / pressed 12-15) + panel furniture (backdrop, edge
+  strips, mascot cell 0) — qa/audit_sweep/st2/cells_p000..003.png;
+  ch3 OBJ sheet (540t, carved 100% by spec list 0x33 @0x020E907E) = three 192×32 prompt
+  strips 苗字を入力してください / 名前を入力してください / あだなを入力してください +
+  bubble/field/flower furniture — qa/audit_sweep/st2/ch3_specs.png;
+  ch1 OBJ sheet (202t, carved 100% by spec list 0x3d @0x020E8F98) = six buttons
+  苗字/名前/あだな/全消し/戻る/決定 — qa/audit_sweep/st2/ch1_specs.png.
+  Translate = standard OBJ button method (ch1 buttons, ch3 strips) + cell-blob tile
+  patch (ch0 tabs); exact layouts known, no BG dump needed — user call
 - FIND-005 | mg_rslt.R00 ch0/ch2/ch4 result title cards | **FIXED-OFFLINE 2026-06-10**:
   成功→SUCCESS, 失敗→GAME OVER (replaces the old ch2 revert — layout verified), 時間切れ→
   TIME'S UP. Index-faithful style transfer (per-row gradient profile + original outline
@@ -155,10 +169,13 @@ cosmetic) | evidence | proposed fix`
   byte-preserved (still JP — sub-layout unknown, logged as residual). Button-critic 3/3
   PASS_OFFLINE. Evidence: qa/audit_sweep/mg_rslt/titlecard_final.png. Needs final-boot
   in-game confirmation + rebuild.
-- FIND-006 | mg1.R00 ch1 (846t board sheet; ch3 likely same class) | untranslated-JP
-  (Sevens board furniture: dense JP message/help strings; card labels themselves are all
-  EN ✓) | qa/audit_sweep/mg1/mg1_p000.png | candidate translate; needs usage check (which
-  screens show these strings) — user call
+- FIND-006 | mg1.R00 ch1 (846t) + ch3 (1554t) OBJ sheets | untranslated-JP (Sevens
+  instructions/status: dense JP sentence fragments, TIME, digit sets; card labels all
+  EN ✓). 2026-06-11: ch0 section-blob = plaid board swatch, NO JP
+  (qa/audit_sweep/mg1/cells_p000.png); ch1/ch3 confirmed OAM-spec-arranged (same engine
+  as st2 — FUN_020192ac/02019234/02018a48 class); their spec lists near table
+  0x020E0434 / minigame setup are the next decode unit if ratified |
+  qa/audit_sweep/mg1/ch01_grid32.png, ch03_grid32.png | user call
 
 ## Tooling (all gitignored under tools/_)
 - `_audit_sweep.py` — universal orig-vs-v4 chunk sweep: own-ANCL palette resolution
@@ -171,9 +188,37 @@ cosmetic) | evidence | proposed fix`
 - `_r00_table_finder.py` — ARM9 (offset,size)-pair array scanner; full-coverage +
   chunk-0-decode validation; sanity-checked against known tables.
 - `_untouched_scan.py` — chunk-kind histogram for the 7 untouched files.
+- `_cellmap_decode.py` / `_cellmap_all.py` / `_cellmap_notechr.py` — **section-blob
+  ("type-3") decoder, format cracked 2026-06-11 via Ghidra FUN_0201d3ec**: header
+  u32[0..2] = WORD-offsets of three self-contained sections (palette / tiles /
+  cell-directory); each section opens {u32 a, u32 size_words} with data at
+  section+(a+1)*4, size (size_words-a-1)*4; bpp auto-detected (exact 8bpp fit on max
+  referenced tile index wins, else 4bpp — st2/mg1 8bpp, note_chr ch0 4bpp); cell dir
+  (FUN_0201d88c): dir.u32[i]*4 rel. offsets, entry 0 +4, cell = {u16 w,h; w*h NDS BG
+  u16 entries}, pal bits select the blob's OWN 16-color palettes. FUN_0201daa4 =
+  cell→screen blitter. NOTE: supersedes S2's "tiled 8bpp pal@20 smoothness-start"
+  approximation.
+- `_st2_oamspec.py` / `_st2_carve.py` — **ARM9 OBJ sprite-spec decode** (the engine
+  that arranges "tilemap-arranged" OBJ sheets): FUN_020192ac lists (kind 0
+  {0,tile,packed}; kind 1 = cluster ptr, sub-records {tile,packed,dx,dy} term -1),
+  FUN_02019234 lists {tile,packed} term -2 — packed: shape=bits4-5, size=bits0-1
+  (0x13=64×32, 0x03=64×64, 0x23=32×64...); FUN_02018a48 placement bytecode (op4 =
+  place spec N at x,y; term -1). st2: list 0x33 @0x020E907E carves ch3's 540t exactly
+  (specs 51-57), list 0x3d @0x020E8F98 carves ch1's 202t exactly (specs 61-70).
 - Gates for the fix wave (unmodified): `tools/qa_button_render.py` + button-critic.
 
 ## Log (newest first)
+- **2026-06-11 S6 (3/4):** cell-map format CRACKED via Ghidra (FUN_0201d3ec): the
+  "type-3" blobs are three self-contained sections (pal/tiles/cell-dir). Decoder built
+  + run: st2 ch0 (17 cells = mode tabs ×3 states + furniture), note_chr ch0 (memo pad,
+  no JP) + ch3-11 (NINE full-screen bio pages — whole cast, read), mg1 ch0 (plaid
+  swatch, no JP). st2's remaining sheets solved via the ARM9 OAM-spec lists
+  (FUN_020192ac/02019234/02018a48): **FIND-004 100% read** (tabs かな/カナ/英数/漢字,
+  prompts 苗字/名前/あだな を入力してください, buttons 苗字/名前/あだな/全消し/戻る/決定),
+  **FIND-003 100% read** (9 bio pages + memo backdrop), **FIND-006 characterized**
+  (mg1 ch1/ch3 = same OAM-spec class, JP-dense; spec lists not yet located). S7's
+  planned BG-layer dumps are now unnecessary for 003/004. All FINDs remain
+  ratification-gated for actual translation.
 - **2026-06-10 S6 (2/4, in progress):** FIND-004 analysis: prompt texts identified +
   ink runs mapped, but the sheet needs its tilemap (ch0) to reassemble — building an
   ASCR-map decoder is the next unit of work and unlocks FIND-003/004/006 together.
