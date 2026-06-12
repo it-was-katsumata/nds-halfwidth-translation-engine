@@ -3337,6 +3337,42 @@ def patch_mg0_sevens_buttons(rom, arm9, orig_rom):
                         tile_bytes[ct * 32 + y * 4 + x // 2] = lo | (hi << 4)
 
     from collections import Counter
+
+    # P3 (2026-06-11 audit, FIND-008 counter plate): the のこり/パス opponent
+    # plate = spec 1, tiles 0-31, ONE 64x32 sprite.  Labels are LEFT-aligned
+    # (the live counts render to their right); JP style = ink 3 strokes inside
+    # a white (15) halo on the d/b (13/11) stripe field; corner rivets and
+    # edge columns stay untouched (wipe zone x4-30 inside each label band).
+    plate = build((0,))
+    f_pl = ImageFont.truetype(SCHED_OVAL_FONT_PATH, 11)
+    for pl_text, py0, py1 in [("Left", 5, 16), ("Pass", 16, 28)]:
+        for y in range(py0, py1):
+            stripe_vals = [plate[y][x] for x in range(31, 59)
+                           if plate[y][x] in (11, 13)]
+            stripe = (Counter(stripe_vals).most_common(1)[0][0]
+                      if stripe_vals else 13)
+            for x in range(4, 31):
+                if plate[y][x] not in (11, 13):
+                    plate[y][x] = stripe
+        bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
+            (0, 0), pl_text, font=f_pl)
+        tw, th = bb[2] - bb[0], bb[3] - bb[1]
+        tx = 4 - bb[0]
+        ty = (py0 + py1 - th) // 2 - bb[1]
+        fimg = Image.new("L", (64, 32), 255)
+        ImageDraw.Draw(fimg).text((tx, ty), pl_text, fill=0, font=f_pl)
+        himg = Image.new("L", (64, 32), 255)
+        ImageDraw.Draw(himg).text((tx, ty), pl_text, fill=0, font=f_pl,
+                                  stroke_width=1, stroke_fill=0)
+        for y in range(py0, py1):
+            for x in range(4, 31):
+                if fimg.getpixel((x, y)) < 128:
+                    plate[y][x] = 3
+                elif himg.getpixel((x, y)) < 128:
+                    plate[y][x] = 15
+    write_back((0,), plate)
+    print("  mg0 sevens plate: Left/Pass (t0-31)")
+
     ITY0, ITY1 = 3, 20   # interior rows (keep top/bottom frame bands at y0-2,21-23)
     for bases, text, tx0, tx1, draw, draw_cx in MG0_SEVENS_BUTTONS:
         bw = cw * len(bases)
