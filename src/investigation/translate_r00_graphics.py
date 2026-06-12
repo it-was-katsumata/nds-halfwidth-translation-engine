@@ -598,6 +598,154 @@ def patch_st2_prompts(rom, arm9, orig_rom):
     print(f"  st2.R00: {len(cur)} -> {len(new_st2)} bytes")
 
 
+# ── mg3.R00 ch3: minigame banners (P5, 2026-06-11 audit) ───────────────
+# Spec list @0x020EA02A: spec 5 = スタート! (160x64: t500 64x64 + t564 64x64 +
+# t628 32x64) — white letters with light-blue interior stripes and dark-blue
+# outline over a row-banded comet tail; spec 17 = 上の通りに置いているか
+# チェック！ (256x32: t748/780/812/844, four 64x32) — blue ink on a 13/15
+# dither pill body inside a red/bevel frame.  Everything else on the sheet is
+# already EN or neutral (digits, miss!, Hit?, medallions).
+MG3_TABLE = 0x020EA17C
+
+
+def patch_mg3_banners(rom, arm9, orig_rom):
+    fname = "bmp/mg3.R00"
+    cur = bytes(rom.getFileByName(fname))
+    entries = [read_chunk_entry(arm9, MG3_TABLE, i) for i in range(251)]
+    c_o, c_s = entries[3]
+    ancg, _ = decode_lzss_blob(cur[c_o:c_o + c_s])
+    tile_bytes = bytearray(ancg[8:])
+    ancg_header = ancg[:8]
+
+    def decode(parts):
+        W = max(dx + tw * 8 for t0, tw, th, dx, dy in parts)
+        H = max(dy + th * 8 for t0, tw, th, dx, dy in parts)
+        cv = [[0] * W for _ in range(H)]
+        for t0, tw, th, dx, dy in parts:
+            for i in range(tw * th):
+                tx, ty = i % tw, i // tw
+                for y in range(8):
+                    for x in range(0, 8, 2):
+                        b = tile_bytes[(t0 + i) * 32 + y * 4 + x // 2]
+                        cv[dy + ty * 8 + y][dx + tx * 8 + x] = b & 0xF
+                        cv[dy + ty * 8 + y][dx + tx * 8 + x + 1] = (b >> 4) & 0xF
+        return cv
+
+    def encode(parts, cv):
+        for t0, tw, th, dx, dy in parts:
+            for i in range(tw * th):
+                tx, ty = i % tw, i // tw
+                for y in range(8):
+                    for x in range(0, 8, 2):
+                        lo = cv[dy + ty * 8 + y][dx + tx * 8 + x] & 0xF
+                        hi = cv[dy + ty * 8 + y][dx + tx * 8 + x + 1] & 0xF
+                        tile_bytes[(t0 + i) * 32 + y * 4 + x // 2] = \
+                            lo | (hi << 4)
+
+    def bbox_center(cv, cls):
+        pts = [(x, y) for y, row in enumerate(cv)
+               for x, v in enumerate(row) if v in cls]
+        if not pts:
+            return len(cv[0]) // 2, len(cv) // 2
+        return ((min(x for x, _ in pts) + max(x for x, _ in pts) + 1) // 2,
+                (min(y for _, y in pts) + max(y for _, y in pts) + 1) // 2)
+
+    # ---- spec 17: instruction banner ----
+    parts = [(748, 8, 4, 0, 0), (780, 8, 4, 64, 0),
+             (812, 8, 4, 128, 0), (844, 8, 4, 192, 0)]
+    cv = decode(parts)
+    INK = {1, 2, 4, 5, 7, 8, 9, 11, 12}
+    gcx, gcy = bbox_center(cv, INK)
+    # dither parity from a clean interior patch (x24,y9)
+    par = (24 + 9) % 2 if cv[9][24] == 13 else (24 + 9 + 1) % 2
+    for y in range(9, 23):
+        for x in range(24, 252):
+            if cv[y][x] in INK:
+                cv[y][x] = 13 if (x + y) % 2 == par else 15
+    text = "Check it matches the layout above!"
+    f = ImageFont.truetype(FONT_PATH, 13)
+    bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
+    tx = gcx - (bb[2] - bb[0]) // 2 - bb[0]
+    ty = gcy - (bb[3] - bb[1]) // 2 - bb[1]
+    fimg = Image.new("L", (256, 32), 255)
+    ImageDraw.Draw(fimg).text((tx, ty), text, fill=0, font=f)
+    for y in range(9, 23):
+        for x in range(24, 252):
+            if fimg.getpixel((x, y)) < 128:
+                cv[y][x] = 1
+    encode(parts, cv)
+    print(f"  mg3 instruction banner: {text}")
+
+    # ---- spec 5: START! banner ----
+    # Style transfer like the mg_rslt title cards: sample the JP letters'
+    # per-row gradient (pixels horizontally ENCLOSED by outline-1 within a
+    # stroke width — the comet tail's wide bands never qualify), wipe the
+    # whole canvas, redraw "START!" with that row profile + the original
+    # dark outline.  The comet-tail decoration is the accepted tradeoff.
+    parts = [(500, 8, 8, 0, 0), (564, 8, 8, 64, 0), (628, 4, 8, 128, 0)]
+    cv = decode(parts)
+    W, H = 160, 64
+    gcx, gcy = bbox_center(cv, {1, 15})
+    text = "START!"
+    f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, 30)
+    bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
+    tx = gcx - (bb[2] - bb[0]) // 2 - bb[0]
+    ty = gcy - (bb[3] - bb[1]) // 2 - bb[1]
+    fimg = Image.new("L", (W, H), 255)
+    ImageDraw.Draw(fimg).text((tx, ty), text, fill=0, font=f)
+    himg = Image.new("L", (W, H), 255)
+    ImageDraw.Draw(himg).text((tx, ty), text, fill=0, font=f,
+                              stroke_width=3, stroke_fill=0)
+    rimg = Image.new("L", (W, H), 255)
+    ImageDraw.Draw(rimg).text((tx, ty), text, fill=0, font=f,
+                              stroke_width=5, stroke_fill=0)
+    # cream->orange->red vertical ramp over the glyph rows (the JP letters'
+    # look, palette: 15/14 creams, 11 peach, 8 salmon, 6 orange-red, 2 red)
+    frows = [y for y in range(H)
+             if any(fimg.getpixel((x, y)) < 128 for x in range(W))]
+    fy0, fy1 = (min(frows), max(frows)) if frows else (0, H - 1)
+    RAMP = [(0.40, 15), (0.55, 14), (0.70, 11), (0.82, 8), (0.92, 6),
+            (1.01, 2)]
+
+    def ramp_v(y):
+        t = (y - fy0) / max(1, fy1 - fy0)
+        for stop, v in RAMP:
+            if t < stop:
+                return v
+        return 2
+
+    for y in range(H):
+        for x in range(W):
+            if fimg.getpixel((x, y)) < 128:
+                cv[y][x] = ramp_v(y)
+            elif himg.getpixel((x, y)) < 128:
+                cv[y][x] = 1            # thick dark outline
+            elif rimg.getpixel((x, y)) < 128:
+                cv[y][x] = 15           # outer cream rim (the JP halo)
+            else:
+                cv[y][x] = 0
+    encode(parts, cv)
+    print(f"  mg3 start banner: {text}")
+
+    new_ancg = ancg_header + bytes(tile_bytes)
+    compressed = compress_with_header(new_ancg)
+    new_data = bytearray()
+    new_offsets = {}
+    for i, (o, s) in enumerate(entries):
+        while len(new_data) % 4:
+            new_data.append(0)
+        new_offsets[i] = len(new_data)
+        if i == 3:
+            new_data.extend(compressed)
+        else:
+            new_data.extend(cur[o:o + s])
+    for i, (o, s) in enumerate(entries):
+        new_size = len(compressed) if i == 3 else s
+        write_chunk_entry(arm9, MG3_TABLE, i, new_offsets[i], new_size)
+    rom.setFileByName(fname, bytes(new_data))
+    print(f"  mg3.R00: {len(cur):,} -> {len(new_data):,} bytes")
+
+
 # ── title.R00: title screen menu buttons ──────────────────────────
 
 TITLE_TABLE = 0x02079648
@@ -6205,6 +6353,10 @@ def main() -> int:
     if "st2_prompts" not in skip:
         print("\nPatching st2.R00 (name-entry prompts, chunk 3)...")
         patch_st2_prompts(rom, arm9, orig_rom)
+
+    if "mg3_banners" not in skip:
+        print("\nPatching mg3.R00 (START! + instruction banners)...")
+        patch_mg3_banners(rom, arm9, orig_rom)
 
     if "st3_sysmenu" not in skip:
         print("\nPatching st3.R00 (system menu buttons)...")
