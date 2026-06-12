@@ -1422,6 +1422,181 @@ def patch_notechr_page(rom, arm9, orig_rom):
           f"{len(new_data):,} bytes")
 
 
+# ── note_chr.R00 ch3-11: Character-Info bio pages (P8, 2026-06-11) ─────
+# Nine section-blobs (pal/tiles/cell-dir, Ghidra FUN_0201d3ec), each ONE
+# 32x24 cell = a full 256x192 8bpp screen: character art left, text panel
+# right.  The JP text (name header + kanji full name + bio paragraph) is
+# wiped by palette-LUMINANCE classes inside the fixed panel zone and
+# BFS-inpainted from the surrounding page art, then the EN text is drawn
+# with the page's own darkest/lightest indices.  Tile sections are rebuilt
+# from scratch with dedup (each blob's tiles serve only its own cell).
+NOTECHR_BIO_ZONE = (114, 239, 10, 189)
+NOTECHR_BIOS = {
+    3: ("Nana", "(Nana Osaki)",
+        ["Vocalist of the punk", "band Blast. Came to",
+         "Tokyo to make it big.", "Her debut comes just",
+         "as her romance with", "Ren of Trapnest is", "exposed."]),
+    4: ("Nobu", "(Nobuo Terashima)",
+        ["Blast's guitarist and", "songwriter. Heir to an",
+         "old inn, he came to", "Tokyo to chase music.",
+         "Honest to a fault and", "pure-hearted."]),
+    5: ("Yasu", "(Yasushi Takagi)",
+        ["Blast's drummer and", "leader. A skinhead in",
+         "shades, yet sensible", "and deeply trusted by",
+         "everyone around him."]),
+    6: ("Shin", "(Shinichi Okazaki)",
+        ["Blast's bassist, a boy", "wrapped in mystery.",
+         "He looks up to Ren of", "Trapnest. His private",
+         "life is another story."]),
+    7: ("Takumi", "(Takumi Ichinose)",
+        ["Trapnest's bassist and", "leader. Cool on the",
+         "surface, he believes", "only he can make",
+         "Reira's voice shine."]),
+    8: ("Ren", "(Ren Honjo)",
+        ["Trapnest's guitarist", "and songwriter. Once",
+         "Blast's bassist, he was", "scouted away to Tokyo.",
+         "Nana's lover."]),
+    9: ("Reira", "(Reira Serizawa)",
+        ["Trapnest's vocalist", "and lyricist. A beauty",
+         "with an angelic voice,", "and a childlike side",
+         "she never outgrew."]),
+    10: ("Naoki", "(Naoki Fujieda)",
+         ["Trapnest's drummer.", "Met Takumi back in",
+          "junior high. Endlessly", "cheerful and chatty.",
+          "Hates anything dull."]),
+    11: ("Hachi", "(Nana Komatsu)",
+         ["Came to Tokyo chasing", "a boyfriend, and met",
+          "Nana. Sharing room 707", "made them best friends.",
+          "A bright, love-prone,", "ordinary girl."]),
+}
+
+
+def patch_notechr_bios(rom, arm9, orig_rom):
+    from collections import Counter, deque
+    fname = "bmp/note_chr.R00"
+    cur = bytes(rom.getFileByName(fname))
+    entries = [read_chunk_entry(arm9, 0x0207EAC8, i) for i in range(12)]
+    new_chunks = {}
+    for ci, (name, fullname, lines) in sorted(NOTECHR_BIOS.items()):
+        o, s = entries[ci]
+        blob = bytearray(decode_lzss_blob(cur[o:o + s])[0])
+        sec_t = struct.unpack("<I", blob[4:8])[0] * 4
+        sec_m = struct.unpack("<I", blob[8:12])[0] * 4
+        sec_p = struct.unpack("<I", blob[0:4])[0] * 4
+        p_a, p_sw = struct.unpack("<II", blob[sec_p:sec_p + 8])
+        praw = blob[sec_p + (p_a + 1) * 4: sec_p + p_sw * 4]
+        pal = []
+        for c in range(len(praw) // 2):
+            v = struct.unpack("<H", praw[c * 2:c * 2 + 2])[0]
+            pal.append(((v & 31) << 3, ((v >> 5) & 31) << 3,
+                        ((v >> 10) & 31) << 3))
+        t_a, t_sw = struct.unpack("<II", blob[sec_t:sec_t + 8])
+        tdata = sec_t + (t_a + 1) * 4
+        traw = blob[tdata:sec_t + t_sw * 4]
+        cell = sec_m + struct.unpack("<I", blob[sec_m:sec_m + 4])[0] * 4 + 4
+        w, h = struct.unpack("<HH", blob[cell:cell + 4])
+        eoff = cell + 4
+        ents = list(struct.unpack(f"<{w*h}H", blob[eoff:eoff + w * h * 2]))
+        cv = [[0] * (w * 8) for _ in range(h * 8)]
+        for k, e in enumerate(ents):
+            tn, hf, vf = e & 0x3FF, e >> 10 & 1, e >> 11 & 1
+            td = traw[tn * 64:(tn + 1) * 64]
+            tx, ty = k % w, k // w
+            for y in range(8):
+                for x in range(8):
+                    dx = (7 - x) if hf else x
+                    dy = (7 - y) if vf else y
+                    cv[ty * 8 + dy][tx * 8 + dx] = td[y * 8 + x]
+
+        def luma(i):
+            r, g, b = pal[i]
+            return 0.299 * r + 0.587 * g + 0.114 * b
+
+        x0, x1, y0, y1 = NOTECHR_BIO_ZONE
+        zone_hist = Counter(cv[y][x] for y in range(y0, y1)
+                            for x in range(x0, x1))
+        ink_i = min((i for i in zone_hist if zone_hist[i] > 40), key=luma)
+        # Flatten the panel interior to its cream paper color: the JP glyph
+        # anti-alias shares luma with the flower watermarks, so a selective
+        # wipe always leaves ghosts — losing the faint watermark inside the
+        # text panel is the accepted tradeoff (cf. the endsel diamonds).
+        creams = [i for i in zone_hist if luma(i) >= 225]
+        cream = max(creams, key=lambda i: zone_hist[i]) if creams else \
+            max(zone_hist, key=luma)
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                cv[y][x] = cream
+        # draw EN: all dark ink (the JP page text is dark on the cream panel)
+        W, H = w * 8, h * 8
+        dimg = Image.new("L", (W, H), 255)
+        zcx = (x0 + x1) // 2
+        fh = ImageFont.truetype(SCHED_OVAL_FONT_PATH, 16)
+        bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
+            (0, 0), name, font=fh)
+        ImageDraw.Draw(dimg).text(
+            (zcx - (bb[2] - bb[0]) // 2 - bb[0], 18 - (bb[3] - bb[1]) // 2
+             - bb[1]), name, fill=0, font=fh)
+        fs = ImageFont.truetype(FONT_PATH, 10)
+        bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
+            (0, 0), fullname, font=fs)
+        ImageDraw.Draw(dimg).text(
+            (zcx - (bb[2] - bb[0]) // 2 - bb[0], 38 - (bb[3] - bb[1]) // 2
+             - bb[1]), fullname, fill=0, font=fs)
+        yline = 54
+        for line in lines:
+            ImageDraw.Draw(dimg).text((x0 + 4, yline), line, fill=0, font=fs)
+            yline += 13
+        # threshold 160 (not 128): at 10px the anti-aliased bowls of 'a'/'e'
+        # lose pixels at 128 and misread (the critic caught 'and'->'end')
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                if dimg.getpixel((x, y)) < 160:
+                    cv[y][x] = ink_i
+        # re-encode: fresh tile section with dedup (this cell owns all tiles)
+        new_tiles = []
+        seen = {}
+        for k in range(w * h):
+            tx, ty = k % w, k // w
+            tb = bytes(cv[ty * 8 + y][tx * 8 + x]
+                       for y in range(8) for x in range(8))
+            if tb not in seen:
+                seen[tb] = len(new_tiles)
+                new_tiles.append(tb)
+            ents[k] = seen[tb] | (ents[k] & 0xF000)
+        if len(new_tiles) > 1023:
+            raise RuntimeError(f"note_chr ch{ci}: {len(new_tiles)} tiles")
+        new_t_sw = (tdata - sec_t + len(new_tiles) * 64) // 4
+        out = bytearray(blob[:sec_t])
+        out += struct.pack("<II", t_a, new_t_sw)
+        out += blob[sec_t + 8:tdata]
+        out += b"".join(new_tiles)
+        new_sec_m = len(out)
+        tail = bytearray(blob[sec_m:])
+        rel = eoff - sec_m
+        tail[rel:rel + w * h * 2] = struct.pack(f"<{w*h}H", *ents)
+        out += tail
+        out[8:12] = struct.pack("<I", new_sec_m // 4)
+        new_chunks[ci] = compress_with_header(bytes(out))
+        print(f"  note_chr ch{ci}: {name} ({len(traw)//64} -> "
+              f"{len(new_tiles)} tiles)")
+
+    new_data = bytearray()
+    new_offsets = {}
+    for i, (o, s) in enumerate(entries):
+        while len(new_data) % 4:
+            new_data.append(0)
+        new_offsets[i] = len(new_data)
+        if i in new_chunks:
+            new_data.extend(new_chunks[i])
+        else:
+            new_data.extend(cur[o:o + s])
+    for i, (o, s) in enumerate(entries):
+        new_size = len(new_chunks[i]) if i in new_chunks else s
+        write_chunk_entry(arm9, 0x0207EAC8, i, new_offsets[i], new_size)
+    rom.setFileByName(fname, bytes(new_data))
+    print(f"  note_chr.R00: {len(cur):,} -> {len(new_data):,} bytes")
+
+
 # ── Shared 決定 OK / Confirm button across multiple R00 chunks ────────
 # Same 8+4+1 sprite layout as the shared Back button, used as the
 # confirm/OK button paired with Back on scenes like character creation,
@@ -6744,6 +6919,10 @@ def main() -> int:
     if "notechr_page" not in skip:
         print("\nPatching note_chr.R00 (PAGE label)...")
         patch_notechr_page(rom, arm9, orig_rom)
+
+    if "notechr_bios" not in skip:
+        print("\nPatching note_chr.R00 (character bio pages)...")
+        patch_notechr_bios(rom, arm9, orig_rom)
 
     if "shared_ok" not in skip:
         print("\nPatching shared 決定 OK button across multiple R00s...")
