@@ -136,10 +136,18 @@ runtime-font katakana (ARM9 class), mg_rslt ch2 (reverted-JP, layout unconfirmed
 Format: `FIND-NNN | file/chunk | severity (BAD-render / untranslated-JP / text-QA /
 cosmetic) | evidence | proposed fix`
 
-- FIND-001 | sn_bg.R00 ch12 (+ch66/ch102 signage class) | untranslated-JP (baked into
-  background art: magazine paragraphs, storefront signs, info board) |
-  qa/audit_sweep/sn_bg/triage_p000/p003/p005.png | recommend LEAVE-AS-IS (in-world flavor
-  art; translating baked BG print = large art effort, atypical for fan patches) — user call
+- FIND-001 | sn_bg.R00 ch12/ch66/ch102 | **RESOLVED 2026-06-12 (P9, user-directed
+  "try to do P9")**: proper section-blob renders re-examined all three. ch66 turned
+  out to be the PHOTO-SHOOT minigame backdrop with real UI-scale JP — TRANSLATED
+  (patch_snbg_photoshoot): 写真撮影 → "PHOTO SHOOT" (orange-gradient/outline/rim
+  style sampled from the JP letters, row-wise inpaint of the blue panel) and モデル →
+  "Model" as a white/red callout TAG (the JP bare text sat over three different
+  structures — card edge/wall/grass — that no inpaint reconstructs; the original
+  red pointer line now meets the tag). Critic: full PASS. ch12 (magazine spread)
+  and ch102 (cinema lobby) were inspected at 4x: their "text" is GREEKED sub-glyph
+  texture (3-5px squiggles, not language; ch12's headline is already EN "BLACK
+  STONES") — left as-is, nothing translatable exists |
+  qa/audit_sweep/sn_bg/p9_ch66_orig_vs_new.png, p9_zoom12a.png, p9_zoom102a/b.png |
 - FIND-002 | mg3.R00 ch3 (966t big UI sheet) | untranslated-JP — **FULLY READ
   2026-06-11** via the spec list @0x020EA02A (20 specs, exact 966t): the only JP is
   the スタート! banner (spec5, 160×64) and ONE instruction banner
@@ -251,6 +259,13 @@ cosmetic) | evidence | proposed fix`
 - Gates for the fix wave (unmodified): `tools/qa_button_render.py` + button-critic.
 
 ## Log (newest first)
+- **2026-06-12 P9 done for real (user: "try to do P9"):** sn_bg re-examined with the
+  exact section-blob decoder. ch66 = the photo-shoot minigame backdrop → translated
+  (写真撮影 → PHOTO SHOOT in the JP letter style; モデル → "Model" callout tag);
+  ch12/ch102 micro-print confirmed greeked texture (not language) at 4x — nothing
+  to translate. Critic full PASS. v4 FINAL: 39,945,928 B. FIND-001 closed; the
+  whole findings register is now resolved (translated or confirmed-nothing-to-do).
+  Boot list += the photo-shoot backdrop.
 - **2026-06-11 P1-P9 WAVE (user-ratified via findings_review/FINDINGS.md, "work the
   whole list in order"):** every open untranslated finding is now FIXED OFFLINE and
   baked into v4 (39,947,464 B, single final rebuild):
