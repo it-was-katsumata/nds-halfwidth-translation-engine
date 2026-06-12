@@ -1538,6 +1538,25 @@ def patch_notechr_bios(rom, arm9, orig_rom):
                 tpl[(ny, nx)] = tpl[(y, x)]
                 dq.append((ny, nx))
 
+    # SECOND PASS: the vote still leaks ink anti-alias where several pages
+    # inked the same spot — those ghosts are WARM-GRAY (green > blue, the
+    # ink picked up the paper's warmth) while every legit panel color is
+    # pink (blue >= green: flowers, rules, bands) or bright cream.  The
+    # page is vertically periodic every 16px (the rule pitch), so ghost
+    # pixels are resampled from the same rule-phase above/below.
+    def _ghosty(c):
+        return (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] < 228
+                and c[1] > c[2] + 4)
+
+    for (y, x) in [k for k, c in tpl.items() if _ghosty(c)]:
+        cands = [tpl[(y + dy, x)] for dy in (-16, 16, -32, 32, -48, 48,
+                                             -64, 64)
+                 if (y + dy, x) in tpl and not _ghosty(tpl[(y + dy, x)])]
+        if cands:
+            paper = [c for c in cands
+                     if 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] >= 228]
+            tpl[(y, x)] = paper[0] if paper else cands[0]
+
     for ci, (name, fullname, lines) in sorted(NOTECHR_BIOS.items()):
         o, s = entries[ci]
         blob = bytearray(decode_lzss_blob(cur[o:o + s])[0])
@@ -1607,12 +1626,14 @@ def patch_notechr_bios(rom, arm9, orig_rom):
         fs = ImageFont.truetype(FONT_PATH, 10)
         ascent, _descent = fs.getmetrics()
         RULES = (47, 63, 79, 95, 111, 127, 143, 159, 175)
+        # body text LEFT-aligned at the writing margin (x120, inside the
+        # lace border like the JP) — centering pushed long lines onto the
+        # panel's left lace edge
         for li, line in enumerate([fullname] + lines):
             bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
                 (0, 0), line, font=fs)
             ImageDraw.Draw(dimg).text(
-                (zcx - (bb[2] - bb[0]) // 2 - bb[0], RULES[li] - ascent),
-                line, fill=0, font=fs)
+                (120 - bb[0], RULES[li] - ascent), line, fill=0, font=fs)
         # threshold 160 (not 128): at 10px the anti-aliased bowls of 'a'/'e'
         # lose pixels at 128 and misread (the critic caught 'and'->'end')
         for y in range(y0, y1):
