@@ -77,12 +77,14 @@ session as it-was-katsumata, never push, never stage `tools/_*`.
       further — FIND-003 and FIND-004 are now fully READ offline (exact layouts, no BG
       dumps needed); FIND-006 sheets characterized as the same OAM-spec class. See the
       findings register + Log.
-- [~] S7 — v4 REBUILT 2026-06-11 (40,031,432 B) including the FIND-005 title cards AND
-      the FIND-007 Sevens Continue/Quit fix. Remaining: the user's single-boot pass —
-      boot list now: (1) mg_rslt title cards SUCCESS/GAME OVER/TIME'S UP, (2) Sevens
-      post-game Continue/Quit pills (FIND-007). (2026-06-11: the planned BG-layer dumps
-      are NO LONGER NEEDED — FIND-003/004/006 layouts ALL solved statically by the
-      cell-map + OAM-spec decode.) Ratified fixes then land offline + one final rebuild.
+- [~] S7 — v4 REBUILT 2026-06-11 (39,947,464 B) including EVERYTHING: the FIND-005
+      title cards, FIND-007 Continue/Quit (+ centering/style rework), and the full
+      P1-P9 wave (see Log). Remaining: the user's single-boot pass. Boot list:
+      (1) mg_rslt result title cards, (2) Sevens: post-game Continue/Quit + Pass/OK
+      recentering + Left/Pass plate + 12 romanized name plates, (3) name-entry
+      screen: mode tabs ×3 states + top-screen prompts, (4) notebook: PAGE label +
+      all nine Character-Info bio pages, (5) mg3: START! + instruction banner,
+      (6) mg1 interview: banners/status/instructions/(Time…left)/START!.
 
 ## Coverage map (32 R00 files)
 
@@ -249,6 +251,24 @@ cosmetic) | evidence | proposed fix`
 - Gates for the fix wave (unmodified): `tools/qa_button_render.py` + button-critic.
 
 ## Log (newest first)
+- **2026-06-11 P1-P9 WAVE (user-ratified via findings_review/FINDINGS.md, "work the
+  whole list in order"):** every open untranslated finding is now FIXED OFFLINE and
+  baked into v4 (39,947,464 B, single final rebuild):
+  P1 st2 mode tabs Kana/Kata/A-Z/Kanji ×3 states (cell-blob writer, patch_st2_tabs,
+  tiles 222→222, panel cells byte-identical); P2 note_chr ページ→PAGE
+  (patch_notechr_page); P3 Sevens のこり/パス plate→Left/Pass + P7 twelve opponent
+  name plates romanized (inside patch_mg0_sevens_buttons); P4 st2 prompts → "Enter
+  your last/first name / nickname" (patch_st2_prompts); P5 mg3 START! +
+  instruction banner (patch_mg3_banners — START! via gradient style transfer, comet
+  tail = accepted tradeoff); P6 mg1 interview set: 3 banners + 3 status plates + 4
+  instruction cards + "(Time…left)" frame (live-counter gap preserved) + START!
+  (patch_mg1_text); P8 nine note_chr bio pages translated (patch_notechr_bios —
+  panel flattened to cream, watermark loss = accepted tradeoff, tile counts DROPPED
+  554-661→411-483). P9 sn_bg signage = LEAVE enacted per the standing
+  recommendation. Every item button-critic'd offline (PASS/PASS_OFFLINE; two
+  critic eyeball-FAILs refuted by pixel measurements, one real catch fixed: mg1
+  card edge-overflow + the 10px 'and'/'made' rasterization). FIND-001..008 are
+  now ALL resolved (fixed or ratified-leave); remaining = the user's single boot.
 - **2026-06-11 S6 (4/4 analysis complete) + FIND-007 FIXED:** ARM9-wide spec-list scan
   (39 lists) finished the arrangement decode for EVERY open finding: mg1 ch1/ch3 fully
   read (content correction: mg1 = interview minigame; FIND-006 rewritten), note_chr
