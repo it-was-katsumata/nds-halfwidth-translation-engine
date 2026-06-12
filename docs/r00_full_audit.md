@@ -138,11 +138,13 @@ cosmetic) | evidence | proposed fix`
   background art: magazine paragraphs, storefront signs, info board) |
   qa/audit_sweep/sn_bg/triage_p000/p003/p005.png | recommend LEAVE-AS-IS (in-world flavor
   art; translating baked BG print = large art effort, atypical for fan patches) — user call
-- FIND-002 | mg3.R00 ch3 (966t big UI sheet) | untranslated-JP (minigame UI strings, two
-  digit sets, "HIT?!" — beyond the ratified onomatopoeia-icon skip; ch1 sheet is already
-  EN "TIME"/"miss") | qa/audit_sweep/mg3/triage_p001.png | candidate translate in fix wave;
-  2026-06-11: the layout blocker is likely gone — the ARM9 spec-list scan found a list
-  @0x020EA02A (20 specs, max tile 965 = exact 966t fit) ready for the same carve — user call
+- FIND-002 | mg3.R00 ch3 (966t big UI sheet) | untranslated-JP — **FULLY READ
+  2026-06-11** via the spec list @0x020EA02A (20 specs, exact 966t): the only JP is
+  the スタート! banner (spec5, 160×64) and ONE instruction banner
+  上の通りに置いているかチェック！ (spec17, 256×32). Everything else is already EN
+  ("miss!" bar, "Hit?" gauge) or neutral (digits 0-9, ①②③ medallions, dizzy face,
+  furniture) — much smaller scope than the triage estimate |
+  qa/audit_sweep/mg3/ch3_specs_p000..002.png | exact layout known — user call
 - FIND-003 | note_chr.R00 ch3-ch11 (+ch1) | untranslated-JP — **FULLY READ 2026-06-11**:
   ch3-11 = nine section-blobs, each ONE full-screen cell (256×192, 8bpp, 554-661 tiles)
   = the Character-Info bio pages: ナナ(大崎ナナ)/ノブ(寺島伸夫)/ヤス(高木泰士)/
