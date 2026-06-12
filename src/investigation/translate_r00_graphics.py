@@ -936,6 +936,69 @@ def patch_shared_back_button(rom, arm9, orig_rom):
               f"{len(cur_data):,} -> {len(new_data):,} bytes")
 
 
+# ── note_chr.R00 ch1: ページ page label (P2, 2026-06-11 audit) ─────────
+# The notebook's page indicator, an OBJ cluster of two sprites (ARM9 spec
+# list @0x0207EB28, spec 11): t88 4x2 (32x16) @(0,0) + t96 1x2 (8x16)
+# @(32,0) = one 40x16 canvas.  The JP ページ is ink-1 strokes (+AA) inside
+# a ~2px white (15) halo on transparency; "PAGE" is drawn the same way.
+def patch_notechr_page(rom, arm9, orig_rom):
+    fname = "bmp/note_chr.R00"
+    cur = bytes(rom.getFileByName(fname))
+    entries = [read_chunk_entry(arm9, 0x0207EAC8, i) for i in range(12)]
+    c_o, c_s = entries[1]
+    ancg, _ = decode_lzss_blob(cur[c_o:c_o + c_s])
+    tile_bytes = bytearray(ancg[8:])
+    ancg_header = ancg[:8]
+
+    W, H = 40, 16
+    text = "PAGE"
+    f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, 12)
+    bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    tx = (W - tw) // 2 - bb[0]
+    ty = (H - th) // 2 - bb[1]
+    fimg = Image.new("L", (W, H), 255)
+    ImageDraw.Draw(fimg).text((tx, ty), text, fill=0, font=f)
+    himg = Image.new("L", (W, H), 255)
+    ImageDraw.Draw(himg).text((tx, ty), text, fill=0, font=f,
+                              stroke_width=2, stroke_fill=0)
+    cv = [[0] * W for _ in range(H)]
+    for y in range(H):
+        for x in range(W):
+            if fimg.getpixel((x, y)) < 128:
+                cv[y][x] = 1
+            elif himg.getpixel((x, y)) < 128:
+                cv[y][x] = 15
+    for t0, tw_t, th_t, dx, dy in [(88, 4, 2, 0, 0), (96, 1, 2, 32, 0)]:
+        for i in range(tw_t * th_t):
+            ti = t0 + i
+            tcx, tcy = i % tw_t, i // tw_t
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    lo = cv[dy + tcy * 8 + y][dx + tcx * 8 + x] & 0xF
+                    hi = cv[dy + tcy * 8 + y][dx + tcx * 8 + x + 1] & 0xF
+                    tile_bytes[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+
+    new_ancg = ancg_header + bytes(tile_bytes)
+    compressed = compress_with_header(new_ancg)
+    new_data = bytearray()
+    new_offsets = {}
+    for i, (o, s) in enumerate(entries):
+        while len(new_data) % 4:
+            new_data.append(0)
+        new_offsets[i] = len(new_data)
+        if i == 1:
+            new_data.extend(compressed)
+        else:
+            new_data.extend(cur[o:o + s])
+    for i, (o, s) in enumerate(entries):
+        new_size = len(compressed) if i == 1 else s
+        write_chunk_entry(arm9, 0x0207EAC8, i, new_offsets[i], new_size)
+    rom.setFileByName(fname, bytes(new_data))
+    print(f"  note_chr PAGE label (t88-97): {len(cur):,} -> "
+          f"{len(new_data):,} bytes")
+
+
 # ── Shared 決定 OK / Confirm button across multiple R00 chunks ────────
 # Same 8+4+1 sprite layout as the shared Back button, used as the
 # confirm/OK button paired with Back on scenes like character creation,
@@ -6155,6 +6218,10 @@ def main() -> int:
     if "shared_back" not in skip:
         print("\nPatching shared 戻る Back button across multiple R00s...")
         patch_shared_back_button(rom, arm9, orig_rom)
+
+    if "notechr_page" not in skip:
+        print("\nPatching note_chr.R00 (PAGE label)...")
+        patch_notechr_page(rom, arm9, orig_rom)
 
     if "shared_ok" not in skip:
         print("\nPatching shared 決定 OK button across multiple R00s...")
