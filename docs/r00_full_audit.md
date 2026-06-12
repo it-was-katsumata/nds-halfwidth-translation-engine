@@ -194,10 +194,15 @@ cosmetic) | evidence | proposed fix`
   clusters t456+488 / t520+552, specs 38/39 @0x02064E36) was missed because the
   original live VRAM dump captured the PLAYING state only — exactly the Back/Open-Shop
   class this campaign was briefed to catch. Fixed in patch_mg0_sevens_buttons with the
-  user-approved Pass/OK index method (multi-sprite canvas support added); v4 REBUILT
-  (40,031,432 B); gate 4/4 PASS (centered ≤1px, body 95.9/97.8%, zero overflow);
-  button-critic 2/2 PASS_OFFLINE | qa/audit_sweep/mg0/ch3_specs_p002.png,
-  gate_Continue.png, gate_Quit.png, gate_metrics.json | needs in-game confirm (boot list)
+  user-approved Pass/OK index method (multi-sprite canvas support added); v4 REBUILT.
+  RESTYLED 2026-06-11 per user review of all four pills: labels centered between each
+  pill's two idx-4 red vertical lines ([B]-pills cx74 / [A]-pills cx54, measured by
+  _mg0_lines_probe.py — Pass had sat at cx49, Continue cx78, Quit cx50; only OK was
+  right) and redrawn white-fill idx15 + 1px idx1 dark edge to match the other A/B
+  buttons. Re-gated: ink centers land EXACTLY on the field centers (offsets 0.0/0.0/
+  +0.5/0.0 px, _mg0_center_proof.py); gate 4/4 PASS; critic 4/4 (Pass full PASS on
+  proof re-judge, others PASS_OFFLINE) | qa/audit_sweep/mg0/ch3_specs_p002.png,
+  gate_*.png, center_proof_Pass.png, gate_metrics.json | needs in-game confirm (boot list)
 - FIND-008 | mg0.R00 ch3 (Sevens UI sheet) | untranslated-JP scope decision: the
   opponent plate furniture — のこり/パス counter plate (spec1 t0-31) + TWELVE name
   plates ナナ/ハチ/ヤス/ノブ/シン/レン/タクミ/レイラ/ナオキ/美里/淳子/京介 (specs 2-13,

@@ -3006,25 +3006,23 @@ MG0_TABLE = 0x02064DA4
 MG0_SEVENS_CHUNK = 3
 MG0_STRIPE = {10, 13}            # the horizontal stripe-field colours (per row)
 MG0_PRESERVE = {0, 4, 15}        # transparent, vertical line / frame band, white edge
-MG0_TEXT_INK = 1                 # dark-green, reads as black
-# bases, text, clear_x0, clear_x1, draw_text, draw_cx.  draw_cx = centre x for
-# the EN label (tuned up/right per user feedback); draw=False just clears the
-# kanji.  bases may be a tuple of 32-tile sprite bases: the cluster is joined
-# into one wide canvas (64px per base) so a label can span the sprite seam.
+MG0_TEXT_FILL = 15               # white glyph fill (matches the other [A]/[B] buttons)
+MG0_TEXT_EDGE = 1                # dark-green 1px outline, reads as black
+# bases, text, clear_x0, clear_x1, draw_text, draw_cx.  Each pill is a 128x32
+# two-sprite cluster rendered on a joined canvas.  Every pill has two idx-4 red
+# vertical lines bounding its text field (measured on the originals,
+# tools/_mg0_lines_probe.py): [B]-left pills at x33-34 / x113-114, [A]-right
+# pills at x13-14 / x93-94.  draw_cx = the midpoint of those lines (user
+# feedback 2026-06-11: labels must center between the red lines); the clear
+# span covers the whole field so stale ink from earlier builds is wiped too.
 MG0_SEVENS_BUTTONS = [
-    # clear_x1 must reach the sprite's last column (x64 so range covers x63 — the
-    # ス kanji's rightmost column lived at x63 and an x63 stop left a smudge).
-    ((328,), "Pass", 36, 64, True, 49),  # パス  (text field, [B] box on the left)
-    ((360,), "",      0, 4, False, 0),   # ス tail tip spills onto this sprite at
-                                         # x0 y15-16 (the "dot" after Pass) — clear it
-    ((392,), "OK",   36, 64, True, 54),  # 決 + 定-left (cx right of centre for the wide band)
-    ((424,), "",      0, 29, False, 0),  # 定-right remnant x0-28 (keep [A] box x29+)
+    ((328, 360), "Pass",     36, 113, True, 74),  # パス   ([B] box on the left)
+    ((392, 424), "OK",       16,  93, True, 54),  # 決定   ([A] box on the right)
     # Post-game pair missed by the original live-dump survey (the dump captured
     # the PLAYING state only; FIND-007, 2026-06-11 audit — located by the ARM9
-    # OAM-spec carve, specs 38/39 @0x02064E36). Same pill design; the kanji span
-    # both 64x32 sprites of the 128x32 cluster, hence the two-base canvases.
-    ((456, 488), "Continue", 34, 122, True, 78),  # 続ける ([B] box on the left)
-    ((520, 552), "Quit",      6, 96, True, 50),   # 終了   ([A] box on the right)
+    # OAM-spec carve, specs 38/39 @0x02064E36).
+    ((456, 488), "Continue", 36, 113, True, 74),  # 続ける ([B] box on the left)
+    ((520, 552), "Quit",     16,  93, True, 54),  # 終了   ([A] box on the right)
 ]
 
 
@@ -3083,8 +3081,9 @@ def patch_mg0_sevens_buttons(rom, arm9, orig_rom):
                 if cv[y][x] not in MG0_PRESERVE and cv[y][x] not in MG0_STRIPE:
                     cv[y][x] = stripe
         if draw:
-            # Render the EN label in dark-green (reads as black), centred on
-            # draw_cx and raised ~1px (user feedback: up + right).
+            # Render the EN label as white fill + 1px dark edge (the style of
+            # the game's other [A]/[B] buttons — user feedback 2026-06-11),
+            # centred on draw_cx and raised ~4px like the approved originals.
             f = ImageFont.truetype(FONT_PATH, 11)
             bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
                 (0, 0), text, font=f)
@@ -3093,10 +3092,19 @@ def patch_mg0_sevens_buttons(rom, arm9, orig_rom):
             ty = (ch - th) // 2 - bb[1] - 4   # raised per user feedback
             fimg = Image.new("L", (bw, ch), 255)
             ImageDraw.Draw(fimg).text((tx, ty), text, fill=0, font=f)
+            mask = [[fimg.getpixel((x, y)) < 128 for x in range(bw)]
+                    for y in range(ch)]
             for y in range(ch):
                 for x in range(tx0, tx1):
-                    if fimg.getpixel((x, y)) < 128 and cv[y][x] not in MG0_PRESERVE:
-                        cv[y][x] = MG0_TEXT_INK
+                    if cv[y][x] in MG0_PRESERVE and not mask[y][x]:
+                        continue
+                    if mask[y][x]:
+                        cv[y][x] = MG0_TEXT_FILL
+                    elif any(mask[ny][nx]
+                             for ny in (y - 1, y, y + 1)
+                             for nx in (x - 1, x, x + 1)
+                             if 0 <= ny < ch and 0 <= nx < bw):
+                        cv[y][x] = MG0_TEXT_EDGE
         write_back(bases, cv)
 
     new_ancg = ancg_header + bytes(tile_bytes)
