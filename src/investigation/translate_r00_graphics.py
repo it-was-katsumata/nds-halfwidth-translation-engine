@@ -296,6 +296,215 @@ def patch_st2(rom, arm9, orig_rom):
     print(f"  st2.R00: {len(orig_st2)} -> {len(new_st2)} bytes")
 
 
+# ── st2.R00 ch0: keyboard mode tabs (cell-map section blob) ────────────
+# Chunk 0 is a self-contained blob (Ghidra FUN_0201d3ec): header u32[0..2] =
+# WORD offsets of the palette / tile / cell-map sections, each section opening
+# {u32 a, u32 size_words} with data at +(a+1)*4.  Tiles are 8bpp (222 x 64B).
+# The cell directory (FUN_0201d88c) holds 17 cells {u16 w,h; w*h BG entries}
+# (entry 0 sits +4).  Cells 3-6 = bright tabs かな/カナ/英数/漢字, 8-11 = dim,
+# 12-15 = pressed.  Tab cells SHARE tiles with each other and with the panel
+# cells, so edited tabs are re-encoded into reallocated slots: slots used ONLY
+# by tab cells are recycled, identical tiles dedup (against kept originals
+# too), growth is capped at 256 tiles = the 16KB char block the game loads
+# this blob into.
+ST2_TAB_TEXTS = {3: "Kana", 4: "Kata", 5: "A-Z", 6: "Kanji"}
+# Per-state index conventions probed from the JP art (_st2_tabs_probe2):
+#   state, preserved values (transparent/edges/body), body-fill values, ink.
+# Pressed reuses 26-28 as glyph anti-alias INSIDE the pill while the backdrop
+# strip below uses them as body, so edits stay inside rows 4..19.
+ST2_TAB_STATES = [
+    # (preserve, body, ink).  Edge-zone rules live in kept(): the border value
+    # 11 and the shading values 15/18 ALSO appear inside the JP glyphs as
+    # strokes/anti-alias, so they are preserved only in detected border
+    # COLUMNS (>=60% of band rows are 11/15/18 — pill geometry varies per
+    # cell: cell 3's pill starts at x8, cells 4-6 at x0) and treated as glyph
+    # ink elsewhere (otherwise: leftover dots + holes punched in the EN fill).
+    (frozenset({0, 1}), frozenset({26, 27, 28, 29, 30}), 2),   # bright 3-6
+    (frozenset({0, 1}), frozenset({5}), 20),                   # dim 8-11
+    (frozenset({0, 1}), frozenset({11}), 28),                  # pressed 12-15
+]
+ST2_TAB_BAND = (7, 20)   # rows holding the JP glyphs (border bands excluded)
+
+
+def _st2_blob_cells(blob):
+    """Parse the cell directory: list of (w, h, entries_offset_in_blob)."""
+    base = struct.unpack("<I", blob[8:12])[0] * 4
+    out, i = [], 0
+    while True:
+        off = struct.unpack("<I", blob[base + i * 4: base + i * 4 + 4])[0]
+        cell = base + off * 4
+        if i == 0:
+            cell += 4
+        if cell + 4 > len(blob) or (i > 0 and off == 0):
+            break
+        w, h = struct.unpack("<HH", blob[cell:cell + 4])
+        if not (0 < w <= 64 and 0 < h <= 48) or cell + 4 + w * h * 2 > len(blob):
+            break
+        out.append((w, h, cell + 4))
+        i += 1
+    return out
+
+
+def patch_st2_tabs(rom, arm9, orig_rom):
+    """Translate the st2 keyboard mode tabs (chunk 0 cell blob) in place,
+    composing on the current ROM (runs after patch_st2's chunk-1 repack)."""
+    fname = "bmp/st2.R00"
+    cur = bytes(rom.getFileByName(fname))
+    entries = [read_chunk_entry(arm9, ST2_TABLE, i) for i in range(5)]
+    o0, s0 = entries[0]
+    blob, _ = decode_lzss_blob(cur[o0:o0 + s0])
+    blob = bytearray(blob)
+
+    sec_t = struct.unpack("<I", blob[4:8])[0] * 4
+    sec_m = struct.unpack("<I", blob[8:12])[0] * 4
+    t_a, t_sw = struct.unpack("<II", blob[sec_t:sec_t + 8])
+    tdata = sec_t + (t_a + 1) * 4
+    tiles = [bytes(blob[tdata + i * 64: tdata + (i + 1) * 64])
+             for i in range((sec_t + t_sw * 4 - tdata) // 64)]
+    cells = _st2_blob_cells(blob)
+    tab_ids = [3 + k for k in range(4)] + [8 + k for k in range(8)]
+
+    keep = set()
+    for ci, (w, h, eo) in enumerate(cells):
+        if ci in tab_ids:
+            continue
+        for k in range(w * h):
+            e = struct.unpack("<H", blob[eo + k * 2: eo + k * 2 + 2])[0]
+            keep.add(e & 0x3FF)
+
+    def decode_cell(ci):
+        w, h, eo = cells[ci]
+        cv = [[0] * (w * 8) for _ in range(h * 8)]
+        for k in range(w * h):
+            e = struct.unpack("<H", blob[eo + k * 2: eo + k * 2 + 2])[0]
+            tn, hf, vf = e & 0x3FF, e >> 10 & 1, e >> 11 & 1
+            td = tiles[tn]
+            tx, ty = k % w, k // w
+            for y in range(8):
+                for x in range(8):
+                    dx = (7 - x) if hf else x
+                    dy = (7 - y) if vf else y
+                    cv[ty * 8 + dy][tx * 8 + dx] = td[y * 8 + x]
+        return cv
+
+    y0b, y1b = ST2_TAB_BAND
+    new_tiles = list(tiles)
+    seen = {t: i for i, t in enumerate(tiles) if i in keep}
+    free = sorted(set(range(len(tiles))) - keep)
+
+    def alloc(tb):
+        if tb in seen:
+            return seen[tb]
+        if free:
+            slot = free.pop(0)
+            new_tiles[slot] = tb
+        else:
+            slot = len(new_tiles)
+            new_tiles.append(tb)
+        seen[tb] = slot
+        return slot
+
+    from collections import deque
+    f = ImageFont.truetype(FONT_PATH, 12)
+    for si, (preserve, body, ink) in enumerate(ST2_TAB_STATES):
+        for slot4 in range(4):
+            ci = (3 if si == 0 else 8 + (si - 1) * 4) + slot4
+            text = ST2_TAB_TEXTS[3 + slot4]
+            w, h, eo = cells[ci]
+            cv = decode_cell(ci)
+            W, H = w * 8, h * 8
+
+            yb1 = min(y1b, H)
+            band_h = yb1 - y0b
+            shading_cols = {
+                x for x in range(W)
+                if sum(1 for y in range(y0b, yb1)
+                       if cv[y][x] in (11, 15, 18)) >= max(3, band_h * 6 // 10)}
+
+            def kept(v, x):
+                if v in preserve or v in body:
+                    return True
+                return v in (11, 15, 18) and x in shading_cols
+
+            glyph = {(y, x) for y in range(y0b, yb1) for x in range(W)
+                     if not kept(cv[y][x], x)}
+            gcx = ((min(x for _, x in glyph) + max(x for _, x in glyph) + 1)
+                   // 2 if glyph else W // 2)
+            gcy = ((min(y for y, _ in glyph) + max(y for y, _ in glyph) + 1)
+                   // 2 if glyph else H // 2)
+            # multi-source BFS inpaint from the surrounding body pixels
+            val = [[None] * W for _ in range(H)]
+            dq = deque()
+            for y in range(y0b, yb1):
+                for x in range(W):
+                    if cv[y][x] in body:
+                        val[y][x] = cv[y][x]
+                        dq.append((y, x))
+            while dq:
+                y, x = dq.popleft()
+                for ny, nx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                    if (ny, nx) in glyph and val[ny][nx] is None:
+                        val[ny][nx] = val[y][x]
+                        dq.append((ny, nx))
+            fallback = next(iter(body))
+            for y, x in glyph:
+                cv[y][x] = val[y][x] if val[y][x] is not None else fallback
+            bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
+                (0, 0), text, font=f)
+            tw, th = bb[2] - bb[0], bb[3] - bb[1]
+            tx = gcx - tw // 2 - bb[0]
+            ty = gcy - th // 2 - bb[1]
+            fimg = Image.new("L", (W, H), 255)
+            ImageDraw.Draw(fimg).text((tx, ty), text, fill=0, font=f)
+            for y in range(y0b, min(y1b, H)):
+                for x in range(W):
+                    if fimg.getpixel((x, y)) < 128 and cv[y][x] in body:
+                        cv[y][x] = ink
+            # re-encode the cell into reallocated tiles (no flips; keep
+            # each entry's palette bits)
+            for k in range(w * h):
+                tx8, ty8 = k % w, k // w
+                tb = bytes(cv[ty8 * 8 + y][tx8 * 8 + x]
+                           for y in range(8) for x in range(8))
+                e_old = struct.unpack("<H", blob[eo + k * 2: eo + k * 2 + 2])[0]
+                e_new = alloc(tb) | (e_old & 0xF000)
+                blob[eo + k * 2: eo + k * 2 + 2] = struct.pack("<H", e_new)
+            print(f"  st2 tab cell {ci}: {text}")
+
+    if len(new_tiles) > 256:
+        raise RuntimeError(f"st2 ch0 tile budget exceeded: {len(new_tiles)}")
+
+    # Rebuild the blob: palette section unchanged, tile section regrown,
+    # cell-map section (with the patched entries) shifted behind it.
+    new_t_sw = (tdata - sec_t + len(new_tiles) * 64) // 4
+    out = bytearray(blob[:sec_t])
+    out += struct.pack("<II", t_a, new_t_sw)
+    out += blob[sec_t + 8:tdata]          # any extra tile sub-header words
+    out += b"".join(new_tiles)
+    new_sec_m = len(out)
+    out += blob[sec_m:]
+    out[8:12] = struct.pack("<I", new_sec_m // 4)
+    print(f"  st2 tabs: tiles {len(tiles)} -> {len(new_tiles)}, "
+          f"blob {len(blob)} -> {len(out)} bytes")
+
+    compressed = compress_with_header(bytes(out))
+    new_st2 = bytearray()
+    new_offsets = {}
+    for i, (o, s) in enumerate(entries):
+        while len(new_st2) % 4:
+            new_st2.append(0)
+        new_offsets[i] = len(new_st2)
+        if i == 0:
+            new_st2.extend(compressed)
+        else:
+            new_st2.extend(cur[o:o + s])
+    for i, (o, s) in enumerate(entries):
+        new_size = len(compressed) if i == 0 else s
+        write_chunk_entry(arm9, ST2_TABLE, i, new_offsets[i], new_size)
+    rom.setFileByName(fname, bytes(new_st2))
+    print(f"  st2.R00: {len(cur)} -> {len(new_st2)} bytes")
+
+
 # ── title.R00: title screen menu buttons ──────────────────────────
 
 TITLE_TABLE = 0x02079648
@@ -5796,6 +6005,10 @@ def main() -> int:
     if "st2" not in skip:
         print("\nPatching st2.R00 (name input labels)...")
         patch_st2(rom, arm9, orig_rom)
+
+    if "st2_tabs" not in skip:
+        print("\nPatching st2.R00 (keyboard mode tabs, chunk 0)...")
+        patch_st2_tabs(rom, arm9, orig_rom)
 
     if "st3_sysmenu" not in skip:
         print("\nPatching st3.R00 (system menu buttons)...")
