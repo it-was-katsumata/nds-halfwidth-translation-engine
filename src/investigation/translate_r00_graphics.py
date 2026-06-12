@@ -1430,44 +1430,54 @@ def patch_notechr_page(rom, arm9, orig_rom):
 # BFS-inpainted from the surrounding page art, then the EN text is drawn
 # with the page's own darkest/lightest indices.  Tile sections are rebuilt
 # from scratch with dedup (each blob's tiles serve only its own cell).
-NOTECHR_BIO_ZONE = (114, 239, 10, 189)
+# Writing-area zone. Measured across the 9 originals: per-page character
+# art overlaps the panel up to x~132 (dark-count VARIES per page there),
+# columns 134-138 are empty on EVERY page (the gap), and the JP kanji
+# begin at x~140.  Everything left of 134 is per-page art and must never
+# be touched by the template paste.
+NOTECHR_BIO_ZONE = (134, 239, 10, 189)
+NOTECHR_TEXT_X = 140          # JP kanji left margin — EN aligns here
+NOTECHR_HEAD_CX = 178         # name header center = the underline's center
 NOTECHR_BIOS = {
+    # lines wrapped for the x140 kanji margin (max ~95px at 10pt; the
+    # patcher refuses any line whose right edge passes x236)
     3: ("Nana", "(Nana Osaki)",
-        ["Vocalist of the punk", "band Blast. Came to",
-         "Tokyo to make it big.", "Her debut comes just",
-         "as her romance with", "Ren of Trapnest is", "exposed."]),
+        ["Vocalist of the", "punk band Blast.",
+         "Came to Tokyo to", "make it big. Debuts",
+         "just as her love", "with Ren of",
+         "Trapnest comes", "to light."]),
     4: ("Nobu", "(Nobuo Terashima)",
-        ["Blast's guitarist and", "songwriter. Heir to an",
-         "old inn, he came to", "Tokyo to chase music.",
-         "Honest to a fault and", "pure-hearted."]),
+        ["Blast's guitarist", "and songwriter.",
+         "Heir to an old inn,", "he came to Tokyo",
+         "for music. Honest", "to a fault and", "pure-hearted."]),
     5: ("Yasu", "(Yasushi Takagi)",
-        ["Blast's drummer and", "leader. A skinhead in",
-         "shades, yet sensible", "and deeply trusted by",
-         "everyone around him."]),
+        ["Blast's drummer", "and leader. A", "skinhead in shades,",
+         "yet sensible and", "deeply trusted by", "everyone."]),
     6: ("Shin", "(Shinichi Okazaki)",
-        ["Blast's bassist, a boy", "wrapped in mystery.",
-         "He looks up to Ren of", "Trapnest. His private",
-         "life is another story."]),
+        ["Blast's bassist, a", "boy wrapped in",
+         "mystery. He looks", "up to Ren of", "Trapnest. His",
+         "private life is", "another story."]),
     7: ("Takumi", "(Takumi Ichinose)",
-        ["Trapnest's bassist and", "leader. Cool on the",
-         "surface, he believes", "only he can make",
-         "Reira's voice shine."]),
+        ["Trapnest's bassist", "and leader. Cool",
+         "on the surface, he", "believes only he",
+         "can make Reira's", "voice shine."]),
     8: ("Ren", "(Ren Honjo)",
-        ["Trapnest's guitarist", "and songwriter. Once",
-         "Blast's bassist, he was", "scouted away to Tokyo.",
-         "Nana's lover."]),
+        ["Trapnest's", "guitarist and", "songwriter. Once",
+         "Blast's bassist, he", "was scouted away",
+         "to Tokyo. Nana's", "lover."]),
     9: ("Reira", "(Reira Serizawa)",
-        ["Trapnest's vocalist", "and lyricist. A beauty",
-         "with an angelic voice,", "and a childlike side",
-         "she never outgrew."]),
+        ["Trapnest's vocalist", "and lyricist. A",
+         "beauty with an", "angelic voice, and",
+         "a childlike side", "she never outgrew."]),
     10: ("Naoki", "(Naoki Fujieda)",
-         ["Trapnest's drummer.", "Met Takumi back in",
-          "junior high. Endlessly", "cheerful and chatty.",
-          "Hates anything dull."]),
+         ["Trapnest's drummer.", "Met Takumi back",
+          "in junior high.", "Cheerful and", "endlessly chatty.",
+          "Hates anything", "dull."]),
     11: ("Hachi", "(Nana Komatsu)",
-         ["Came to Tokyo chasing", "a boyfriend, and met",
-          "Nana. Sharing room 707", "made them best friends.",
-          "A bright, love-prone,", "ordinary girl."]),
+         ["Came to Tokyo", "after a boyfriend,",
+          "and met Nana.", "Room 707 made",
+          "them best friends.", "A bright,",
+          "love-prone,", "ordinary girl."]),
 }
 
 
@@ -1518,7 +1528,7 @@ def patch_notechr_bios(rom, arm9, orig_rom):
                     rgb[ty * 8 + dy][tx * 8 + dx] = pp[td[y * 8 + x]]
         return rgb
 
-    TX0, TX1, TY0, TY1 = 112, 242, 8, 190
+    TX0, TX1, TY0, TY1 = 134, 242, 8, 190
     _pages = [_page_rgb(ci) for ci in sorted(NOTECHR_BIOS)]
     tpl = {}
     for y in range(TY0, TY1):
@@ -1616,24 +1626,25 @@ def patch_notechr_bios(rom, arm9, orig_rom):
         # measurement: heavy rule y31, dashed rules y47 then every 16px)
         W, H = w * 8, h * 8
         dimg = Image.new("L", (W, H), 255)
-        zcx = (x0 + x1) // 2
         fh = ImageFont.truetype(SCHED_OVAL_FONT_PATH, 16)
         bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
             (0, 0), name, font=fh)
         ImageDraw.Draw(dimg).text(
-            (zcx - (bb[2] - bb[0]) // 2 - bb[0], 18 - (bb[3] - bb[1]) // 2
-             - bb[1]), name, fill=0, font=fh)
+            (NOTECHR_HEAD_CX - (bb[2] - bb[0]) // 2 - bb[0],
+             18 - (bb[3] - bb[1]) // 2 - bb[1]), name, fill=0, font=fh)
         fs = ImageFont.truetype(FONT_PATH, 10)
         ascent, _descent = fs.getmetrics()
         RULES = (47, 63, 79, 95, 111, 127, 143, 159, 175)
-        # body text LEFT-aligned at the writing margin (x120, inside the
-        # lace border like the JP) — centering pushed long lines onto the
-        # panel's left lace edge
+        # body text LEFT-aligned exactly at the JP kanji margin
         for li, line in enumerate([fullname] + lines):
             bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
                 (0, 0), line, font=fs)
+            if NOTECHR_TEXT_X + (bb[2] - bb[0]) > 236:
+                raise RuntimeError(
+                    f"note_chr ch{ci}: line too wide for margin: {line!r}")
             ImageDraw.Draw(dimg).text(
-                (120 - bb[0], RULES[li] - ascent), line, fill=0, font=fs)
+                (NOTECHR_TEXT_X - bb[0], RULES[li] - ascent),
+                line, fill=0, font=fs)
         # threshold 160 (not 128): at 10px the anti-aliased bowls of 'a'/'e'
         # lose pixels at 128 and misread (the critic caught 'and'->'end')
         for y in range(y0, y1):
