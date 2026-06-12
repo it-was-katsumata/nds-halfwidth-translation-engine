@@ -155,18 +155,20 @@ cosmetic) | evidence | proposed fix`
   decode as st2 ch1). | qa/audit_sweep/note_chr/ch03..ch11_cell0.png, cells_p000.png |
   translate = paragraph-scale re-render inside 9 single-cell screens (format cracked;
   repack supports growth; 10-bit tile ceiling 1024/page vs ~554-661 now) — user call
-- FIND-004 | st2.R00 ch0/ch1/ch3 | untranslated-JP — **FULLY READ 2026-06-11** (cell-map
+- FIND-004 | st2.R00 ch0/ch3 | untranslated-JP — **FULLY READ 2026-06-11** (cell-map
   + ARM9 OAM-spec decode; the "tilemap-arranged" blocker is GONE):
   ch0 section-blob, 17 cells = name-entry mode tabs かな/カナ/英数/漢字 in 3 states
   (bright cells 3-6 / dim 8-11 / pressed 12-15) + panel furniture (backdrop, edge
-  strips, mascot cell 0) — qa/audit_sweep/st2/cells_p000..003.png;
+  strips, mascot cell 0) — qa/audit_sweep/st2/cells_p000..003.png; ch0 is
+  byte-IDENTICAL in v4 → the tabs are the audit's only untranslated BUTTONS;
   ch3 OBJ sheet (540t, carved 100% by spec list 0x33 @0x020E907E) = three 192×32 prompt
   strips 苗字を入力してください / 名前を入力してください / あだなを入力してください +
-  bubble/field/flower furniture — qa/audit_sweep/st2/ch3_specs.png;
-  ch1 OBJ sheet (202t, carved 100% by spec list 0x3d @0x020E8F98) = six buttons
-  苗字/名前/あだな/全消し/戻る/決定 — qa/audit_sweep/st2/ch1_specs.png.
-  Translate = standard OBJ button method (ch1 buttons, ch3 strips) + cell-blob tile
-  patch (ch0 tabs); exact layouts known, no BG dump needed — user call
+  bubble/field/flower furniture — qa/audit_sweep/st2/ch3_specs.png; byte-identical in v4.
+  [CORRECTION 2026-06-11: ch1's six buttons are ALREADY TRANSLATED in v4 by patch_st2
+  (Last Name/First Name/Nickname/Clear All/Back/Confirm — verified visually,
+  qa/audit_sweep/st2/ch1_specs_vs_v4.png); ch1 is NOT part of this finding.]
+  Translate = cell-blob tile patch (ch0 tabs) + OBJ strip method (ch3 prompts);
+  exact layouts known, no BG dump needed — user call
 - FIND-005 | mg_rslt.R00 ch0/ch2/ch4 result title cards | **FIXED-OFFLINE 2026-06-10**:
   成功→SUCCESS, 失敗→GAME OVER (replaces the old ch2 revert — layout verified), 時間切れ→
   TIME'S UP. Index-faithful style transfer (per-row gradient profile + original outline
