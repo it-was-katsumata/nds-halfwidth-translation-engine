@@ -1477,6 +1477,67 @@ def patch_notechr_bios(rom, arm9, orig_rom):
     cur = bytes(rom.getFileByName(fname))
     entries = [read_chunk_entry(arm9, 0x0207EAC8, i) for i in range(12)]
     new_chunks = {}
+
+    # ---- panel background TEMPLATE: per-pixel vote across the 9 ORIGINAL
+    # pages.  The panel art (cream paper + sakura watermark + dashed rules)
+    # is identical on every page while the JP text differs, so the mode of
+    # PAPER-LIKE candidates reconstructs the background.  Paper-like =
+    # light (luma>=120) AND warm (r-b>=16): JP ink is dark, its anti-alias
+    # neutral gray — both get dropped from the vote.
+    orig_data = bytes(orig_rom.getFileByName(fname))
+    orig_a9 = bytearray(orig_rom.arm9)
+
+    def _page_rgb(ci):
+        o, s = read_chunk_entry(orig_a9, 0x0207EAC8, ci)
+        blob = decode_lzss_blob(orig_data[o:o + s])[0]
+        sec_p = struct.unpack("<I", blob[0:4])[0] * 4
+        sec_t = struct.unpack("<I", blob[4:8])[0] * 4
+        sec_m = struct.unpack("<I", blob[8:12])[0] * 4
+        p_a, p_sw = struct.unpack("<II", blob[sec_p:sec_p + 8])
+        praw = blob[sec_p + (p_a + 1) * 4: sec_p + p_sw * 4]
+        pp = []
+        for c in range(len(praw) // 2):
+            v = struct.unpack("<H", praw[c * 2:c * 2 + 2])[0]
+            pp.append(((v & 31) << 3, ((v >> 5) & 31) << 3,
+                       ((v >> 10) & 31) << 3))
+        t_a, t_sw = struct.unpack("<II", blob[sec_t:sec_t + 8])
+        tr = blob[sec_t + (t_a + 1) * 4: sec_t + t_sw * 4]
+        cell = sec_m + struct.unpack("<I", blob[sec_m:sec_m + 4])[0] * 4 + 4
+        cw, chh = struct.unpack("<HH", blob[cell:cell + 4])
+        es = struct.unpack(f"<{cw*chh}H",
+                           blob[cell + 4:cell + 4 + cw * chh * 2])
+        rgb = [[(0, 0, 0)] * (cw * 8) for _ in range(chh * 8)]
+        for k, e in enumerate(es):
+            tn, hf, vf = e & 0x3FF, e >> 10 & 1, e >> 11 & 1
+            td = tr[tn * 64:(tn + 1) * 64]
+            tx, ty = k % cw, k // cw
+            for y in range(8):
+                for x in range(8):
+                    dx = (7 - x) if hf else x
+                    dy = (7 - y) if vf else y
+                    rgb[ty * 8 + dy][tx * 8 + dx] = pp[td[y * 8 + x]]
+        return rgb
+
+    TX0, TX1, TY0, TY1 = 112, 242, 8, 190
+    _pages = [_page_rgb(ci) for ci in sorted(NOTECHR_BIOS)]
+    tpl = {}
+    for y in range(TY0, TY1):
+        for x in range(TX0, TX1):
+            cands = [p[y][x] for p in _pages]
+            pool = [c for c in cands
+                    if 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] >= 120
+                    and c[0] - c[2] >= 16]
+            if pool:
+                tpl[(y, x)] = Counter(pool).most_common(1)[0][0]
+    # the few pixels inked on ALL pages resolve from their nearest neighbor
+    dq = deque(tpl)
+    while dq:
+        y, x = dq.popleft()
+        for ny, nx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+            if TY0 <= ny < TY1 and TX0 <= nx < TX1 and (ny, nx) not in tpl:
+                tpl[(ny, nx)] = tpl[(y, x)]
+                dq.append((ny, nx))
+
     for ci, (name, fullname, lines) in sorted(NOTECHR_BIOS.items()):
         o, s = entries[ci]
         blob = bytearray(decode_lzss_blob(cur[o:o + s])[0])
@@ -1516,17 +1577,24 @@ def patch_notechr_bios(rom, arm9, orig_rom):
         zone_hist = Counter(cv[y][x] for y in range(y0, y1)
                             for x in range(x0, x1))
         ink_i = min((i for i in zone_hist if zone_hist[i] > 40), key=luma)
-        # Flatten the panel interior to its cream paper color: the JP glyph
-        # anti-alias shares luma with the flower watermarks, so a selective
-        # wipe always leaves ghosts — losing the faint watermark inside the
-        # text panel is the accepted tradeoff (cf. the endsel diamonds).
-        creams = [i for i in zone_hist if luma(i) >= 225]
-        cream = max(creams, key=lambda i: zone_hist[i]) if creams else \
-            max(zone_hist, key=luma)
-        for y in range(y0, y1):
-            for x in range(x0, x1):
-                cv[y][x] = cream
-        # draw EN: all dark ink (the JP page text is dark on the cream panel)
+        # paste the reconstructed panel template (restores the flower
+        # watermark and the dashed ruled lines); template RGB -> this
+        # page's palette index (exact match first, else nearest)
+        rgb2idx = {}
+        for i, c in enumerate(pal):
+            rgb2idx.setdefault(c, i)
+
+        def to_idx(c):
+            if c not in rgb2idx:
+                rgb2idx[c] = min(range(len(pal)), key=lambda k: sum(
+                    (a - b) ** 2 for a, b in zip(pal[k], c)))
+            return rgb2idx[c]
+
+        for (y, x), c in tpl.items():
+            cv[y][x] = to_idx(c)
+        # draw EN: header centered in the top band, full name and bio lines
+        # centered with their BASELINES on the dashed rules (template
+        # measurement: heavy rule y31, dashed rules y47 then every 16px)
         W, H = w * 8, h * 8
         dimg = Image.new("L", (W, H), 255)
         zcx = (x0 + x1) // 2
@@ -1537,15 +1605,14 @@ def patch_notechr_bios(rom, arm9, orig_rom):
             (zcx - (bb[2] - bb[0]) // 2 - bb[0], 18 - (bb[3] - bb[1]) // 2
              - bb[1]), name, fill=0, font=fh)
         fs = ImageFont.truetype(FONT_PATH, 10)
-        bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
-            (0, 0), fullname, font=fs)
-        ImageDraw.Draw(dimg).text(
-            (zcx - (bb[2] - bb[0]) // 2 - bb[0], 38 - (bb[3] - bb[1]) // 2
-             - bb[1]), fullname, fill=0, font=fs)
-        yline = 54
-        for line in lines:
-            ImageDraw.Draw(dimg).text((x0 + 4, yline), line, fill=0, font=fs)
-            yline += 13
+        ascent, _descent = fs.getmetrics()
+        RULES = (47, 63, 79, 95, 111, 127, 143, 159, 175)
+        for li, line in enumerate([fullname] + lines):
+            bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
+                (0, 0), line, font=fs)
+            ImageDraw.Draw(dimg).text(
+                (zcx - (bb[2] - bb[0]) // 2 - bb[0], RULES[li] - ascent),
+                line, fill=0, font=fs)
         # threshold 160 (not 128): at 10px the anti-aliased bowls of 'a'/'e'
         # lose pixels at 128 and misread (the critic caught 'and'->'end')
         for y in range(y0, y1):
