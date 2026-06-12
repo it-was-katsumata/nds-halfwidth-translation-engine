@@ -71,16 +71,18 @@ session as it-was-katsumata, never push, never stage `tools/_*`.
         ページ counter; bio prose may be script-side, out of graphics scope).
       - FIND-006 usage CONFIRMED: sevens_live.png shows the JP opponent plates
         (レイラ/シン/淳子 + のこり/パス counters) on the live Sevens board.
+        [CORRECTED 2026-06-11: those plates are mg0 ch3 content → now FIND-008;
+        mg1 (FIND-006) is the interview minigame.]
       **S6 cell-map crack (2026-06-11):** the parked "ASCR decoder" is DONE and went
       further — FIND-003 and FIND-004 are now fully READ offline (exact layouts, no BG
       dumps needed); FIND-006 sheets characterized as the same OAM-spec class. See the
       findings register + Log.
-- [~] S7 — v4 REBUILT 2026-06-10 (40,031,944 B, close→patch→reload done) including the
-      FIND-005 title cards. Remaining: the user's single-boot pass. (2026-06-11: the
-      planned BG-layer dumps are NO LONGER NEEDED — FIND-003/004 layouts solved
-      statically by the cell-map + OAM-spec decode; FIND-006's mg1 spec lists are the
-      only arrangement still open, and those are statically decodable the same way.)
-      Ratified fixes then land offline + one final rebuild.
+- [~] S7 — v4 REBUILT 2026-06-11 (40,031,432 B) including the FIND-005 title cards AND
+      the FIND-007 Sevens Continue/Quit fix. Remaining: the user's single-boot pass —
+      boot list now: (1) mg_rslt title cards SUCCESS/GAME OVER/TIME'S UP, (2) Sevens
+      post-game Continue/Quit pills (FIND-007). (2026-06-11: the planned BG-layer dumps
+      are NO LONGER NEEDED — FIND-003/004/006 layouts ALL solved statically by the
+      cell-map + OAM-spec decode.) Ratified fixes then land offline + one final rebuild.
 
 ## Coverage map (32 R00 files)
 
@@ -139,7 +141,8 @@ cosmetic) | evidence | proposed fix`
 - FIND-002 | mg3.R00 ch3 (966t big UI sheet) | untranslated-JP (minigame UI strings, two
   digit sets, "HIT?!" — beyond the ratified onomatopoeia-icon skip; ch1 sheet is already
   EN "TIME"/"miss") | qa/audit_sweep/mg3/triage_p001.png | candidate translate in fix wave;
-  needs usage/layout check first — user call
+  2026-06-11: the layout blocker is likely gone — the ARM9 spec-list scan found a list
+  @0x020EA02A (20 specs, max tile 965 = exact 966t fit) ready for the same carve — user call
 - FIND-003 | note_chr.R00 ch3-ch11 (+ch1) | untranslated-JP — **FULLY READ 2026-06-11**:
   ch3-11 = nine section-blobs, each ONE full-screen cell (256×192, 8bpp, 554-661 tiles)
   = the Character-Info bio pages: ナナ(大崎ナナ)/ノブ(寺島伸夫)/ヤス(高木泰士)/
@@ -169,13 +172,34 @@ cosmetic) | evidence | proposed fix`
   byte-preserved (still JP — sub-layout unknown, logged as residual). Button-critic 3/3
   PASS_OFFLINE. Evidence: qa/audit_sweep/mg_rslt/titlecard_final.png. Needs final-boot
   in-game confirmation + rebuild.
-- FIND-006 | mg1.R00 ch1 (846t) + ch3 (1554t) OBJ sheets | untranslated-JP (Sevens
-  instructions/status: dense JP sentence fragments, TIME, digit sets; card labels all
-  EN ✓). 2026-06-11: ch0 section-blob = plaid board swatch, NO JP
-  (qa/audit_sweep/mg1/cells_p000.png); ch1/ch3 confirmed OAM-spec-arranged (same engine
-  as st2 — FUN_020192ac/02019234/02018a48 class); their spec lists near table
-  0x020E0434 / minigame setup are the next decode unit if ratified |
-  qa/audit_sweep/mg1/ch01_grid32.png, ch03_grid32.png | user call
+- FIND-006 | mg1.R00 ch1 (846t) + ch3 (1554t) OBJ sheets | untranslated-JP — **FULLY
+  READ 2026-06-11** via the ARM9 spec lists @0x020DF548 (ch1, 23 specs, exact 846t)
+  and @0x020DF920 (ch3, 36 specs, exact 1554t). CONTENT CORRECTION: mg1 is the
+  INTERVIEW/PROMO minigame, not the Sevens board (the sevens_live.png plates belong
+  to mg0 ch3 — see FIND-008). JP inventory — ch1: banners 間もなくインタビュー開始 /
+  間もなく◯◯の暗記開始 / 間もなく呼び込み開始, status plates インタビュー中 /
+  レビュー暗記中 / 宣伝文句講義中 (+ TIME bar, stopwatch frames, notes — neutral);
+  ch3: four instruction sentences (お客様の欲しがっているものを…/お客様の欲しいものを…/
+  ヘアメイクの人が…/カメラマンが…正しく答えてください), (残り…間) frame, スタート!
+  banner; digits/miss!/①②③ already EN or neutral. ch0 section-blob = plaid swatch, no
+  JP (cells_p000.png) | qa/audit_sweep/mg1/ch1_specs_p*.png, ch3_specs_p*.png |
+  exact layouts known; translate is paragraph/banner-scale — user call
+- FIND-007 | mg0.R00 ch3 (Sevens UI sheet) | **MISSED-BUTTON pair — FIXED-OFFLINE
+  2026-06-11**: 続ける→Continue + 終了→Quit. The sheet's Pass/OK pills were translated
+  long ago but the post-game Continue/Quit pair (same pill design, two-sprite 128×32
+  clusters t456+488 / t520+552, specs 38/39 @0x02064E36) was missed because the
+  original live VRAM dump captured the PLAYING state only — exactly the Back/Open-Shop
+  class this campaign was briefed to catch. Fixed in patch_mg0_sevens_buttons with the
+  user-approved Pass/OK index method (multi-sprite canvas support added); v4 REBUILT
+  (40,031,432 B); gate 4/4 PASS (centered ≤1px, body 95.9/97.8%, zero overflow);
+  button-critic 2/2 PASS_OFFLINE | qa/audit_sweep/mg0/ch3_specs_p002.png,
+  gate_Continue.png, gate_Quit.png, gate_metrics.json | needs in-game confirm (boot list)
+- FIND-008 | mg0.R00 ch3 (Sevens UI sheet) | untranslated-JP scope decision: the
+  opponent plate furniture — のこり/パス counter plate (spec1 t0-31) + TWELVE name
+  plates ナナ/ハチ/ヤス/ノブ/シン/レン/タクミ/レイラ/ナオキ/美里/淳子/京介 (specs 2-13,
+  64×16 each) — all byte-identical orig↔v4. This is the sevens_live.png JP previously
+  mis-attributed to mg1. Names could stay JP stylistically or be romanized; のこり/パス
+  are plain labels (Left/Pass) | qa/audit_sweep/mg0/ch3_specs_p000.png | user call
 
 ## Tooling (all gitignored under tools/_)
 - `_audit_sweep.py` — universal orig-vs-v4 chunk sweep: own-ANCL palette resolution
@@ -205,9 +229,29 @@ cosmetic) | evidence | proposed fix`
   (0x13=64×32, 0x03=64×64, 0x23=32×64...); FUN_02018a48 placement bytecode (op4 =
   place spec N at x,y; term -1). st2: list 0x33 @0x020E907E carves ch3's 540t exactly
   (specs 51-57), list 0x3d @0x020E8F98 carves ch1's 202t exactly (specs 61-70).
+- `_mg1_speclist_scan.py` — whole-ARM9 scanner for FUN_020192ac-format lists (39
+  found; self-validates on the known st2/note_chr lists). Key hits: mg1 ch1
+  @0x020DF548 + ch3 @0x020DF920, mg0 ch3 @0x02064E36 + ch1 @0x02065470 (cards),
+  mg3 ch3 @0x020EA02A (FIND-002 unlock), note_chr ch1 @0x0207EB28.
+- `_notechr_carve.py` / `_mg1_carve.py` / `_mg0_carve.py` — per-file carve renderers
+  (mg0 renders ORIG|V4 side by side and flags CHANGED specs); `_mg0_gate.py` runs the
+  qa_button_render measure() gate on the FIND-007 pills (ink={1}, body={10,13});
+  `_mg0_spec_dump.py` prints pill tile records; `_speclist_hunt.py` island dumper.
 - Gates for the fix wave (unmodified): `tools/qa_button_render.py` + button-critic.
 
 ## Log (newest first)
+- **2026-06-11 S6 (4/4 analysis complete) + FIND-007 FIXED:** ARM9-wide spec-list scan
+  (39 lists) finished the arrangement decode for EVERY open finding: mg1 ch1/ch3 fully
+  read (content correction: mg1 = interview minigame; FIND-006 rewritten), note_chr
+  ch1 fully read (digits + ページ + arrows + the already-patched Back), mg3 ch3 list
+  found (FIND-002 layout unlock), mg0 ch3 carved orig|v4 → **FIND-007 discovered: the
+  Sevens post-game 続ける/終了 pills sat untranslated next to the translated Pass/OK —
+  the exact missed-button class this campaign was briefed to catch. Fixed offline**
+  (multi-sprite canvas in patch_mg0_sevens_buttons, same approved index method), v4
+  rebuilt 40,031,432 B, gate 4/4 PASS, critic 2/2 PASS_OFFLINE. FIND-008 registered
+  (Sevens のこり/パス plate + 12 opponent name plates — scope call, was mis-attributed
+  to mg1). Remaining user-gated: ratify FIND-001/002/003/004/006/008, boot-confirm
+  FIND-005 + FIND-007.
 - **2026-06-11 S6 (3/4):** cell-map format CRACKED via Ghidra (FUN_0201d3ec): the
   "type-3" blobs are three self-contained sections (pal/tiles/cell-dir). Decoder built
   + run: st2 ch0 (17 cells = mode tabs ×3 states + furniture), note_chr ch0 (memo pad,

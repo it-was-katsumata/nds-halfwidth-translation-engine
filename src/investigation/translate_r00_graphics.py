@@ -3007,22 +3007,30 @@ MG0_SEVENS_CHUNK = 3
 MG0_STRIPE = {10, 13}            # the horizontal stripe-field colours (per row)
 MG0_PRESERVE = {0, 4, 15}        # transparent, vertical line / frame band, white edge
 MG0_TEXT_INK = 1                 # dark-green, reads as black
-# base, text, clear_x0, clear_x1, draw_text, draw_cx.  draw_cx = centre x for the
-# EN label (tuned up/right per user feedback); draw=False just clears the kanji.
+# bases, text, clear_x0, clear_x1, draw_text, draw_cx.  draw_cx = centre x for
+# the EN label (tuned up/right per user feedback); draw=False just clears the
+# kanji.  bases may be a tuple of 32-tile sprite bases: the cluster is joined
+# into one wide canvas (64px per base) so a label can span the sprite seam.
 MG0_SEVENS_BUTTONS = [
     # clear_x1 must reach the sprite's last column (x64 so range covers x63 — the
     # ス kanji's rightmost column lived at x63 and an x63 stop left a smudge).
-    (328, "Pass", 36, 64, True, 49),    # パス  (text field, [B] box on the left)
-    (360, "",      0, 4, False, 0),     # ス tail tip spills onto this sprite at
-                                        # x0 y15-16 (the "dot" after Pass) — clear it
-    (392, "OK",   36, 64, True, 54),    # 決 + 定-left (cx right of centre for the wide band)
-    (424, "",      0, 29, False, 0),    # 定-right remnant x0-28 (keep [A] box x29+)
+    ((328,), "Pass", 36, 64, True, 49),  # パス  (text field, [B] box on the left)
+    ((360,), "",      0, 4, False, 0),   # ス tail tip spills onto this sprite at
+                                         # x0 y15-16 (the "dot" after Pass) — clear it
+    ((392,), "OK",   36, 64, True, 54),  # 決 + 定-left (cx right of centre for the wide band)
+    ((424,), "",      0, 29, False, 0),  # 定-right remnant x0-28 (keep [A] box x29+)
+    # Post-game pair missed by the original live-dump survey (the dump captured
+    # the PLAYING state only; FIND-007, 2026-06-11 audit — located by the ARM9
+    # OAM-spec carve, specs 38/39 @0x02064E36). Same pill design; the kanji span
+    # both 64x32 sprites of the 128x32 cluster, hence the two-base canvases.
+    ((456, 488), "Continue", 34, 122, True, 78),  # 続ける ([B] box on the left)
+    ((520, 552), "Quit",      6, 96, True, 50),   # 終了   ([A] box on the right)
 ]
 
 
 def patch_mg0_sevens_buttons(rom, arm9, orig_rom):
-    """Translate the Sevens Pass/決定 buttons in mg0.R00 chunk 3, preserving
-    the [B]/[A] icon boxes, the rounded frames, and the PPP pellet sprites."""
+    """Translate the Sevens Pass/決定/続ける/終了 buttons in mg0.R00 chunk 3,
+    preserving the [B]/[A] icon boxes, rounded frames, and PPP pellet sprites."""
     fname = "bmp/mg0.R00"
     cur_data = bytes(rom.getFileByName(fname))
     entries = [read_chunk_entry(arm9, MG0_TABLE, i) for i in range(19)]
@@ -3034,32 +3042,35 @@ def patch_mg0_sevens_buttons(rom, arm9, orig_rom):
     W_T, H_T = 8, 4
     cw, ch = W_T * 8, H_T * 8
 
-    def build(base):
-        cv = [[0] * cw for _ in range(ch)]
-        for t in range(W_T * H_T):
-            ct = base + t
-            tc, tr = t % W_T, t // W_T
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    b = tile_bytes[ct * 32 + y * 4 + x // 2]
-                    cv[tr * 8 + y][tc * 8 + x] = b & 0xF
-                    cv[tr * 8 + y][tc * 8 + x + 1] = (b >> 4) & 0xF
+    def build(bases):
+        cv = [[0] * (cw * len(bases)) for _ in range(ch)]
+        for bi, base in enumerate(bases):
+            for t in range(W_T * H_T):
+                ct = base + t
+                tc, tr = t % W_T, t // W_T
+                for y in range(8):
+                    for x in range(0, 8, 2):
+                        b = tile_bytes[ct * 32 + y * 4 + x // 2]
+                        cv[tr * 8 + y][bi * cw + tc * 8 + x] = b & 0xF
+                        cv[tr * 8 + y][bi * cw + tc * 8 + x + 1] = (b >> 4) & 0xF
         return cv
 
-    def write_back(base, cv):
-        for t in range(W_T * H_T):
-            ct = base + t
-            tc, tr = t % W_T, t // W_T
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    lo = cv[tr * 8 + y][tc * 8 + x] & 0xF
-                    hi = cv[tr * 8 + y][tc * 8 + x + 1] & 0xF
-                    tile_bytes[ct * 32 + y * 4 + x // 2] = lo | (hi << 4)
+    def write_back(bases, cv):
+        for bi, base in enumerate(bases):
+            for t in range(W_T * H_T):
+                ct = base + t
+                tc, tr = t % W_T, t // W_T
+                for y in range(8):
+                    for x in range(0, 8, 2):
+                        lo = cv[tr * 8 + y][bi * cw + tc * 8 + x] & 0xF
+                        hi = cv[tr * 8 + y][bi * cw + tc * 8 + x + 1] & 0xF
+                        tile_bytes[ct * 32 + y * 4 + x // 2] = lo | (hi << 4)
 
     from collections import Counter
     ITY0, ITY1 = 3, 20   # interior rows (keep top/bottom frame bands at y0-2,21-23)
-    for base, text, tx0, tx1, draw, draw_cx in MG0_SEVENS_BUTTONS:
-        cv = build(base)
+    for bases, text, tx0, tx1, draw, draw_cx in MG0_SEVENS_BUTTONS:
+        bw = cw * len(bases)
+        cv = build(bases)
         # Per row, find the stripe colour (the modal idx-10/13 in the text span)
         # and replace the kanji ink with it, preserving the horizontal stripes,
         # the idx-4 vertical line, and the white frame edges (MG0_PRESERVE).
@@ -3080,13 +3091,13 @@ def patch_mg0_sevens_buttons(rom, arm9, orig_rom):
             tw, th = bb[2] - bb[0], bb[3] - bb[1]
             tx = draw_cx - tw // 2 - bb[0]
             ty = (ch - th) // 2 - bb[1] - 4   # raised per user feedback
-            fimg = Image.new("L", (cw, ch), 255)
+            fimg = Image.new("L", (bw, ch), 255)
             ImageDraw.Draw(fimg).text((tx, ty), text, fill=0, font=f)
             for y in range(ch):
                 for x in range(tx0, tx1):
                     if fimg.getpixel((x, y)) < 128 and cv[y][x] not in MG0_PRESERVE:
                         cv[y][x] = MG0_TEXT_INK
-        write_back(base, cv)
+        write_back(bases, cv)
 
     new_ancg = ancg_header + bytes(tile_bytes)
     compressed = compress_with_header(new_ancg)
@@ -3104,7 +3115,8 @@ def patch_mg0_sevens_buttons(rom, arm9, orig_rom):
         new_size = len(compressed) if i == MG0_SEVENS_CHUNK else s
         write_chunk_entry(arm9, MG0_TABLE, i, new_offsets[i], new_size)
     rom.setFileByName(fname, bytes(new_data))
-    print(f"  mg0 sevens buttons: Pass/OK in {fname}[{MG0_SEVENS_CHUNK}]: "
+    print(f"  mg0 sevens buttons: Pass/OK/Continue/Quit in "
+          f"{fname}[{MG0_SEVENS_CHUNK}]: "
           f"{len(cur_data):,} -> {len(new_data):,} bytes")
 
 

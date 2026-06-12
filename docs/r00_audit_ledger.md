@@ -57,7 +57,7 @@ confirmed (mostly hard-to-reach minigame/end screens); **na** = not a rendered b
 | map | map.R00 ch14+ | 0x02066580 / 48 | 64 | patch_r00_with_table | **OLD-shared** | med | med | good | pass | 64t = 2×8×4; AKINDO/PARADISE legit |
 | mg0_64 | mg0.R00 (64t) | 0x02064DA4 / 19 | 64 | patch_mg0_announce / _render_mg0_card | NEW | low | low | unconf | fix✓(4B) | PASS/GIVE UP/DONE — 8×8 card, frame+checker kept, EN overlay; 3/3 critic PASS |
 | mg0_128 | mg0.R00 (128t) | 0x02064DA4 / 19 | 128 | (forced into skip) | revert | n/a | n/a | unconf | revert✓ | rankings 1位–4位 REVERTED to JP (skip set); chunks byte-identical |
-| mg0_sevens | mg0.R00 ch3 | 0x02064DA4 / 19 | — | patch_mg0_sevens_buttons | NEW | low | low | good | unaudited | Sevens Pass/OK (green palette) |
+| mg0_sevens | mg0.R00 ch3 | 0x02064DA4 / 19 | — | patch_mg0_sevens_buttons | NEW | low | low | good | fix✓(2026-06-11) | Sevens Pass/OK/Continue/Quit (green palette). Continue/Quit added 2026-06-11 (FIND-007: post-game 続ける/終了 missed by the original live-dump survey — the dump captured the playing state only; found via the ARM9 OAM-spec carve, specs 38/39 @0x02064E36, two-sprite 128×32 clusters t456+488 / t520+552). Gate 4/4 PASS, critic 2/2 PASS_OFFLINE; in-game check on the boot list |
 | mg1 | mg1.R00 (96t) | 0x020E0434 / 606 | 96 | patch_r00_with_table | OLD-template | low-med | high | good | pass | 455 card-game labels (Sevens confirmed) |
 | mg1_48 | mg1.R00 (48t) | 0x020E0434 / 606 | 48 | (forced into skip) | revert | n/a | n/a | unconf | revert✓ | round headers 第N回 REVERTED to JP (skip set); chunks byte-identical |
 | mg4_256 | mg4.R00 (256t) | 0x020EB244 / 110 | 256 | patch_mg4_banners / _render_mg4_banner | NEW | low | med | unconf | fix✓(4B, USER-APPROVED rework) | 9 topic/instr banners (ch101–109); 2 layouts (short/tall pill); baked clean Gemini bg + regenerated crisp idx13/15 checker + uniform size-15 EN, white fill + 1px dark-pink outline; bins mg4_256_bg_{short,tall}.bin. Pal audit 2026-06-10: PALETTE-SWAP art (~13 themes); v4 verified clean under all candidates (pal_audit/v4_mg4_*.png) |
@@ -99,7 +99,8 @@ list (the BAD list was the only called-out subset) — added here on request.
   `scene_a_buttons` (Apply/Buy), `schedule_tall`.
 - **Lists / shops:** `shop` (218 items, CD1–18 legit), `job` (56), `note` (18 tabs),
   `sound` (melody names kept JP, intentionally), `item_list` (Back via shared).
-- **Minigames (confirmed-good only):** `mg0_sevens` (Sevens Pass/OK, green palette),
+- **Minigames (confirmed-good only):** `mg0_sevens` (Sevens Pass/OK + 2026-06-11
+  Continue/Quit, green palette),
   `mg1` (455 card labels, all 4 audit batches clean), `mg_rslt_buttons` (Time's-Up
   Continue/Quit), `map_64`. (`mg_rslt_96` moved out 2026-06-10: the old template output
   was junk under the correct palette — reworked, pending in-game confirmation.)
