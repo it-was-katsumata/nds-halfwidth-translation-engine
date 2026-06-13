@@ -837,7 +837,9 @@ def patch_mg1_text(rom, arm9, orig_rom):
         encode(tiles[1], parts, cv)
         print(f"  mg1 ch1: {' / '.join(t for t, _ in lines)}")
     for parts, lines in MG1_CH3_TEXT:
-        cv = render_lines(128, 64, lines, 12, 1, 1, 15, 1, 2)
+        # no same-color stroke ring (ow=0): at size 12 it closed the letter
+        # counters and the words melded into blobs
+        cv = render_lines(128, 64, lines, 12, 1, 1, 15, 0, 2)
         encode(tiles[3], parts, cv)
         print(f"  mg1 ch3: {' / '.join(t for t, _ in lines)}")
     # (残り…間) time frame: keep the live-counter gap in the middle
