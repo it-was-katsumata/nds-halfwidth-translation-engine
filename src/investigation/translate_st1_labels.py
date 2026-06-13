@@ -15,6 +15,7 @@ import ndspy.rom
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/ (lzss moved here)
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 from lzss import decode_lzss_blob
 from lzss_compress import compress_with_header

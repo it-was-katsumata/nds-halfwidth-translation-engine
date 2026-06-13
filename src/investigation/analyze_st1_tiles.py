@@ -9,6 +9,7 @@ import ndspy.rom
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/ (lzss moved here)
 from lzss import decode_lzss_blob
 
 

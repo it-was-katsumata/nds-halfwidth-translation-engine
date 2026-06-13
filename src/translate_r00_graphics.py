@@ -1,11 +1,16 @@
-"""Translate pre-rendered R00 graphics: st0.R00 (quiz answers) + st1.R00 (char creation).
+"""Bake the English graphics translations into the text-engine ROM.
 
-Both files use an ARM9 chunk table for locating LZSS chunks. This table MUST be
-updated when chunk sizes change or the game will crash.
+Run after the text pipeline (README steps 1-6) on roms/YNAJA4_00_patched.nds,
+with roms/YNAJA4_00.nds as the clean source for the original Japanese tiles.
+Rewrites pre-rendered text in ~30 NitroFS .R00 files in place: title/system
+menus, the name-entry keyboard, character creation, dialogue choices, the
+location/shop/job/map lists, every minigame's UI, and full-screen top-screen
+art (the nine Character-Info bio pages and the photo-shoot backdrop). Also
+applies a few fixed-width ARM9 label replacements and the Extras unlock.
 
-ARM9 chunk tables:
-  st0.R00: 0x020E40F0 (26 entries, quiz ANCG at indices 7-25)
-  st1.R00: 0x020E8CA0 (3 entries, ANCG at index 1)
+Each .R00 holds LZSS-compressed tile chunks indexed by an ARM9 chunk table;
+that table MUST be rewritten whenever a chunk's size changes or the game will
+crash. See docs/r00_audit_ledger.md for the per-file ledger.
 """
 from __future__ import annotations
 
@@ -1441,7 +1446,7 @@ NOTECHR_BIO_ZONE = (134, 239, 10, 189)
 NOTECHR_TEXT_X = 140          # JP kanji left margin — EN aligns here
 NOTECHR_HEAD_CX = 178         # name header center = the underline's center
 NOTECHR_BIOS = {
-    # lines wrapped for the x140 kanji margin (max ~95px at 10pt; the
+    # lines wrapped for the x140 kanji margin (max ~95px at 11pt; the
     # patcher refuses any line whose right edge passes x236)
     3: ("Nana", "(Nana Osaki)",
         ["Vocalist of the", "punk band Blast.",
@@ -1453,8 +1458,9 @@ NOTECHR_BIOS = {
          "Heir to an old inn,", "he came to Tokyo",
          "for music. Honest", "to a fault and", "pure-hearted."]),
     5: ("Yasu", "(Yasushi Takagi)",
-        ["Blast's drummer", "and leader. A", "skinhead in shades,",
-         "yet sensible and", "deeply trusted by", "everyone."]),
+        ["Blast's drummer", "and leader. A",
+         "skinhead in", "shades, yet",
+         "sensible and", "deeply trusted", "by everyone."]),
     6: ("Shin", "(Shinichi Okazaki)",
         ["Blast's bassist, a", "boy wrapped in",
          "mystery. He looks", "up to Ren of", "Trapnest. His",
@@ -1472,8 +1478,9 @@ NOTECHR_BIOS = {
          "beauty with an", "angelic voice, and",
          "a childlike side", "she never outgrew."]),
     10: ("Naoki", "(Naoki Fujieda)",
-         ["Trapnest's drummer.", "Met Takumi back",
-          "in junior high.", "Cheerful and", "endlessly chatty.",
+         ["Trapnest's", "drummer. Met",
+          "Takumi back in", "junior high.",
+          "Cheerful and", "endlessly chatty.",
           "Hates anything", "dull."]),
     11: ("Hachi", "(Nana Komatsu)",
          ["Came to Tokyo", "after a boyfriend,",
@@ -1638,7 +1645,7 @@ def patch_notechr_bios(rom, arm9, orig_rom):
         ImageDraw.Draw(dimg).text(
             (NOTECHR_HEAD_CX - (bb[2] - bb[0]) // 2 - bb[0],
              18 - (bb[3] - bb[1]) // 2 - bb[1]), name, fill=0, font=fh)
-        fs = ImageFont.truetype(FONT_PATH, 10)
+        fs = ImageFont.truetype(FONT_PATH, 11)
         ascent, _descent = fs.getmetrics()
         RULES = (47, 63, 79, 95, 111, 127, 143, 159, 175)
         # body text LEFT-aligned exactly at the JP kanji margin
@@ -1798,6 +1805,13 @@ def patch_snbg_photoshoot(rom, arm9, orig_rom):
     HX0, HX1, HY0, HY1 = 34, 188, 14, 52
     glyphs = [(y, x) for y in range(HY0, HY1) for x in range(HX0, HX1)
               if warm(cv[y][x]) or luma(cv[y][x]) > 225]
+    # dilated footprint of the original kanji (incl. their anti-aliased rim),
+    # used after drawing to blue out any surviving ghost outline of 写真撮影
+    ghost_region = set()
+    for (gy, gx) in glyphs:
+        for dy in range(-3, 4):
+            for dx in range(-3, 4):
+                ghost_region.add((gy + dy, gx + dx))
     gcx = (min(x for _, x in glyphs) + max(x for _, x in glyphs) + 1) // 2
     gcy = (min(y for y, _ in glyphs) + max(y for y, _ in glyphs) + 1) // 2
     # style sample from the original letters before wiping
@@ -1809,7 +1823,23 @@ def patch_snbg_photoshoot(rom, arm9, orig_rom):
     ramp_pool = sorted(set(fills), key=luma, reverse=True)
     fill_hist = Counter(fills)
     ramp = [i for i in ramp_pool if fill_hist[i] > 20][:5] or ramp_pool[:5]
-    wipe_zone(HX0, HX1, HY0, HY1)
+    # rebuild the blue panel behind the kanji.  Per-row nearest-cool picked up
+    # the pale reflections and washed the lower zone out; instead fill each
+    # row's warm/bright glyph pixels with that row's dominant BLUE (b>=r) so
+    # the panel reads richly blue under PHOTO SHOOT.
+    rowblue = {}
+    for y in range(HY0, HY1):
+        blues = [cv[y][x] for x in range(HX0, HX1)
+                 if not glyphish(cv[y][x]) and pal[cv[y][x]][2] >= pal[cv[y][x]][0]]
+        if not blues:
+            blues = [cv[y][x] for x in range(HX0, HX1) if not glyphish(cv[y][x])]
+        if not blues:
+            continue
+        fillv = Counter(blues).most_common(1)[0][0]
+        rowblue[y] = fillv
+        for x in range(HX0, HX1):
+            if glyphish(cv[y][x]):
+                cv[y][x] = fillv
     text = "PHOTO SHOOT"
     for size in range(19, 11, -1):
         f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, size)
@@ -1842,45 +1872,86 @@ def patch_snbg_photoshoot(rom, arm9, orig_rom):
                 cv[y][x] = dark_i
             elif rimg.getpixel((x, y)) < 128:
                 cv[y][x] = rim_i
+    # Two things to blue out, both excluding the new PHOTO SHOOT text:
+    #  - the whole former-kanji footprint, so the original cream rim leaves no
+    #    ghost outline (its faint anti-aliased edge sits below a pale-luma test)
+    #  - any other washed-out panel pixel the bigger kanji had been covering
+    # Genuine panel blue (b-r large) is preserved either way.
+    for y in range(HY0, HY1):
+        bv = rowblue.get(y)
+        if bv is None:
+            continue
+        for x in range(HX0, HX1):
+            if rimg.getpixel((x, y)) < 128:
+                continue
+            r, g, b = pal[cv[y][x]]
+            lum = 0.299 * r + 0.587 * g + 0.114 * b
+            in_ghost = (y, x) in ghost_region
+            if (in_ghost and b - r < 24) or (lum > 165 and b - r < 28):
+                cv[y][x] = bv
     print(f"  sn_bg ch66 header: {text}")
 
-    # ---- モデル -> Model (above its red callout line) ----
-    # The JP label sits over THREE structures at once (the card's bottom
-    # edge, the gray wall, the grass floor) — measured via the class map;
-    # no clone/inpaint source reconstructs that cleanly (several attempts
-    # misfired).  So the label becomes a proper callout TAG: a white
-    # rounded box with a red border and red "Model", which the existing
-    # red callout line (the kept 2px band at y126-127) then points at.
-    # The box covers the JP bbox (x140-192, y106-125; the pink rows above
-    # 106 belong to the ×12 counter, NOT the label — keep them visible).
-    MX0, MX1, MY0, MY1 = 140, 192, 106, 126
-
+    # ---- モデル -> Model (bare red text resting on its pointer line) ----
+    # The original is plain red glyphs with a white rim on the grass, sitting
+    # directly on top of the horizontal pointer line (y126-127) — NO box.
+    # Wipe the kana back to grass inside x144-193, y110-125: that span clears
+    # the counter's bottom border (y107-108, a grass gap at y109 insulates
+    # it), the diagonal pointer run (x<=133 on these rows), the kept line
+    # (y126+) and the card's right edge (x194+).  Then redraw "Model" red +
+    # white rim in the same place, baseline one px above the line.
     def nearest(rgb):
         return min(range(len(pal)), key=lambda i: sum(
             (a - b) ** 2 for a, b in zip(pal[i], rgb)))
 
-    red_i = nearest((216, 40, 40))
+    # Wipe the kana back to grass.  The grass here is a warm yellow-green, so
+    # the shared warm() detector would eat the grass too — detect the LABEL
+    # specifically (saturated red, or near-white rim) and BFS-inpaint from the
+    # surrounding grass (texture preserved).  Sources exclude the counter
+    # white above (y107-108), the red pointer line below (y126-127) and the
+    # diagonal run (x<=133), so none of them bleed into the fill.
+    def is_label(i):
+        r, g, b = pal[i]
+        return (r > g + 30 and r > b + 30) or min(r, g, b) > 220
+
+    LX0, LX1, LY0, LY1 = 136, 194, 109, 126
+    mwipe = {(y, x) for y in range(LY0, LY1) for x in range(LX0, LX1)
+             if is_label(cv[y][x])}
+    mval = {}
+    mdq = deque()
+    for y in range(LY0 - 4, LY1 + 4):
+        for x in range(LX0, LX1):
+            if (y, x) not in mwipe and not is_label(cv[y][x]):
+                mval[(y, x)] = cv[y][x]
+                mdq.append((y, x))
+    while mdq:
+        y, x = mdq.popleft()
+        for ny, nx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+            if (ny, nx) in mwipe and (ny, nx) not in mval:
+                mval[(ny, nx)] = mval[(y, x)]
+                mdq.append((ny, nx))
+    for y, x in mwipe:
+        if (y, x) in mval:
+            cv[y][x] = mval[(y, x)]
+    red_i = nearest((248, 0, 0))      # match the original bright-red glyphs
     white_i = nearest((248, 248, 248))
-    for y in range(MY0, MY1):
-        for x in range(MX0, MX1):
-            ex = min(x - MX0, MX1 - 1 - x)
-            ey = min(y - MY0, MY1 - 1 - y)
-            if ex + ey < 2:        # 2px-rounded corners stay background
-                continue
-            border = (ex < 2 or ey < 2 or ex + ey < 4)
-            cv[y][x] = red_i if border else white_i
     text = "Model"
     f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, 13)
     bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
-    tx = (MX0 + MX1) // 2 - (bb[2] - bb[0]) // 2 - bb[0]
-    ty = (MY0 + MY1) // 2 - (bb[3] - bb[1]) // 2 - bb[1]
+    tx = 167 - (bb[2] - bb[0]) // 2 - bb[0]   # centre over the kana/line span
+    ty = 125 - bb[3]                          # glyph bottom rests on the line
     fimg = Image.new("L", (W, H), 255)
     ImageDraw.Draw(fimg).text((tx, ty), text, fill=0, font=f)
-    for y in range(MY0 + 2, MY1 - 2):
-        for x in range(MX0 + 2, MX1 - 2):
+    rimg = Image.new("L", (W, H), 255)
+    ImageDraw.Draw(rimg).text((tx, ty), text, fill=0, font=f,
+                              stroke_width=2, stroke_fill=0)
+    # apply above the line only (y<=125) so the white rim never covers it
+    for y in range(104, 126):
+        for x in range(135, 194):
             if fimg.getpixel((x, y)) < 128:
                 cv[y][x] = red_i
-    print("  sn_bg ch66 label: Model (callout tag)")
+            elif rimg.getpixel((x, y)) < 128:
+                cv[y][x] = white_i
+    print("  sn_bg ch66 label: Model (bare text on line)")
 
     # re-encode (this blob's tiles serve only its one cell)
     new_tiles = []
@@ -4206,21 +4277,23 @@ MG0_STRIPE = {10, 13}            # the horizontal stripe-field colours (per row)
 MG0_PRESERVE = {0, 4, 15}        # transparent, vertical line / frame band, white edge
 MG0_TEXT_FILL = 15               # white glyph fill (matches the other [A]/[B] buttons)
 MG0_TEXT_EDGE = 1                # dark-green 1px outline, reads as black
-# bases, text, clear_x0, clear_x1, draw_text, draw_cx.  Each pill is a 128x32
-# two-sprite cluster rendered on a joined canvas.  Every pill has two idx-4 red
-# vertical lines bounding its text field (measured on the originals,
+# bases, text, clear_x0, clear_x1, draw_text, draw_cx, align.  Each pill is a
+# 128x32 two-sprite cluster rendered on a joined canvas.  Every pill has two
+# idx-4 red vertical lines bounding its text field (measured on the originals,
 # tools/_mg0_lines_probe.py): [B]-left pills at x33-34 / x113-114, [A]-right
-# pills at x13-14 / x93-94.  draw_cx = the midpoint of those lines (user
-# feedback 2026-06-11: labels must center between the red lines); the clear
-# span covers the whole field so stale ink from earlier builds is wiped too.
+# pills at x13-14 / x93-94.  draw_cx = the midpoint of those lines; most labels
+# center between the red lines (user feedback 2026-06-11).  Pass is the one
+# exception: it is LEFT-aligned to its left red line, because the live pass-
+# count markers render to the right of the label in-game (so it must sit by the
+# [B] box like the original パス did — user feedback 2026-06-13).
 MG0_SEVENS_BUTTONS = [
-    ((328, 360), "Pass",     36, 113, True, 74),  # パス   ([B] box on the left)
-    ((392, 424), "OK",       16,  93, True, 54),  # 決定   ([A] box on the right)
+    ((328, 360), "Pass",     36, 113, True, 74, "left"),    # パス   ([B] left)
+    ((392, 424), "OK",       16,  93, True, 54, "center"),  # 決定   ([A] right)
     # Post-game pair missed by the original live-dump survey (the dump captured
     # the PLAYING state only; FIND-007, 2026-06-11 audit — located by the ARM9
     # OAM-spec carve, specs 38/39 @0x02064E36).
-    ((456, 488), "Continue", 36, 113, True, 74),  # 続ける ([B] box on the left)
-    ((520, 552), "Quit",     16,  93, True, 54),  # 終了   ([A] box on the right)
+    ((456, 488), "Continue", 36, 113, True, 74, "center"),  # 続ける ([B] left)
+    ((520, 552), "Quit",     16,  93, True, 54, "center"),  # 終了   ([A] right)
 ]
 
 
@@ -4270,7 +4343,7 @@ def patch_mg0_sevens_buttons(rom, arm9, orig_rom):
     # a white (15) halo on the d/b (13/11) stripe field; corner rivets and
     # edge columns stay untouched (wipe zone x4-30 inside each label band).
     plate = build((0,))
-    f_pl = ImageFont.truetype(SCHED_OVAL_FONT_PATH, 11)
+    f_pl = ImageFont.truetype(SCHED_OVAL_FONT_PATH, 9)
     for pl_text, py0, py1 in [("Left", 5, 16), ("Pass", 16, 28)]:
         for y in range(py0, py1):
             stripe_vals = [plate[y][x] for x in range(31, 59)
@@ -4351,7 +4424,7 @@ def patch_mg0_sevens_buttons(rom, arm9, orig_rom):
     print("  mg0 sevens name plates: " + ", ".join(names))
 
     ITY0, ITY1 = 3, 20   # interior rows (keep top/bottom frame bands at y0-2,21-23)
-    for bases, text, tx0, tx1, draw, draw_cx in MG0_SEVENS_BUTTONS:
+    for bases, text, tx0, tx1, draw, draw_cx, align in MG0_SEVENS_BUTTONS:
         bw = cw * len(bases)
         cv = build(bases)
         # Per row, find the stripe colour (the modal idx-10/13 in the text span)
@@ -4373,7 +4446,10 @@ def patch_mg0_sevens_buttons(rom, arm9, orig_rom):
             bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
                 (0, 0), text, font=f)
             tw, th = bb[2] - bb[0], bb[3] - bb[1]
-            tx = draw_cx - tw // 2 - bb[0]
+            if align == "left":     # sit by the left red line (pass markers
+                tx = tx0 + 1 - bb[0]  # render to the right of the label)
+            else:
+                tx = draw_cx - tw // 2 - bb[0]
             ty = (ch - th) // 2 - bb[1] - 4   # raised per user feedback
             fimg = Image.new("L", (bw, ch), 255)
             ImageDraw.Draw(fimg).text((tx, ty), text, fill=0, font=f)
@@ -5545,8 +5621,8 @@ MG4_MAXW = 200                      # usable text width inside the 250px pill (e
 # Two clean pink-pill backgrounds (kanji removed, Gemini-rendered), one per layout:
 #   short = 1-line "Topic: X" pill (ch101/102/106-109);  tall = 2-line instruction pill (ch103-105)
 _MG4_BG_BINS = {
-    "short": Path(__file__).resolve().parents[2] / "translation_data" / "mg4_256_bg_short.bin",
-    "tall":  Path(__file__).resolve().parents[2] / "translation_data" / "mg4_256_bg_tall.bin",
+    "short": Path(__file__).resolve().parents[1] / "translation_data" / "mg4_256_bg_short.bin",
+    "tall":  Path(__file__).resolve().parents[1] / "translation_data" / "mg4_256_bg_tall.bin",
 }
 _mg4_bg_cache = {}
 
@@ -5684,8 +5760,8 @@ def patch_mg4_banners(rom, arm9, orig_rom):
 # (x2-61), taller/leaner. Each has its own mask. Built by tools/_endsel_bake_mask.py from
 # qa/phase4b/endsel_128/_lay_8x16_clean.png (A) and _lay_8x16_B_clean.png (B).
 _ENDSEL_MASK_BINS = {
-    "A": Path(__file__).resolve().parents[2] / "translation_data" / "endsel_128_textmask_A.bin",
-    "B": Path(__file__).resolve().parents[2] / "translation_data" / "endsel_128_textmask_B.bin",
+    "A": Path(__file__).resolve().parents[1] / "translation_data" / "endsel_128_textmask_A.bin",
+    "B": Path(__file__).resolve().parents[1] / "translation_data" / "endsel_128_textmask_B.bin",
 }
 _endsel_mask_cache = {}
 
@@ -5873,7 +5949,7 @@ def patch_endsel_cards(rom, arm9, orig_rom):
 ENDSEL_NARR_SIZE = 11
 ENDSEL_NARR_MAXW = 216
 ENDSEL_NARR_FT = 3                  # frame-ring thickness excluded from the text zone
-_ENDSEL_NARR_BG_BIN = Path(__file__).resolve().parents[2] / "translation_data" / "endsel_256_bubble_bg.bin"
+_ENDSEL_NARR_BG_BIN = Path(__file__).resolve().parents[1] / "translation_data" / "endsel_256_bubble_bg.bin"
 _endsel_narr_cache = None
 
 
