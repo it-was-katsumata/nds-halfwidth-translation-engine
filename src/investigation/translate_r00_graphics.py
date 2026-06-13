@@ -1558,7 +1558,11 @@ def patch_notechr_bios(rom, arm9, orig_rom):
         return (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] < 228
                 and c[1] > c[2] + 4)
 
-    for (y, x) in [k for k, c in tpl.items() if _ghosty(c)]:
+    # only right of the kanji margin: the panel's left-edge drop shadow
+    # (x134-137) is warm-gray too and must NOT be eaten (it tore into
+    # dashes when the pass covered it)
+    for (y, x) in [k for k, c in tpl.items()
+                   if _ghosty(c) and k[1] >= NOTECHR_TEXT_X]:
         cands = [tpl[(y + dy, x)] for dy in (-16, 16, -32, 32, -48, 48,
                                              -64, 64)
                  if (y + dy, x) in tpl and not _ghosty(tpl[(y + dy, x)])]
