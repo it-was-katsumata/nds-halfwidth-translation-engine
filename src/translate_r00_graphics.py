@@ -6,7 +6,7 @@ Rewrites pre-rendered text in ~30 NitroFS .R00 files in place: title/system
 menus, the name-entry keyboard, character creation, dialogue choices, the
 location/shop/job/map lists, every minigame's UI, and full-screen top-screen
 art (the nine Character-Info bio pages and the photo-shoot backdrop). Also
-applies a few fixed-width ARM9 label replacements and the Extras unlock.
+applies a few fixed-width ARM9 label replacements.
 
 Each .R00 holds LZSS-compressed tile chunks indexed by an ARM9 chunk table;
 that table MUST be rewritten whenever a chunk's size changes or the game will
@@ -7106,12 +7106,12 @@ def main() -> int:
     import argparse
     import os
     parser = argparse.ArgumentParser()
-    # --rom-in reads the prior patched ROM so each rebuild composes on top.
-    # --rom-out defaults to a SEPARATE _v2 file so BizHawk can keep
-    # YNAJA4_00_patched.nds open for testing without file-lock contention
-    # (which previously crashed the Lua bridge mid-session).
+    # --rom-in reads the text-engine ROM from README step 6; --rom-out
+    # overwrites it in place, so the finished patch is simply
+    # roms/YNAJA4_00_patched.nds with no version suffix.  A fresh step 6
+    # regenerates a clean base first, so re-running composes on a clean ROM.
     parser.add_argument("--rom-in", default="roms/YNAJA4_00_patched.nds")
-    parser.add_argument("--rom-out", default="roms/YNAJA4_00_patched_v4.nds")
+    parser.add_argument("--rom-out", default="roms/YNAJA4_00_patched.nds")
     parser.add_argument("--skip", nargs="*", default=[],
                         help="Skip specific patches: st1 st0 osyare loc_com")
     args = parser.parse_args()
@@ -7395,20 +7395,6 @@ def main() -> int:
     # (0x20-0x7E).  When JP byte count == EN byte count, direct
     # replacement works.  Found via Ghidra byte-pattern search 2026-05-24.
     if "arm9_labels" not in skip:
-        # Unlock Album/Sound/MiniGame on the Extras sub-menu.
-        # The game checks flag_byte == 0x02 (locked) at two locations:
-        #   0x0202ee38: CMP R0, #2 (state 0x40 menu)
-        #   0x0202f114: CMP R0, #2 (state 0x50 menu)
-        # Change #2 → #0xFF so the BNE (not-equal) always fires = always unlocked.
-        # ARM encoding: CMP R0,#2 = 02 00 50 E3 → CMP R0,#0xFF = FF 00 50 E3
-        for unlock_off in [
-            0x0202eb20 - 0x02000000,  # per-item lock check (CMP R3, #2)
-            0x0202ee38 - 0x02000000,  # menu-level lock check 1 (CMP R0, #2)
-            0x0202f114 - 0x02000000,  # menu-level lock check 2 (CMP R0, #2)
-        ]:
-            arm9[unlock_off] = 0xFF  # change immediate from 0x02 to 0xFF
-        print("  ARM9: Album/Sound/MiniGame unlock bypassed (3 CMP patches)")
-
         ARM9_LABEL_REPLACEMENTS = [
             # (jp_bytes, en_bytes, description)
             # Game encoding uses implicit leading-byte reuse: if prev

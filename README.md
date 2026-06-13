@@ -164,7 +164,7 @@ tiles, erases the JP text (palette-matched fill, or cross-page background
 reconstruction for full-screen art), redraws the English in the game's own
 palette indices, recompresses, and rewrites the ARM9 chunk-table offsets so
 the game can find the new data. It also applies a few fixed-width ARM9
-string replacements (Wage, Money, …) and unlocks the Extras sub-menu.
+string replacements (Wage, Money, …).
 
 Coverage spans ~30 R00 files. Highlights:
 
@@ -236,9 +236,20 @@ So the full build is steps 1–6 (text engine) followed by step 7 (graphics).
 See Step 7 above for the coverage table and
 [docs/r00_audit_ledger.md](docs/r00_audit_ledger.md) for the per-file ledger.
 
-## Known untranslated elements
+## Coverage and known gaps
 
-A few baked-in elements are still Japanese:
+Coverage is broad but not exhaustive, and was verified by playing the main
+game paths rather than every branch. Expect some Japanese to remain:
+
+- **Text-engine lines:** the script translation covers the bulk of in-game
+  text, but occasional lines are still Japanese — most noticeably in the
+  Sevens card game and the interview minigame.
+- **Buttons and labels:** every on-screen button seen during testing is
+  English, but some may still be Japanese on untested game paths.
+- **Top-screen tile art:** any top-screen graphic not covered by step 7 is
+  still Japanese.
+
+Specific baked-in elements known to remain Japanese:
 
 - **Calendar / clock HUD** ("1ヶ月目 01日(金) PM 08:00") — drawn by a runtime
   formatter rather than stored as static tiles.
@@ -271,6 +282,11 @@ Async Card Read: On.
 
 Initial scene, location visits, schedule grid, dialog, narration,
 location info bubbles, and card game text all render correctly.
+
+With the translated tile graphics baked in (step 7), an extended play
+session in TWiLight Menu++ under the DS (NTR) configuration ran cleanly —
+roughly 15 minutes of play across multiple screens with no crashes or
+rendering issues.
 
 ## License
 
