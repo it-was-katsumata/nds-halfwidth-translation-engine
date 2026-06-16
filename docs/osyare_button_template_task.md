@@ -42,6 +42,33 @@ Two distinct bugs were fixed:
    `OSYARE_BTN_TY_NUDGE = {Clothes -2, Hair -1, Finish -1, Makeup 0}` so all four
    read at a uniform height.
 
+## Bugfix 2026-06-15: makeup/eyelash selection cursor clobbered
+
+**Symptom.** On the Makeup sub-screens (マスカラ eyelash, ルージュ rouge, etc.)
+the selection cursor around the chosen swatch/thumbnail had its bottom edge
+replaced by a black bar + pink pill-body smear sticking out to the left.
+
+**Cause.** The cursor is a SEPARATE 64x64 sub-OBJ sprite (real tiles 80-143,
+palette 3), NOT a button. `OSYARE_BTN_TILEMAP` is a bijection over the 96 storage
+tiles, and its drow 2-3 / dcol 16-23 entries (the pill's lower-right display
+blocks) map onto **relative storage tiles 0-15**. The long-template main loop
+wrote all of relative 0-95, so Finish (btn_start 128) wrote tiles **128-143** —
+which are the cursor sprite's bottom row. The game reads each button from
+`start+16` (OAM real == oam*2 == start+16), so relative 0-15 is NEVER displayed
+by the button; the write was pure collateral damage onto the shared cursor.
+
+**Fix.** Skip the relative-0-15 targets in the main TILEMAP loop
+(`if rel < 16: continue`). The overflow pass already writes the same lower-right
+blocks to relative 96-111, where the button actually reads them, so the skip is
+loss-free. Verified: chunk-4 tiles 80-143 are byte-identical to the original
+(cursor fully restored), all four Fashion buttons stay 96/96 patched, and the
+in-game マスカラ screen shows a clean cursor (before/after crop). The cursor
+sprite is shared across all makeup categories, so the one fix covers them all.
+
+**Lesson.** A button's storage tiles can alias a different on-screen element via
+the storage<->display tilemap + the +16 read shift. Only write the tiles the
+button actually displays (relative 16-111); never the never-shown relative 0-15.
+
 ## Key findings (confirmed)
 
 - The Fashion bottom screen is **Engine B (sub) OBJ** (POWCNT bit15 swaps Engine A

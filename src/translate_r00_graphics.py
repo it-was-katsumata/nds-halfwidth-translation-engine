@@ -367,6 +367,14 @@ def patch_st2_tabs(rom, arm9, orig_rom):
     tiles = [bytes(blob[tdata + i * 64: tdata + (i + 1) * 64])
              for i in range((sec_t + t_sw * 4 - tdata) // 64)]
     cells = _st2_blob_cells(blob)
+    # The English tab glyphs cannot all fit the 256-tile keyboard char block
+    # once the argyle backdrop is protected (see the protect set below).  So we
+    # re-encode only the two ALWAYS-VISIBLE states -- bright (selected, cells
+    # 3-6) and dim (unselected, cells 8-11) -- and afterwards alias the
+    # transient PRESSED cells (12-15) onto the freshly-built bright tiles, so a
+    # pressed tab still shows English without costing extra tiles.  tab_ids lists
+    # every tab cell so all the old JP tab tiles become recyclable; the panels
+    # stay protected in `keep`.
     tab_ids = [3 + k for k in range(4)] + [8 + k for k in range(8)]
 
     keep = set()
@@ -394,8 +402,21 @@ def patch_st2_tabs(rom, arm9, orig_rom):
 
     y0b, y1b = ST2_TAB_BAND
     new_tiles = list(tiles)
-    seen = {t: i for i, t in enumerate(tiles) if i in keep}
-    free = sorted(set(range(len(tiles))) - keep)
+    # The argyle backdrop is drawn by a RUNTIME BG tilemap (engine-B BG3, the
+    # 256-colour layer), NOT by any chunk-0 cell, so its tiles never enter
+    # `keep`.  A live bg.read on the name screen shows that backdrop reads
+    # chunk-0 tiles 1..183, and each tab cell's rectangle overlaps it (the cells
+    # include the argyle behind the pill).  The old pool recycled EVERY non-kept
+    # slot, so it overwrote backdrop tiles 1..183 with tab-glyph pixels and
+    # punched black holes in the argyle (most visible at the screen edges).
+    # Protect the whole backdrop range (and the blank tile 0); only the
+    # tab-exclusive high tiles (184..) are safe to reuse.  `seen` spans the
+    # protected set so an unchanged argyle/edge block re-encodes back to its
+    # ORIGINAL index, keeping the shared backdrop reference intact instead of
+    # consuming a slot.
+    protect = keep | set(range(0, 184))
+    seen = {t: i for i, t in enumerate(tiles) if i in protect}
+    free = sorted(set(range(len(tiles))) - protect)
 
     def alloc(tb):
         if tb in seen:
@@ -410,8 +431,10 @@ def patch_st2_tabs(rom, arm9, orig_rom):
         return slot
 
     from collections import deque
-    f = ImageFont.truetype(FONT_PATH, 12)
-    for si, (preserve, body, ink) in enumerate(ST2_TAB_STATES):
+    f = ImageFont.truetype(FONT_PATH, 11)
+    # Only the bright + dim states (the two visible at rest); the pressed cells
+    # are aliased onto the bright tiles after this loop.
+    for si, (preserve, body, ink) in enumerate(ST2_TAB_STATES[:2]):
         for slot4 in range(4):
             ci = (3 if si == 0 else 8 + (si - 1) * 4) + slot4
             text = ST2_TAB_TEXTS[3 + slot4]
@@ -475,6 +498,16 @@ def patch_st2_tabs(rom, arm9, orig_rom):
                 e_new = alloc(tb) | (e_old & 0xF000)
                 blob[eo + k * 2: eo + k * 2 + 2] = struct.pack("<H", e_new)
             print(f"  st2 tab cell {ci}: {text}")
+
+    # Alias the transient PRESSED tabs (cells 12-15) onto the freshly-encoded
+    # bright tabs (cells 3-6): copy the bright cell's tilemap entries so a
+    # pressed tab shows the English/selected glyph rather than the JP tiles we
+    # just recycled out from under it.  Same cell dimensions per text.
+    for k in range(4):
+        bw, bh, beo = cells[3 + k]
+        pw, ph, peo = cells[12 + k]
+        if (bw, bh) == (pw, ph):
+            blob[peo:peo + bw * bh * 2] = blob[beo:beo + bw * bh * 2]
 
     if len(new_tiles) > 256:
         raise RuntimeError(f"st2 ch0 tile budget exceeded: {len(new_tiles)}")
@@ -6315,9 +6348,23 @@ def patch_osyare(rom, arm9, orig_rom):
                     elif out_img.getpixel((x, y)) < 128:
                         canvas[y][x] = 1
             # Route the 192x32 canvas into the 8x12 storage tiles.
+            # Relative tiles 0-15 are NEVER displayed by the button: the game
+            # reads each button from start+16 (OAM real == oam*2 == start+16),
+            # so the shown content is relative 16-111. The 24x4 -> 8x12 bijection
+            # happens to route the pill's lower-right display blocks onto relative
+            # 0-15, but those tiles fall outside the button and belong to the
+            # makeup/eyelash selection cursor -- a separate 64x64 sub-OBJ sprite
+            # at real tiles 80-143 whose bottom row is Finish's start+0..15
+            # (tiles 128-143). The overflow pass below already writes the same
+            # lower-right blocks to relative 96-111 where the button actually
+            # reads them, so skipping relative 0-15 is loss-free and stops the
+            # cursor from being overwritten by pill-body pixels.
             for drow in range(4):
                 for dcol in range(24):
-                    stile = btn_start + OSYARE_BTN_TILEMAP[drow][dcol]
+                    rel = OSYARE_BTN_TILEMAP[drow][dcol]
+                    if rel < 16:
+                        continue
+                    stile = btn_start + rel
                     for y in range(8):
                         for x in range(0, 8, 2):
                             bi = y * 4 + x // 2
