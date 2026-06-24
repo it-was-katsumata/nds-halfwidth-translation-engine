@@ -14,8 +14,13 @@ or `BAD`. Only `BAD` rows get fixed (Phase 4), conservatively.
 > never-touched files, findings register, session log).
 > **Sweep result 2026-06-10: EVERY row below = sweep✓** — all translated chunks rendered
 > orig-vs-v4 under their groups' own palettes, zero bad EN renders found; the 3 reverts
-> verified byte-identical. The campaign's open items are coverage findings (untranslated
-> JP) only — FIND-001..006 in the tracker, awaiting user ratification.
+> verified byte-identical.
+> **Findings update (2026-06-23):** the coverage findings FIND-001..008 are now ALL
+> resolved per `docs/r00_full_audit.md` — translated or ratified leave-as-is (FIND-001
+> closed 2026-06-12). The remaining open item is NOT ratification but the user's single
+> in-game boot pass over the hard-to-reach minigame/ending screens still marked `unconf`
+> below (mg0_64, mg4_256, endsel_256/128, mg_rslt_96/128; the mg0_128 and mg1_48 reverts
+> are byte-identical JP), which carry the offline FIND-005 and FIND-007 fixes.
 
 ## Method legend
 - **OLD-shared** — generic `patch_r00_with_table()` on a **non-96t** chunk → per-pixel
