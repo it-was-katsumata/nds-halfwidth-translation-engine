@@ -1,0 +1,219 @@
+index	japanese	english
+0	リップパレットA	Lip Palette A
+1	リップパレットB	Lip Palette B
+2	チークパレットA	Blush Palette A
+3	チークパレットB	Blush Palette B
+4	アイシャドウパレットA	Eye Shadow A
+5	アイシャドウパレットB	Eye Shadow B
+6	ヘアカラーブラウン	Hair Color Brown
+7	ヘアカラーイエロー	Hair Color Yellow
+8	ヘアカラーパープル	Hair Color Purple
+9	ヘアカラーブルー	Hair Color Blue
+10	ヘアカラーブラック	Hair Color Black
+11	ストレートヘアーショート	Straight Short
+12	ストレートヘアーセミロング	Straight Medium
+13	ストレートヘアーロング	Straight Long
+14	シャギーショート	Shaggy Short
+15	シャギーセミロング	Shaggy Medium
+16	シャギーロング	Shaggy Long
+17	パーマショート	Perm Short
+18	パーマセミロング	Perm Medium
+19	パーマロング	Perm Long
+20	カールショート	Curl Short
+21	カールセミロング	Curl Medium
+22	カールロング	Curl Long
+23	ウェーブショート	Wave Short
+24	ウェーブセミロング	Wave Medium
+25	ウェーブロング	Wave Long
+26	ポニーテール	Ponytail
+27	アフロ	Afro
+28	リーゼント	Pompadour
+29	スキンヘッド	Shaved Head
+30	ドレッド	Dreads
+31	花柄ピアス	Floral Earrings
+32	シルバーピアス	Silver Earrings
+33	パールピアス	Pearl Earrings
+34	白いブレスレット	White Bracelet
+35	亀のブレスレット	Turtle Bracelet
+36	バラのブレスレット	Rose Bracelet
+37	ハートのネックレス	Heart Necklace
+38	シルバーネックレス	Silver Necklace
+39	パールネックレス	Pearl Necklace
+40	ハートのリング	Heart Ring
+41	パンクな指輪	Punk Ring
+42	高価な指輪	Expensive Ring
+43	黄色のバングル	Yellow Bangle
+44	パンクな腕輪	Punk Bangle
+45	パールバングル	Pearl Bangle
+46	ウォレットチェーン	Wallet Chain
+47	革製ウォレットチェーン	Leather Chain
+48	金色ウォレットチェーン	Gold Chain
+49	ピンクのカチューシャ	Pink Headband
+50	パンクなカチューシャ	Punk Headband
+51	高価なカチューシャ	Fancy Headband
+52	赤いメガネ	Red Glasses
+53	サングラス	Sunglasses
+54	おしゃれなサングラス	Stylish Shades
+55	花の髪飾り	Flower Hair Clip
+56	シルバーヘアクリップ	Silver Hair Clip
+57	高価なヘアクリップ	Fancy Hair Clip
+58	Tシャツ(PK)	T-Shirt (PK)
+59	Tシャツ(BL)	T-Shirt (BL)
+60	Tシャツ(YL)	T-Shirt (YL)
+61	ノースリーブシャツ(GR)	Tank Top (GR)
+62	ノースリーブシャツ(PK)	Tank Top (PK)
+63	ノースリーブシャツ(BL)	Tank Top (BL)
+64	派手なTシャツ(BK)	Flashy Tee (BK)
+65	派手なTシャツ(WH)	Flashy Tee (WH)
+66	派手なTシャツ(RD)	Flashy Tee (RD)
+67	シャツ(YL)	Shirt (YL)
+68	シャツ(GR)	Shirt (GR)
+69	シャツ(RD)	Shirt (RD)
+70	パンクなTシャツ(WH)	Punk Tee (WH)
+71	パンクなTシャツ(RD)	Punk Tee (RD)
+72	パンクなTシャツ(YL)	Punk Tee (YL)
+73	ブラウス(WH)	Blouse (WH)
+74	ブラウス(RD)	Blouse (RD)
+75	ブラウス(BL)	Blouse (BL)
+76	ジャケット(BW)	Jacket (BW)
+77	ジャケット(KT)	Jacket (KT)
+78	ジャケット(GR)	Jacket (GR)
+79	レザージャケット(BK)	Leather Jacket (BK)
+80	レザージャケット(RD)	Leather Jacket (RD)
+81	レザージャケット(YL)	Leather Jacket (YL)
+82	フォーマルジャケット(BK)	Formal Jacket (BK)
+83	フォーマルジャケット(WH)	Formal Jacket (WH)
+84	フォーマルジャケット(RD)	Formal Jacket (RD)
+85	ジャケット(WH)	Jacket (WH)
+86	ジャケット(OR)	Jacket (OR)
+87	コート(PK)	Coat (PK)
+88	コート(BL)	Coat (BL)
+89	コート(YL)	Coat (YL)
+90	スカート(BL)	Skirt (BL)
+91	スカート(LB)	Skirt (LB)
+92	スカート(BW)	Skirt (BW)
+93	チェックスカート(RD)	Plaid Skirt (RD)
+94	チェックスカート(YL)	Plaid Skirt (YL)
+95	チェックスカート(BL)	Plaid Skirt (BL)
+96	スカート(GR)	Skirt (GR)
+97	スカート(OR)	Skirt (OR)
+98	スカート	Skirt
+99	スカート(RD)	Skirt (RD)
+100	デニムジーンズ(BL)	Jeans (BL)
+101	デニムジーンズ(LB)	Jeans (LB)
+102	デニムジーンズ(GY)	Jeans (GY)
+103	チェックパンツ(RD)	Plaid Pants (RD)
+104	チェックパンツ(YL)	Plaid Pants (YL)
+105	チェックパンツ(BL)	Plaid Pants (BL)
+106	ボンテージパンツ(BK)	Bondage Pants (BK)
+107	ボンテージパンツ(RD)	Bondage Pants (RD)
+108	ボンテージパンツ(YL)	Bondage Pants (YL)
+109	フォーマルパンツ(BK)	Formal Pants (BK)
+110	フォーマルパンツ(WH)	Formal Pants (WH)
+111	フォーマルパンツ(RD)	Formal Pants (RD)
+112	アンサンブル(PK)	Ensemble (PK)
+113	アンサンブル(BL)	Ensemble (BL)
+114	アンサンブル(BK)	Ensemble (BK)
+115	ワンピース(PL)	Dress (PL)
+116	ワンピース(OR)	Dress (OR)
+117	ワンピース(GR)	Dress (GR)
+118	ツーピース(PK)	Two-Piece (PK)
+119	ツーピース(YL)	Two-Piece (YL)
+120	ツーピース(BL)	Two-Piece (BL)
+121	ワンピース(PK)	Dress (PK)
+122	ワンピース(BL)	Dress (BL)
+123	ワンピース(YL)	Dress (YL)
+124	スニーカー(YL)	Sneakers (YL)
+125	スニーカー(WH)	Sneakers (WH)
+126	スニーカー(RD)	Sneakers (RD)
+127	ブーツ(BK)	Boots (BK)
+128	ブーツ(RD)	Boots (RD)
+129	ブーツ(WH)	Boots (WH)
+130	ヒール(BK)	Heels (BK)
+131	ヒール(PK)	Heels (PK)
+132	ヒール(RD)	Heels (RD)
+133	ローファー(PK)	Loafers (PK)
+134	ローファー(BL)	Loafers (BL)
+135	ローファー(YL)	Loafers (YL)
+136	トラネスのCD	TRAPNEST CD
+137	ブラストのCD	BLAST CD
+138	CD1	CD 1
+139	CD2	CD 2
+140	CD3	CD 3
+141	CD4	CD 4
+142	CD5	CD 5
+143	CD6	CD 6
+144	CD7	CD 7
+145	CD8	CD 8
+146	CD9	CD 9
+147	CD10	CD 10
+148	CD11	CD 11
+149	CD12	CD 12
+150	CD13	CD 13
+151	CD14	CD 14
+152	CD15	CD 15
+153	CD16	CD 16
+154	CD17	CD 17
+155	CD18	CD 18
+156	DVD/映画	DVD / Movie
+157	DVD/アニメ	DVD / Anime
+158	DVD/ホラー	DVD / Horror
+159	ウォッチャ！1号	Watcha! #1
+160	ウォッチャ！2号	Watcha! #2
+161	ウォッチャ！3号	Watcha! #3
+162	ROCK ON JAPON 1号	ROCK ON JAPON #1
+163	ROCK ON JAPON 2号	ROCK ON JAPON #2
+164	ROCK ON JAPON 3号	ROCK ON JAPON #3
+165	月刊アルバイト情報1号	Job Listings #1
+166	月刊アルバイト情報2号	Job Listings #2
+167	月刊アルバイト情報3号	Job Listings #3
+168	月刊少年マンガ	Monthly Manga
+169	THE左脳力！Vol1	Brain Power! Vol.1
+170	THE左脳力！Vol2	Brain Power! Vol.2
+171	THE左脳力！Vol3	Brain Power! Vol.3
+172	月刊ファッション誌1号	Fashion Mag #1
+173	月刊ファッション誌2号	Fashion Mag #2
+174	月刊ファッション誌3号	Fashion Mag #3
+175	隣りの奥さん3	Neighborhood Wife 3
+176	ギター	Guitar
+177	キーボード	Keyboard
+178	タンバリン	Tambourine
+179	ナナ猫	Nana Cat
+180	ハチ犬	Hachi Dog
+181	ノブ犬	Nobu Dog
+182	大魔王の像	Demon Lord Statue
+183	ブー作	Buu-saku
+184	夢子ちゃん人形	Yumeko Doll
+185	カラオケ機	Karaoke Machine
+186	ドライヤー	Hair Dryer
+187	DTMソフト	DTM Software
+188	CDプレイヤー	CD Player
+189	ゲーム機	Game Console
+190	デジカメ	Digital Camera
+191	パソコン	Computer
+192	キャンディ	Candy
+193	アートポスターA	Art Poster A
+194	アートポスターB	Art Poster B
+195	アートポスターC	Art Poster C
+196	高価な純米酒	Premium Sake
+197	ギターケース	Guitar Case
+198	ドラムスティック	Drumsticks
+199	男物のネクタイ	Men's Necktie
+200	画材セット	Art Supply Set
+201	調理器具	Cooking Utensils
+202	スタイリスト通信教育教材	Stylist Course Kit
+203	豪華な手鏡	Fancy Hand Mirror
+204	お裁縫道具	Sewing Kit
+205	ブー作のミニチュア部屋	Buu-saku Mini Room
+206	ミュージックシーケンサー	Music Sequencer
+207	各種レンズ	Assorted Lenses
+208	高性能ミニカセットレコーダー	Mini Recorder
+209	ナナのマイク	Nana's Microphone
+210	寺島旅館宿泊券	Terashima Inn Ticket
+211	麻雀牌	Mahjong Tiles
+212	シンのピアス	Shin's Earring
+213	あひるのおもちゃ（ぽち）	Rubber Duck (Pochi)
+214	アニメのビデオ	Anime Video
+215	芹沢軒の出前食券	Serizawa Meal Ticket
+216	豪華なクラウン	Luxury Crown
+217	週刊求人情報誌	Weekly Job Magazine

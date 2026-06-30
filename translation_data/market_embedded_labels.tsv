@@ -1,0 +1,5 @@
+index	chunk	tile_start	tile_count	tiles_wide	tiles_tall	japanese	english	notes
+0	4	136	16	8	2	戻る	Back	B button icon (t136-143) + return text (t144-151) as 8x2 block
+1	4	192	16	8	2	出店	Open Shop	Stall/open shop button: frame top (t192) + 出店 text (t200)
+2	2	280	20	10	2	所持金	Money	Holdings/funds label in bottom bar
+3	2	0	20	20	1	ヶ月目	Month	Month counter in date header

@@ -653,6 +653,58 @@ def relocate(sample: bool = False) -> int:
     en_addr_by_va: dict[int, int] = {}
     for jp, en in msg_remap:
         en_addr_by_va[jp] = en
+
+    # ── Character name exact remap entries (MUST run first) ───────
+    # The character display names (Nana / Hachi / Naoki / ...) sit only
+    # 4-8 bytes apart in the name pointer table (0x02066F1C.., 0x0206A0F8..),
+    # which is INSIDE the delta-search windows of the narration (range 10),
+    # missing-VA (range 10) and Category A (range 16) passes below.  If those
+    # passes run first they can claim a name's VA with a NEIGHBOUR name's
+    # English text, and the dedicated loop here then skips it via the
+    # `va in en_addr_by_va` guard — producing an intermittent wrong/JP name
+    # (e.g. Nana rendering as JP some builds).  Reserving the exact name
+    # mappings BEFORE the delta passes makes their own `ptr in en_addr_by_va`
+    # guards skip these VAs, so each name keeps its correct exact string.
+    # Fuzzy matching must NOT be used here — adjacent names would match the
+    # wrong translation.
+    CHAR_NAME_TRANSLATIONS = {
+        0x02066F1C: "Kasai",     0x02066F20: "Ren",
+        0x02066F24: "Nana",      0x02066F28: "Nana",
+        0x0206A0F8: "Kudo",      0x0206A0FC: "Mika",
+        0x0206A100: "Kurata",    0x0206A104: "Ren",
+        0x0206A108: "Shoji",     0x0206A110: "Shin",
+        0x0206A118: "Senpai",    0x0206A120: "Hachi",
+        0x0206A128: "Kyosuke",   0x0206A130: "Reception",
+        0x0206A138: "Ginpei",    0x0206A140: "Sachiko",
+        0x0206A148: "Misato",    0x0206A150: "Naoki",
+        0x0206A158: "Staff",     0x0206A160: "Nobu",
+        0x0206A168: "Clerk",     0x0206A170: "Hachi",
+        0x0206A178: "Seiji",     0x0206A180: "Uehara",
+        0x0206A188: "Yasu",      0x0206A190: "Ando",
+        0x0206A198: "Narita",    0x0206A1A0: "Sakagami",
+        0x0206A1A8: "",          # "ちゃん" (-chan suffix, omit in EN)
+        0x0206A1B0: "Shion",     0x0206A1B8: "Nobu",
+        0x0206A1C0: "Naoki",     0x0206A1C8: "Yasu",
+        0x0206A1D0: "Junko",     0x0206A1D8: "Miu",
+        0x0206A1E0: "Yuri",      0x0206A1E8: "Tsutomu",
+        0x0206A1F0: "Yazawa Ai", 0x0206A1F8: "Takumi",
+        0x0206A200: "Staff",
+        0x0206A208: "Takumi",    0x0206A210: "Mikako",
+        0x0206A218: "Reira",
+    }
+    n_char_names = 0
+    for va, en_name in CHAR_NAME_TRANSLATIONS.items():
+        if va in en_addr_by_va:
+            continue
+        en_bytes_enc, _ = encode_english(en_name, inv)
+        en_addr = EN_TEXT_BANK_BASE + len(text_bank)
+        text_bank.extend(en_bytes_enc + b"\x00\x00")
+        msg_remap.append((va, en_addr))
+        en_addr_by_va[va] = en_addr
+        n_char_names += 1
+    if n_char_names:
+        print(f"Character names: {n_char_names} exact remap entries added")
+
     n_narr_added = 0
     for i in range(NARR_TABLE_LEN):
         tbl_entry_va = struct.unpack_from("<I", arm9, narr_table_off + i * 4)[0]
@@ -741,50 +793,10 @@ def relocate(sample: bool = False) -> int:
     if n_cat_a_total:
         print(f"Category A total: {n_cat_a_total} remap gap entries added")
 
-    # ── Character name exact remap entries ───────────────────────
-    # The tile rearrange table (0x02067094, used by FUN_02029b38) contains
-    # pointers to character display names.  These are short strings (2-5
-    # glyphs) NOT in the translation oracle.  We add exact remap entries
-    # so Hook 3 catches them when FUN_0202603c renders speaker names.
-    # Fuzzy matching must NOT be used here — adjacent names are only
-    # 4-8 bytes apart and would match the wrong translation.
-    CHAR_NAME_TRANSLATIONS = {
-        0x02066F1C: "Kasai",     0x02066F20: "Ren",
-        0x02066F24: "Nana",      0x02066F28: "Nana",
-        0x0206A0F8: "Kudo",      0x0206A0FC: "Mika",
-        0x0206A100: "Kurata",    0x0206A104: "Ren",
-        0x0206A108: "Shoji",     0x0206A110: "Shin",
-        0x0206A118: "Senpai",    0x0206A120: "Hachi",
-        0x0206A128: "Kyosuke",   0x0206A130: "Reception",
-        0x0206A138: "Ginpei",    0x0206A140: "Sachiko",
-        0x0206A148: "Misato",    0x0206A150: "Naoki",
-        0x0206A158: "Staff",     0x0206A160: "Nobu",
-        0x0206A168: "Clerk",     0x0206A170: "Hachi",
-        0x0206A178: "Seiji",     0x0206A180: "Uehara",
-        0x0206A188: "Yasu",      0x0206A190: "Ando",
-        0x0206A198: "Narita",    0x0206A1A0: "Sakagami",
-        0x0206A1A8: "",          # "ちゃん" (-chan suffix, omit in EN)
-        0x0206A1B0: "Shion",     0x0206A1B8: "Nobu",
-        0x0206A1C0: "Naoki",     0x0206A1C8: "Yasu",
-        0x0206A1D0: "Junko",     0x0206A1D8: "Miu",
-        0x0206A1E0: "Yuri",      0x0206A1E8: "Tsutomu",
-        0x0206A1F0: "Yazawa Ai", 0x0206A1F8: "Takumi",
-        0x0206A200: "Staff",
-        0x0206A208: "Takumi",    0x0206A210: "Mikako",
-        0x0206A218: "Reira",
-    }
-    n_char_names = 0
-    for va, en_name in CHAR_NAME_TRANSLATIONS.items():
-        if va in en_addr_by_va:
-            continue
-        en_bytes_enc, _ = encode_english(en_name, inv)
-        en_addr = EN_TEXT_BANK_BASE + len(text_bank)
-        text_bank.extend(en_bytes_enc + b"\x00\x00")
-        msg_remap.append((va, en_addr))
-        en_addr_by_va[va] = en_addr
-        n_char_names += 1
-    if n_char_names:
-        print(f"Character names: {n_char_names} exact remap entries added")
+    # NOTE: CHAR_NAME_TRANSLATIONS is now applied earlier (right after
+    # en_addr_by_va is built, before the narration / missing-VA / Category A
+    # delta-search passes) so those passes cannot claim a character name's VA
+    # with a neighbour name's text.  See the "MUST run first" block above.
 
     # ── Part 2: Category B pointer table patching ─────────────────
     # Callers that compose text into buffers read source text from

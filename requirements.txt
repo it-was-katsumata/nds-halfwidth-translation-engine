@@ -21,6 +21,12 @@ keystone-engine
 # font sheet. Only match_glyphs_to_jis.py needs this.
 numpy
 
+# SkyTemple's Python binding to DeSmuME 0.9.13. Full DS address-space
+# access (VRAM/OAM/IO/palette) for live introspection of game state and
+# verifying graphics patches. Use this instead of PyNDS — PyNDS clamps
+# memory reads to main RAM only. See docs/py_desmume_workflow.md.
+py-desmume
+
 # Note: the Ollama-driven translation script (auto_translate_sheet_ollama.py)
 # uses only stdlib (urllib) and talks to a local Ollama HTTP service. No
 # extra Python package is required, but you do need an Ollama daemon
