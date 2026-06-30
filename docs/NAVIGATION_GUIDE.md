@@ -131,26 +131,61 @@ get silently dropped.
 
 ## BizHawk MCP tool cheatsheet
 
-| Action | Tool call |
+Two kinds of bridge call. **Raw actions** all go through the one MCP tool
+`mcp__bizhawk__emu_debug_raw_command` with `action="<name>"` + `params={...}`
+(written `raw_command(...)` below for brevity). The rest are **dedicated MCP
+tools** (`mcp__bizhawk__emu_debug_*`). Param keys are matched exactly and a wrong
+key is silently ignored, so they are spelled out verbatim here.
+
+| What | Exact call (action + params) |
 |---|---|
-| Load save state slot N | `mcp__bizhawk__emu_debug_load_state(slot=N)` |
-| Save state to slot N | `emu_debug_save_state(slot=N)` |
-| Save state to file path | `emu_debug_save_state(path="...")` |
-| Advance N frames | `emu_debug_frame_advance(count=N)` |
-| Screenshot | `raw_command(action="screenshot.take", params={path: "C:/BizHawk-mcp/dumps/foo.png"})` |
-| Read DS memory range | `emu_debug_read_memory_range(address="0x...", length=N)` |
-| Dump memory to file | `raw_command(action="memory.dump_to_file", params={address, length, path})` |
-| Press A button (one frame) | `emu_debug_set_input(...)` — see input section below |
-| Touch screen at (x,y) | `raw_command(action="input.touch", params={x, y})` |
-| Release touch | `raw_command(action="input.touch_release")` |
-| OAM parse main/sub | `raw_command(action="oam.parse", params={engine: "main"|"sub"})` |
-| POWCNT register | `raw_command(action="powcnt.read")` |
-| DISPCNT decode | `raw_command(action="dispcnt.decode", params={engine})` |
-| BG layer read | `raw_command(action="bg.read", params={engine, index: 0-3})` |
-| Hard reset (reboot core) | `raw_command(action="system.reset")` |
+| Whole navigation in one shot | `raw_command(action="input.sequence", params={seq:"press A; sleep 6; press Right; touch 128 96"})` |
+| Press one button for N frames | `raw_command(action="input.press", params={button:"A", frames:8})` (frames default 8, NOT one) |
+| Touch (x,y) for N frames | `raw_command(action="input.touch", params={x:128, y:96, frames:8})` |
+| Release a held touch | `raw_command(action="input.touch_release")` |
+| Screenshot to PNG | `raw_command(action="screenshot.take", params={path:"C:/BizHawk-mcp/dumps/foo.png"})` |
 | Close ROM (release file lock) | `raw_command(action="system.close_rom")` |
-| Open ROM | `raw_command(action="system.open_rom", params={path: "C:/...nds"})` |
-| Press hardware button | `raw_command(action="input.press", params={button: "A"|"B"|"Up"|...})` |
+| Open ROM | `raw_command(action="system.open_rom", params={path:"C:/...nds"})` |
+| Hard reset (reboot core) | `raw_command(action="system.reset")` |
+| Dump memory region to file | `raw_command(action="memory.dump_to_file", params={address:"0x06600000", length:32768, path:"..."})` |
+| Read POWCNT (lcd_swap) | `raw_command(action="powcnt.read")` |
+| Decode DISPCNT | `raw_command(action="dispcnt.decode", params={engine:"main"})` — engine is `"main"`/`"sub"` |
+| Decode VRAMCNT banks | `raw_command(action="vramcnt.decode")` |
+| Read a BG layer + 32x24 tilemap | `raw_command(action="bg.read", params={engine:"sub", index:3})` — index 0-3 |
+| Parse OAM sprites | `raw_command(action="oam.parse", params={engine:"sub"})` |
+| Get emulator state | `mcp__bizhawk__emu_debug_get_emulator_state()` |
+| Read a memory range | `mcp__bizhawk__emu_debug_read_memory_range(address="0x07000400", length=1024, domain="System Bus")` |
+| Read one byte | `mcp__bizhawk__emu_debug_read_memory(address="0x...", domain="System Bus")` |
+| Advance N frames | `mcp__bizhawk__emu_debug_frame_advance(count=N)` |
+| Save / load state slot | `mcp__bizhawk__emu_debug_save_state(slot=N)` / `emu_debug_load_state(slot=N)` |
+
+### Param gotchas (each of these cost real time — read before using the bridge)
+
+- **`input.sequence` takes `seq` (one flat string), NOT `sequence` or `steps`.**
+  A wrong key returns `success:true` with `ran:0` and does nothing. Grammar:
+  steps split on `;`, fields on spaces:
+  - `press <BTN> [frames]` (frames default 8) e.g. `press A`, `press Down 8`
+  - `touch <x> <y> [frames]` e.g. `touch 128 96`
+  - `wait <frames>` advance N emulated frames
+  - `sleep <secs>` wall-clock real seconds (game keeps running during it)
+  Button names: `A B X Y L R Up Down Left Right Start Select`.
+- **`engine` is `"main"` or `"sub"`, NOT `"A"`/`"B"`.** `oam.parse`,
+  `dispcnt.decode` and `bg.read` test `engine == "sub"`; ANY other value
+  (including `"A"` and `"B"`) silently reads the **main** engine. Passing `"B"`
+  is exactly why `oam.parse` once looked broken and returned an all-`0xC0` blank
+  list: it read the empty top-screen (main) OAM, not the bottom screen. Use
+  `engine:"sub"` for the Engine-B screen.
+- **Which engine is the bottom screen?** Decide from `powcnt.read` `lcd_swap`
+  (bit 15). This game runs `POWCNT 0x820F` (lcd_swap=true), so per GBATEK Engine A
+  drives the TOP screen and **Engine B (`"sub"`) drives the bottom** UI. BizHawk's
+  own `engine_a_screen` label reports the OPPOSITE of GBATEK, so trust the bit and
+  sanity-check the returned `tile_addr`/`map_addr` against the screen you expect.
+- **OAM direct-read fallback:** OAM is at `0x07000000` (main) and `0x07000400`
+  (sub), 128 sprites x 8 bytes, attr0/1/2 little-endian. If `oam.parse` output
+  ever looks wrong, read the region with `emu_debug_read_memory_range` and parse
+  the attributes by hand (this is what unblocked the eyelash-cursor diagnosis).
+- **`memory.dump_to_file` echoes the ACTUAL mapped address it wrote**, which can
+  differ from the one requested. Trust the echoed `address` field, not your input.
 
 ### Button input pattern
 
@@ -210,7 +245,9 @@ at top of bottom screen):
 
 The fast, reliable way to drive the game is a **single `input.sequence`**
 command (one MCP round trip for a whole navigation instead of one per
-button). Two rules:
+button). Every code block in this section is the string value of the **`seq`**
+param: `raw_command(action="input.sequence", params={seq:"press A; sleep 6; ..."})`.
+The key is `seq` (not `sequence`/`steps`) or the call no-ops with `ran:0`. Two rules:
 
 - **Use A-button presses, not touches, for the boot / intro / Load Menu.**
   A `touch` lands at fixed coordinates and can tap the wrong Load-Menu

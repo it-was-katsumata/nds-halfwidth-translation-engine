@@ -10,12 +10,15 @@ To use these tools, you must provide your own legally dumped copy of the game. W
 
 ## Demo
 
-Gameplay footage from the patched ROM running on DeSmuME. Covers the
-intro sequence, dining, work shifts, calendar, job hunting, shopping,
-meeting characters, side jobs, sevens card game, interviews, and
-location info screens.
+Gameplay footage from the patched ROM running on DeSmuME, playing at
+1x (real-time) speed and including the translated tile graphics. Covers
+the intro sequence, dining, work shifts, calendar, job hunting,
+shopping, meeting characters, side jobs, sevens card game, interviews,
+and location info screens.
 
-[Watch demo gameplay (docs/demo_gameplay.mp4)](docs/demo_gameplay.mp4)
+[Watch the demo on Vimeo](https://vimeo.com/1205638168)
+
+(Also included in-repo: [docs/demo_gameplay.mp4](docs/demo_gameplay.mp4).)
 
 ## Overview
 
