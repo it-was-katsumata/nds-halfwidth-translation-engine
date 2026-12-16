@@ -160,7 +160,7 @@ EMAIL_BODY_INDENT = 2
 
 
 def format_email(text: str, leading_newlines: int = 0) -> str:
-    """Lay out ``FROM: x␤SUBJ: y␤body`` the way the JP mails are laid out.
+    """Lay out ``FROM: x␤SUBJ: y␤body`` (or ``TO: x...`` for sent mail) the way the JP mails are laid out.
 
     JP: ``\\n``*k, ``      F:<sender>``, ``      S:<subject>``, a blank line,
     then the body indented two spaces.  *leading_newlines* is k, taken from
@@ -182,7 +182,7 @@ def format_email(text: str, leading_newlines: int = 0) -> str:
 
 
 def is_email(text: str) -> bool:
-    return normalise_newlines(text).lstrip("\n ").startswith("FROM:")
+    return normalise_newlines(text).lstrip("\n ").startswith(("FROM:", "TO:"))
 
 
 def wrap_preserve_breaks(text: str, max_width: int,
