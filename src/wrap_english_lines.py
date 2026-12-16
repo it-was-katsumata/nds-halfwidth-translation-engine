@@ -158,6 +158,7 @@ def wrap_english(text: str, max_width: int, max_lines: int = 3,
 EMAIL_WIDTH = 34          # mail screen columns
 EMAIL_HEADER_INDENT = 6   # clears the mail/antenna icons, as the JP does
 EMAIL_BODY_INDENT = 2
+EMAIL_MAX_ROWS = 8        # rows the mail box shows; leading newlines aren't drawn
 
 
 def format_email(text: str, leading_newlines: int = 0) -> str:
@@ -179,6 +180,9 @@ def format_email(text: str, leading_newlines: int = 0) -> str:
     lines = [pad + sender, pad + subject, ""]
     lines += ["　" * EMAIL_BODY_INDENT + ln
               for ln in wrap_line(body, EMAIL_WIDTH - 2 * EMAIL_BODY_INDENT)]
+    if len(lines) > EMAIL_MAX_ROWS:
+        raise ValueError(f"email needs {len(lines)} rows, the mail box shows "
+                         f"{EMAIL_MAX_ROWS} (header 2 + blank + body); shorten: {text[:60]!r}")
     return "\n" * leading_newlines + "\n".join(lines)
 
 
