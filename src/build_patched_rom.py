@@ -67,6 +67,7 @@ HOOK_BIN        = ROOT / "translation_data" / "boot_hook.bin"
 PTR_PATCHES_BIN = ROOT / "translation_data" / "ptr_table_patches.bin"
 SL_REPLACE_BIN  = ROOT / "translation_data" / "script_launch_replacement.bin"
 NC_REPLACE_BIN  = ROOT / "translation_data" / "name_copy_replacement.bin"
+NT_REPLACE_BIN  = ROOT / "translation_data" / "name_tag_replacement.bin"
 PATCHED_ROM     = ROOT / "roms" / "YNAJA4_00_patched.nds"
 
 # ARM9 layout — original
@@ -106,6 +107,12 @@ CARD_GAME_HOOK_ADDR     = 0x023C0C00     # must match build_boot_hook.py
 NAME_COPY_SITE          = 0x02029DC8
 NAME_COPY_ORIG_WORD     = 0xE3A02000     # `mov r2, #0`
 NAME_COPY_HOOK_ADDR     = 0x023C0E00     # must match build_boot_hook.py
+
+# Speaker name tag: FUN_02029B38 calls the text renderer at 0x02029B64; that
+# BL is redirected to Hook 6 (half-width player name in the tag).
+NAME_TAG_SITE           = 0x02029B64
+NAME_TAG_ORIG_WORD      = 0xEBFFF134     # `bl 0x0202603C`
+NAME_TAG_HOOK_ADDR      = 0x023C0F00     # must match build_boot_hook.py
 
 SCRIPT_DIR  = "sou"
 
@@ -147,6 +154,8 @@ def main() -> int:
         print(f"ERROR: {SL_REPLACE_BIN} not found - run build_boot_hook.py"); return 1
     if not NC_REPLACE_BIN.is_file():
         print(f"ERROR: {NC_REPLACE_BIN} not found - run build_boot_hook.py"); return 1
+    if not NT_REPLACE_BIN.is_file():
+        print(f"ERROR: {NT_REPLACE_BIN} not found - run build_boot_hook.py"); return 1
 
     print(f"Loading {args.rom} ...")
     rom = ndspy.rom.NintendoDSRom.fromFile(str(args.rom))
@@ -169,9 +178,9 @@ def main() -> int:
     print(f"Remap table: {len(remap_blob):>9,} bytes")
     # Hook 5 is the last stub in the blob; an older boot_hook.bin stops
     # before it and the planted branch would jump into zeros.
-    if HOOK_DEST_RAM + len(hook_blob) <= NAME_COPY_HOOK_ADDR:
+    if HOOK_DEST_RAM + len(hook_blob) <= NAME_TAG_HOOK_ADDR:
         print(f"ERROR: {args.hook_bin} ends at 0x{HOOK_DEST_RAM+len(hook_blob):08x}, "
-              f"before Hook 5 at 0x{NAME_COPY_HOOK_ADDR:08x} - rerun build_boot_hook.py")
+              f"before Hook 6 at 0x{NAME_TAG_HOOK_ADDR:08x} - rerun build_boot_hook.py")
         return 1
 
     # ── 1. Verify the autoload table is where we expect ──
@@ -308,6 +317,26 @@ def main() -> int:
     struct.pack_into("<I", arm9, nc_off, branch_nc)
     print(f"  [5d] Name copy loop (ARM9+0x{nc_off:x}) "
           f"0x{cur_nc:08x} -> 0x{branch_nc:08x}  (B 0x{NAME_COPY_HOOK_ADDR:08x})")
+
+    # ── 5e. Patch the name tag render call (0x02029B64) with BL to hook 6 ──
+    nt_off = NAME_TAG_SITE - ARM9_RAM_BASE
+    cur_nt = struct.unpack_from("<I", arm9, nt_off)[0]
+    if cur_nt != NAME_TAG_ORIG_WORD:
+        print(f"ERROR: name tag call 0x{NAME_TAG_SITE:08x} = 0x{cur_nt:08x}, "
+              f"expected 0x{NAME_TAG_ORIG_WORD:08x}")
+        return 1
+    rel_nt = (NAME_TAG_HOOK_ADDR - (NAME_TAG_SITE + 8)) >> 2
+    if rel_nt < -(1 << 23) or rel_nt >= (1 << 23):
+        print(f"ERROR: name tag hook too far for BL (rel={rel_nt:+})"); return 1
+    bl_nt = 0xEB000000 | (rel_nt & 0x00FFFFFF)
+    built_nt = struct.unpack("<I", NT_REPLACE_BIN.read_bytes()[:4])[0]
+    if built_nt != bl_nt:
+        print(f"ERROR: {NT_REPLACE_BIN} holds 0x{built_nt:08x}, expected 0x{bl_nt:08x} "
+              f"- NAME_TAG_HOOK_ADDR differs from build_boot_hook.py")
+        return 1
+    struct.pack_into("<I", arm9, nt_off, bl_nt)
+    print(f"  [5e] Name tag call (ARM9+0x{nt_off:x}) "
+          f"0x{cur_nt:08x} -> 0x{bl_nt:08x}  (BL 0x{NAME_TAG_HOOK_ADDR:08x})")
 
     # ── 5b. Apply Category B pointer table patches ──
     if PTR_PATCHES_BIN.is_file():

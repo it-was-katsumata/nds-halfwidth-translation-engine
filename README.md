@@ -165,8 +165,15 @@ English text ("K a n a"). Hook 5 replaces the name copy loop in
 `0x02029DC8`) and writes full-width `A`-`Z` / `a`-`z` as the half-width
 page `0x90` cells; everything else is copied as before (NUL / 16-byte limit,
 pairs never split). Test offline with `python src/test_name_hook.py`
-(needs `keystone-engine` and `unicorn`). The speaker name tag above the
-dialog box uses a different renderer and is not covered.
+(needs `keystone-engine` and `unicorn`).
+
+**Hook 6: half-width player name in the speaker tag** (`0x023C0F00`). The
+name tag above the dialog box is drawn by `FUN_02029B38`, which hands the
+name to the text renderer with a `BL` at `0x02029B64`. Hook 6 takes that
+call: when the string is one of the player's name buffers it copies it
+half-width into a scratch buffer (`0x023C1000`) and passes that; any other
+name goes through unchanged. Test offline with
+`python src/test_name_tag_hook.py`.
 
 ### Step 6: Patch ROM
 

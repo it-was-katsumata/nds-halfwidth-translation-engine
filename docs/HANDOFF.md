@@ -87,17 +87,21 @@ Fixed and checked in game:
   and subject in the data; `format_email` indents with the full-width space
   0x92 0x10 like the JP, since the mail renderer drops leading ASCII spaces).
   Email twins (each mail exists twice) now share one wording.
-Done in code, awaiting in-game test (branch `claude/halfwidth-player-name`):
-- **Player name renders full-width** ("K a n a"): Hook 5 (`0x023C0E00`, 140 B)
+- **Player name rendered full-width** ("K a n a"). Fixed by two hooks, both
+  checked in game with an 8-letter name ("Christie", in all three save slots):
+  Hook 5 (`0x023C0E00`, 140 B)
   replaces the CMD 01 name copy loop (`B` at `0x02029DC8`, original word
   `0xE3A02000` checked) and writes full-width A-Z/a-z (`0x93 0x3B..0x6E`) as
   half-width `0x90` cells. Offline: `python src/test_name_hook.py` (unicorn,
   19 cases pass); `verify_patched_rom.py` gains 3 checks. `[NAME]`/`[STR]`
   now wrap at 8 columns (was 10), so rerun `wrap_english_lines.py`.
-  To test in game: a line with the player's name (e.g. the Ren conversation)
-  should read "Kana", not "K a n a", and wrap without a gap.
-  Not covered: the speaker name tag above the dialog box uses a different
-  renderer (separate task).
+  Hook 6 (`0x023C0F00`, 240 B, scratch `0x023C1000`) covers the speaker name
+  tag: `FUN_02029B38` passes the name string to the text renderer with
+  `BL 0x0202603C` at `0x02029B64` (original `0xEBFFF134` checked); Hook 6
+  converts the name when r0 is a player-name buffer (`0x021BC0DC`, `0x021BC0ED`,
+  `0x021BC0FE`, or the copy at `0x0206A244`) and passes everything else through,
+  so other speakers' tags still get Hook 3's remap. Offline:
+  `python src/test_name_tag_hook.py` (15 cases).
 
 ## Other review findings not yet addressed
 - Hook sizes for `script_en.bin` / `script_remap.bin` are baked into the hook at

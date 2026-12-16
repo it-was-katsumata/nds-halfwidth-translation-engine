@@ -22,6 +22,8 @@ Output
                                              Script_Launch's first word
 - translation_data/name_copy_replacement.bin    -- 4-byte `B hook 5` for the
                                              CMD 01 name copy loop (0x02029DC8)
+- translation_data/name_tag_replacement.bin     -- 4-byte `BL hook 6` for the
+                                             speaker name tag render call (0x02029B64)
 """
 from __future__ import annotations
 
@@ -127,6 +129,19 @@ NAME_COPY_SITE          = 0x02029DC8
 NAME_COPY_ORIG_WORD     = 0xE3A02000     # mov r2, #0
 NAME_COPY_RETURN        = 0x02029DF0
 NAME_COPY_HOOK_ADDR     = 0x023C0E00
+# Hook 6: player name in the speaker name tag above the dialog box.
+# FUN_02029B38 renders a speaker's name tag and passes the name string to the
+# text renderer with `BL 0x0202603C` at 0x02029B64 (lr = 0x02029B68). For the
+# player it passes one of the save-slot name buffers or the copy at
+# 0x0206A244, all in full-width letters. That BL is redirected to Hook 6,
+# which copies such a name half-width into NAME_TAG_SCRATCH and passes that
+# instead. Any other pointer goes through untouched (Hook 3 remaps it).
+NAME_TAG_SITE           = 0x02029B64
+NAME_TAG_ORIG_WORD      = 0xEBFFF134     # bl 0x0202603C
+NAME_TAG_TARGET         = 0x0202603C     # FUN_0202603c (itself hooked by Hook 3)
+NAME_TAG_HOOK_ADDR      = 0x023C0F00
+NAME_TAG_SCRATCH        = 0x023C1000     # 32 bytes after Hook 6: converted name + NUL
+NAME_TAG_BUFFERS        = (0x021BC0DC, 0x021BC0ED, 0x021BC0FE, 0x0206A244)
 # Everything in boot_hook.bin is copied to 0x023C0000 by the autoload entry,
 # so the blob must end below the trace buffer.
 HOOK_BLOB_LIMIT         = TRACE_BASE
@@ -630,6 +645,90 @@ b       0x{nc_ret:08x}
 """
 
 
+# Hook 6. Entered by `BL` from 0x02029B64 with r0 = name string, r1/r2 =
+# renderer args (r3 passed through too). lr already holds 0x02029B68, so the
+# hook ends with a plain `B 0x0202603C`. Only r12 is clobbered on the
+# pass-through path; the conversion path saves and restores r1-r5.
+NAME_TAG_HOOK_TEMPLATE = """
+ldr     r12, =0x{b0:08x}
+cmp     r0, r12
+beq     nt_conv
+ldr     r12, =0x{b1:08x}
+cmp     r0, r12
+beq     nt_conv
+ldr     r12, =0x{b2:08x}
+cmp     r0, r12
+beq     nt_conv
+ldr     r12, =0x{b3:08x}
+cmp     r0, r12
+beq     nt_conv
+b       0x{target:08x}
+nt_conv:
+push    {{r1, r2, r3, r4, r5}}
+ldr     r4, =0x{scratch:08x}
+mov     r5, r4
+mov     r2, #0                      @ bytes written
+nt_loop:
+cmp     r2, #0x10
+bge     nt_done
+ldrb    r1, [r0]
+cmp     r1, #0
+beq     nt_done
+sub     r12, r1, #0x90
+cmp     r12, #0x10                  @ page byte 0x90..0x9F?
+bhs     nt_single
+ldrb    r3, [r0, #1]
+cmp     r3, #0
+beq     nt_single
+cmp     r2, #0x0F
+bge     nt_done                     @ never split a pair
+cmp     r1, #0x93
+bne     nt_pair
+sub     r12, r3, #0x3B
+cmp     r12, #0x1A                  @ full-width A..Z
+movlo   r1, #0x90
+addlo   r3, r3, #0x06
+blo     nt_pair
+sub     r12, r3, #0x55
+cmp     r12, #0x1A                  @ full-width a..z
+movlo   r1, #0x90
+addlo   r3, r3, #0x0C
+nt_pair:
+strb    r1, [r4], #1
+strb    r3, [r4], #1
+add     r0, r0, #2
+add     r2, r2, #2
+b       nt_loop
+nt_single:
+strb    r1, [r4], #1
+add     r0, r0, #1
+add     r2, r2, #1
+b       nt_loop
+nt_done:
+mov     r1, #0
+strb    r1, [r4]
+mov     r0, r5
+pop     {{r1, r2, r3, r4, r5}}
+b       0x{target:08x}
+.ltorg
+"""
+
+
+def assemble_name_tag_hook() -> bytes:
+    """Assemble Hook 6 at NAME_TAG_HOOK_ADDR (also used by test_name_tag_hook.py)."""
+    k = ks.Ks(ks.KS_ARCH_ARM, ks.KS_MODE_ARM)
+    b = NAME_TAG_BUFFERS
+    encoded, _ = k.asm(NAME_TAG_HOOK_TEMPLATE.format(
+        b0=b[0], b1=b[1], b2=b[2], b3=b[3],
+        scratch=NAME_TAG_SCRATCH, target=NAME_TAG_TARGET), addr=NAME_TAG_HOOK_ADDR)
+    return bytes(encoded)
+
+
+def arm_bl(src: int, dst: int) -> int:
+    """Encode an ARM-mode `BL dst` placed at address src."""
+    return 0x0B000000 | arm_branch(src, dst)
+
+
 def assemble_name_copy_hook() -> bytes:
     """Assemble Hook 5 at NAME_COPY_HOOK_ADDR (also used by test_name_hook.py)."""
     k = ks.Ks(ks.KS_ARCH_ARM, ks.KS_MODE_ARM)
@@ -773,7 +872,20 @@ def main() -> int:
         return 1
 
     # Combined blob (autoload copies it as one block)
-    blob = blob1 + blob2 + blob3 + blob4 + blob5
+    # Pad blob5 up to NAME_TAG_HOOK_ADDR, then Hook 6 (player name tag)
+    if NAME_COPY_HOOK_ADDR + len(blob5) > NAME_TAG_HOOK_ADDR:
+        print(f"ERROR: hook 5 too large; bump NAME_TAG_HOOK_ADDR")
+        return 1
+    blob5 = blob5 + b"\x00" * (NAME_TAG_HOOK_ADDR - (NAME_COPY_HOOK_ADDR + len(blob5)))
+    blob6 = assemble_name_tag_hook()
+    print(f"Hook 6 (NameTag):       {len(blob6) // 4} words -> {len(blob6)} bytes "
+          f"(RAM 0x{NAME_TAG_HOOK_ADDR:08x}..0x{NAME_TAG_HOOK_ADDR+len(blob6):08x}), "
+          f"scratch 0x{NAME_TAG_SCRATCH:08x}")
+    if NAME_TAG_HOOK_ADDR + len(blob6) > NAME_TAG_SCRATCH:
+        print(f"ERROR: hook 6 runs into its scratch buffer at 0x{NAME_TAG_SCRATCH:08x}")
+        return 1
+
+    blob = blob1 + blob2 + blob3 + blob4 + blob5 + blob6
     if HOOK_ADDR + len(blob) > HOOK_BLOB_LIMIT:
         print(f"ERROR: hook blob ends at 0x{HOOK_ADDR+len(blob):08x}, "
               f"past 0x{HOOK_BLOB_LIMIT:08x}")
@@ -825,6 +937,12 @@ def main() -> int:
     out_nc_replace = OUT_REPLACE_BIN.parent / "name_copy_replacement.bin"
     out_nc_replace.write_bytes(struct.pack("<I", branch_instr_nc))
     print(f"Wrote {out_nc_replace}: B 0x{NAME_COPY_HOOK_ADDR:08x} (encoded 0x{branch_instr_nc:08x})")
+
+    # Replacement for the name tag render call at 0x02029B64 (Hook 6):
+    bl_instr_nt = arm_bl(NAME_TAG_SITE, NAME_TAG_HOOK_ADDR)
+    out_nt_replace = OUT_REPLACE_BIN.parent / "name_tag_replacement.bin"
+    out_nt_replace.write_bytes(struct.pack("<I", bl_instr_nt))
+    print(f"Wrote {out_nt_replace}: BL 0x{NAME_TAG_HOOK_ADDR:08x} (encoded 0x{bl_instr_nt:08x})")
     return 0
 
 

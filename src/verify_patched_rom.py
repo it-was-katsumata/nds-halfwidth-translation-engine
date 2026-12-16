@@ -240,6 +240,29 @@ def main() -> int:
         chk(f"Hook 5 bytes present at 0x{NAME_COPY_HOOK_ADDR:08x} ({len(hook5)} bytes)",
             rom_hook5 == hook5)
 
+    # 5e. Speaker name tag call (0x02029B64) must BL to hook 6, and hook 6
+    # must be present at its offset in the hook blob.
+    NAME_TAG_SITE = 0x02029B64
+    NAME_TAG_HOOK_ADDR = 0x023C0F00
+    nt_word = struct.unpack_from("<I", arm9, NAME_TAG_SITE - ARM9_RAM_BASE)[0]
+    rel_nt = (NAME_TAG_HOOK_ADDR - (NAME_TAG_SITE + 8)) >> 2
+    expected_nt = 0xEB000000 | (rel_nt & 0x00FFFFFF)
+    chk(f"Name tag call 0x{NAME_TAG_SITE:08x} = BL 0x{NAME_TAG_HOOK_ADDR:08x}",
+        nt_word == expected_nt, f"got 0x{nt_word:08x}, expected 0x{expected_nt:08x}")
+    nt_blob_off = NAME_TAG_HOOK_ADDR - HOOK_RAM_ADDR
+    try:
+        from build_boot_hook import assemble_name_tag_hook
+        hook6 = assemble_name_tag_hook()
+    except ImportError as e:   # keystone missing
+        chk("Hook 6 bytes present in ROM hook blob", False, f"cannot assemble: {e}")
+    else:
+        chk(f"Hook 6 fits inside the 3rd autoload entry (size 0x{e_size:x})",
+            e_size >= nt_blob_off + len(hook6), f"hook 6 ends at blob +0x{nt_blob_off + len(hook6):x}")
+        rom_hook6 = bytes(arm9[hook_init_off + nt_blob_off:
+                               hook_init_off + nt_blob_off + len(hook6)])
+        chk(f"Hook 6 bytes present at 0x{NAME_TAG_HOOK_ADDR:08x} ({len(hook6)} bytes)",
+            rom_hook6 == hook6)
+
     # 6. NDS header CRC
     raw = args.rom.read_bytes()
     expected_crc = struct.unpack_from("<H", raw, 0x15E)[0]
