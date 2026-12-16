@@ -79,18 +79,25 @@ Fixed and checked in game:
   (also fixes `"` -> 0x22 instead of the dakuten 0x1E, `-` -> 0x2D).
 - `[` rendered as `(` (fee prompts showed "( Tuition ]"): the glyph map
   dropped the real `[` at 0x5B.
-- Name split across lines ("Kan / a."): the wrapper now reserves 10 columns
-  for `[NAME]` (full-width player name), 6 for money, 3 for small numbers.
+- Name split across lines ("Kan / a."): the wrapper reserves columns for
+  placeholders: `[NAME]` 8 (10 before Hook 5 made the name half-width),
+  6 for money, 3 for small numbers.
 - Email: "at 16" -> "at 16:00" (37 rows). FROM/SUBJ/body ran together and
   overlapped the phone icons: emails now get the JP layout (`␤` after sender
   and subject in the data; `format_email` indents with the full-width space
   0x92 0x10 like the JP, since the mail renderer drops leading ASCII spaces).
   Email twins (each mail exists twice) now share one wording.
-Still open:
-- **Player name renders full-width** ("K a n a"): the name is stored as the
-  full-width letters typed at name entry. A fix means mapping full-width Latin
-  to ASCII cells where CMD 01 prints the player name (hook work in
-  `build_boot_hook.py`), or leaving it as typed. Needs a decision.
+Done in code, awaiting in-game test (branch `claude/halfwidth-player-name`):
+- **Player name renders full-width** ("K a n a"): Hook 5 (`0x023C0E00`, 140 B)
+  replaces the CMD 01 name copy loop (`B` at `0x02029DC8`, original word
+  `0xE3A02000` checked) and writes full-width A-Z/a-z (`0x93 0x3B..0x6E`) as
+  half-width `0x90` cells. Offline: `python src/test_name_hook.py` (unicorn,
+  19 cases pass); `verify_patched_rom.py` gains 3 checks. `[NAME]`/`[STR]`
+  now wrap at 8 columns (was 10), so rerun `wrap_english_lines.py`.
+  To test in game: a line with the player's name (e.g. the Ren conversation)
+  should read "Kana", not "K a n a", and wrap without a gap.
+  Not covered: the speaker name tag above the dialog box uses a different
+  renderer (separate task).
 
 ## Other review findings not yet addressed
 - Hook sizes for `script_en.bin` / `script_remap.bin` are baked into the hook at

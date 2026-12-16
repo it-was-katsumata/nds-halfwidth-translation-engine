@@ -186,6 +186,7 @@ The runtime translation patch grows the ARM9 image, appends a third autoload ent
 | `0x023C0400` | 156 B   | (within `boot_hook.bin`)               | Hook 2 (Translate_Script_To_TileIndices): bounds-check + remap redirect for dialog.  |
 | `0x023C0800` | 424 B   | (within `boot_hook.bin`)               | Hook 3 (FUN_0202603c): self-initializing (loads NitroFS files on first call), bounds-check + remap redirect for menu/item/job/question text. |
 | `0x023C0C00` | 148 B   | (within `boot_hook.bin`)               | Hook 4 (FUN_02022688): card game text — reads text ptr from struct at r0+4, remaps before stack copy. |
+| `0x023C0E00` | 140 B   | (within `boot_hook.bin`)               | Hook 5 (CMD 01 name copy loop at 0x02029DC8): copies the player name, full-width A-Z/a-z (page 0x93) -> half-width page 0x90. |
 | `0x023D0000` | 32 KB   | (zeroed at first hook call)            | Trace ring-buffer; 16-byte entries `(r0_in, r0_out, r1_mode, reserved)`. Magic `'TRC1'` at +0x0C. Decoder: `src/_diag_decode_trace.py`. |
 
 
@@ -242,6 +243,18 @@ stack buffer with a preamble before calling `Draw_Translated_String`, so
 Hook 2 would see a stack address (not a script-region pointer). Hook 4
 intercepts at the function entry, remapping the source pointer in the
 struct BEFORE the copy happens.
+
+**Hook 5** — `B 0x023C0E00` replaces `mov r2, #0` (`0xE3A02000`) at
+`0x02029DC8`, the start of the player-name copy loop in
+`Translate_Script_To_TileIndices`' CMD 01 handler (every branch into the loop
+targets this word). In: r1 = name buffer, r7 = output pointer, r5 = page byte.
+
+1. Copies until NUL, at most 16 bytes, walking page+cell pairs (never splits one).
+2. `0x93 0x3B..0x54` -> `0x90 0x41..0x5A`, `0x93 0x55..0x6E` -> `0x90 0x61..0x7A`.
+3. `B 0x02029DF0` (re-emits r5, continues the handler). Clobbers r0-r3, r12 only.
+
+Offline test: `src/test_name_hook.py` (unicorn). The speaker name tag above
+the dialog box uses a different renderer and is not covered.
 
 **Narration rendering — two distinct styles:**
 
