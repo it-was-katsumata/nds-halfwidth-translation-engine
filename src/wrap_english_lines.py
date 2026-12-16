@@ -113,8 +113,13 @@ def wrap_english(text: str, max_width: int, max_lines: int = 3,
     Returns (wrapped_text, was_truncated).
     """
     text = normalise_newlines(text)
+    # A leading space is a separator: the game prints a value (place or job
+    # name) right before these strings (' is closed today', ' 00 Change OK').
+    lead = " " if text[:1] == " " and text.strip() else ""
     single = " ".join(ln.strip() for ln in text.split("\n") if ln.strip())
-    pieces = wrap_line(single, max_width)
+    pieces = wrap_line(single, max_width - len(lead))
+    if lead and pieces:
+        pieces[0] = lead + pieces[0]
     truncated = len(pieces) > max_lines
     if truncated:
         pieces = pieces[:max_lines]

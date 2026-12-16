@@ -18,6 +18,8 @@ from pathlib import Path
 from collections import Counter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src" / "investigation"))
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))  # lzss lives in src/
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
 import ndspy.rom

@@ -40,7 +40,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from text_rules import (  # noqa: E402
-    ALLOWLIST_TSV_NAME, PLACEHOLDER_CMDS, VALUE_CMDS,
+    ALLOWLIST_TSV_NAME, NUMBER_CMDS, PLACEHOLDER_CMDS, SHOP_MONEY_LINE,
+    SHOP_ORDER_RANGE, VALUE_CMDS,
     is_allowed, load_allowlist, screen_kind,
 )
 
@@ -75,6 +76,7 @@ EN_TEXT_BANK_BASE = 0x02300000
 # Narration/question pointer table read by FUN_0202b9d0.  Its pointers sit
 # up to a few bytes before the message they render (leading 0x0A / CMDs).
 NARR_TABLE_VA        = 0x02073680
+FMT_CMDS             = frozenset({0x04, 0x09, 0x0B})  # layout CMDs, 2 bytes each
 NARR_TABLE_LEN       = 182
 NARR_TABLE_MAX_DELTA = 10
 
@@ -1081,6 +1083,51 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
     for arm9_off, new_addr in ptr_patches:
         patches_buf.extend(struct.pack("<II", arm9_off, new_addr))
     out_ptr_patches.write_bytes(bytes(patches_buf))
+
+    # ── Shop order lines (Family Diner, cafes, bars...) ────────────
+    # The order prompt is one message per item:
+    #     0b 02 09 00 所持金 [02 01] 円 0a 0b fe 09 00 < item....price円 > 00
+    # The game passes the address of the FIRST format CMD, which no
+    # script_map row starts at (rows start after the CMDs, and for about
+    # half the items only the item line has a row at all).  Build an entry
+    # for each such start that mirrors the JP layout: the same CMD runs,
+    # the money line bound to the message's own value CMD, and the item
+    # line's own translation.
+    remap_vas = {jp for jp, _ in msg_remap}
+    n_shop = 0
+    lo, hi = SHOP_ORDER_RANGE
+    for p_va in range(max(lo, region_start + 1), min(hi, region_end)):
+        p = p_va - region_start
+        if region_bytes[p - 1] != 0x00 or region_bytes[p] not in FMT_CMDS:
+            continue
+        if p_va in remap_vas:
+            continue
+        run1_end = p
+        while region_bytes[run1_end] in FMT_CMDS:
+            run1_end += 2
+        run1 = bytes(region_bytes[p:run1_end])
+        nl = bytes(region_bytes).find(b"\x0a", run1_end, run1_end + 48)
+        if nl < 0:
+            continue
+        run2_end = nl + 1
+        while region_bytes[run2_end] in FMT_CMDS:
+            run2_end += 2
+        run2 = bytes(region_bytes[nl + 1:run2_end])
+        item_va = region_start + run2_end
+        item_en = clean_by_va.get(item_va, "").strip()
+        money = [c for c in text_cmds(bytes(region_bytes[run1_end:nl]), 0)
+                 if c[0] in NUMBER_CMDS]
+        if not run2 or not item_en or len(money) != 1:
+            continue
+        line1, _ = encode_english(SHOP_MONEY_LINE, inv, money)
+        line2, _ = encode_english(item_en, inv)
+        en_addr = EN_TEXT_BANK_BASE + len(text_bank)
+        text_bank.extend(run1 + line1 + b"\x0a" + run2 + line2 + b"\x00\x00")
+        msg_remap.append((p_va, en_addr))
+        remap_vas.add(p_va)
+        n_shop += 1
+    if n_shop:
+        print(f"Shop order lines: {n_shop} remap entries added")
 
     # ── Post-processing: 01 00 XX prefix entries ──────────────────
     # Entries starting with CMD 0x01 + null (01 00): the parser treats

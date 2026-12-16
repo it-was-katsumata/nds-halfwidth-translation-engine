@@ -92,6 +92,10 @@ ITEM_DESC_RANGE = (0x0207CA00, 0x0207EF00)  # shop / inventory descriptions
 MEMO_RANGE      = (0x0207EF00, 0x02080000)  # bottom-screen memo / character info
 SCHEDULE_RANGE  = (0x02080000, 0x02081000)  # character / band / fixed events
 JOB_HELP_RANGE  = (0x02083000, 0x02084000)  # job help, constraints, menu options
+SHOP_ORDER_RANGE = (0x020DE480, 0x020DEC40)  # '所持金 円 / < item...price円 >' order prompts
+# First line of every shop order prompt (所持金 [value] 円); relocate_script builds the
+# whole two-line entry from it and the item line's own row.
+SHOP_MONEY_LINE = "Cash: [MONEY] yen"
 
 # kind -> (wrap width, max lines, preserve existing ␤ breaks).
 # "dialog" width is the wrapper's --max-width; "location" is never rewrapped.

@@ -24,6 +24,8 @@ from pathlib import Path
 import ndspy.rom
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src" / "investigation"))
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "src"))  # lzss lives in src/
 from lzss import decode_lzss_blob
 
 BASE = 0x02000000
