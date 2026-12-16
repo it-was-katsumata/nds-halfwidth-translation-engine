@@ -87,7 +87,8 @@ def wrap_line(line: str, max_width: int) -> list[str]:
 
     A placeholder counts as the width its value renders at
     (``text_rules.PLACEHOLDER_WIDTH``), not as its own text: the player's
-    name is typed in full-width letters, so ``[NAME]`` can take 10 columns.
+    name prints in half-width letters (Hook 5), so ``[NAME]`` takes up to 8
+    columns.
     """
     tokens: list[str] = []
 
