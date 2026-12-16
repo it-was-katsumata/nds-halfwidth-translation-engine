@@ -64,6 +64,33 @@ Bridge (`C:\BizHawk-mcp`) fixes are on its branch `fix-write-verify`.
    `verify_patched_rom.py`. Nothing else allocates from that arena.
 2. In-game checks still open: emails ([NAME]/[DAYS]/[TIME]), interview lines,
    memo hints.
+3. Location survey (user request): enter every map location and record what
+   it contains (menu options, shop items/prices, lessons, characters seen, any
+   untranslated text) in `docs/SCREEN_RECIPES.md`. Routes to all 24 current
+   locations are in that file. On this save 10 of the 34 `map_labels.tsv`
+   entries are not on the map yet (about 6 placeholder buildings may become
+   locations later); Junko's Room (Day)/(Night) is one location.
+
+## In-game review of the Ren conversation + email (2026-12-15)
+Route: `docs/SCREEN_RECIPES.md` -> "Ren conversation".
+Fixed and checked in game:
+- Periods rendered as a raised dot ("hello·"): the encoder picked cell 0x15
+  (a JP-style mid dot) for `.`; it now prefers a character's own ASCII cell
+  (also fixes `"` -> 0x22 instead of the dakuten 0x1E, `-` -> 0x2D).
+- `[` rendered as `(` (fee prompts showed "( Tuition ]"): the glyph map
+  dropped the real `[` at 0x5B.
+- Name split across lines ("Kan / a."): the wrapper now reserves 10 columns
+  for `[NAME]` (full-width player name), 6 for money, 3 for small numbers.
+- Email: "at 16" -> "at 16:00" (37 rows). FROM/SUBJ/body ran together and
+  overlapped the phone icons: emails now get the JP layout (`␤` after sender
+  and subject in the data; `format_email` indents with the full-width space
+  0x92 0x10 like the JP, since the mail renderer drops leading ASCII spaces).
+  Email twins (each mail exists twice) now share one wording.
+Still open:
+- **Player name renders full-width** ("K a n a"): the name is stored as the
+  full-width letters typed at name entry. A fix means mapping full-width Latin
+  to ASCII cells where CMD 01 prints the player name (hook work in
+  `build_boot_hook.py`), or leaving it as typed. Needs a decision.
 
 ## Other review findings not yet addressed
 - Hook sizes for `script_en.bin` / `script_remap.bin` are baked into the hook at

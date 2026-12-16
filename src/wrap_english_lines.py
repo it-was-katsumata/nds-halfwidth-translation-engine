@@ -42,11 +42,14 @@ from __future__ import annotations
 
 import argparse
 import io
+import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from text_rules import SCREEN_LAYOUT, screen_kind  # noqa: E402
+from text_rules import PLACEHOLDER_WIDTH, SCREEN_LAYOUT, screen_kind  # noqa: E402
+
+_PH_RE = re.compile("|".join(re.escape(p) for p in PLACEHOLDER_WIDTH))
 
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
@@ -81,7 +84,32 @@ def wrap_line(line: str, max_width: int) -> list[str]:
     Preserves leading whitespace (counted toward width). Never re-flows
     across an existing break. Splits a word only as a last resort when no
     space exists in the [0, max_width] window.
+
+    A placeholder counts as the width its value renders at
+    (``text_rules.PLACEHOLDER_WIDTH``), not as its own text: the player's
+    name is typed in full-width letters, so ``[NAME]`` can take 10 columns.
     """
+    tokens: list[str] = []
+
+    def _stand_in(m: re.Match) -> str:
+        tokens.append(m.group(0))
+        return chr(0xE000 + len(tokens) - 1) * PLACEHOLDER_WIDTH[m.group(0)]
+
+    measured = _PH_RE.sub(_stand_in, line)
+    pieces = _wrap_plain(measured, max_width)
+    if not tokens:
+        return pieces
+    out = []
+    for piece in pieces:
+        for k, tok in enumerate(tokens):
+            piece = piece.replace(chr(0xE000 + k) * PLACEHOLDER_WIDTH[tok], tok)
+        out.append(piece)
+    if any(0xE000 <= ord(c) < 0xE000 + len(tokens) for p in out for c in p):
+        return _wrap_plain(line, max_width)   # a placeholder was hard-split; fall back
+    return out
+
+
+def _wrap_plain(line: str, max_width: int) -> list[str]:
     if len(line) <= max_width:
         return [line]
     out: list[str] = []
@@ -124,6 +152,37 @@ def wrap_english(text: str, max_width: int, max_lines: int = 3,
     if truncated:
         pieces = pieces[:max_lines]
     return "\n".join(pieces), truncated
+
+
+EMAIL_WIDTH = 34          # mail screen columns
+EMAIL_HEADER_INDENT = 6   # clears the mail/antenna icons, as the JP does
+EMAIL_BODY_INDENT = 2
+
+
+def format_email(text: str, leading_newlines: int = 0) -> str:
+    """Lay out ``FROM: x␤SUBJ: y␤body`` the way the JP mails are laid out.
+
+    JP: ``\\n``*k, ``      F:<sender>``, ``      S:<subject>``, a blank line,
+    then the body indented two spaces.  *leading_newlines* is k, taken from
+    the JP message.  Returns text with ``\\n`` newlines.
+    """
+    parts = normalise_newlines(text).split("\n", 2)
+    if len(parts) < 3:
+        raise ValueError(f"email without FROM/SUBJ/body breaks: {text[:60]!r}")
+    sender, subject, body = (p.strip() for p in parts)
+    body = " ".join(ln.strip() for ln in body.split("\n") if ln.strip())
+    # Indents use the full-width space (U+3000, encoded 92 10) like the JP:
+    # the mail renderer drops leading ASCII spaces on body lines. Each one is
+    # two columns wide.
+    pad = "　" * EMAIL_HEADER_INDENT
+    lines = [pad + sender, pad + subject, ""]
+    lines += ["　" * EMAIL_BODY_INDENT + ln
+              for ln in wrap_line(body, EMAIL_WIDTH - 2 * EMAIL_BODY_INDENT)]
+    return "\n" * leading_newlines + "\n".join(lines)
+
+
+def is_email(text: str) -> bool:
+    return normalise_newlines(text).lstrip("\n ").startswith("FROM:")
 
 
 def wrap_preserve_breaks(text: str, max_width: int,

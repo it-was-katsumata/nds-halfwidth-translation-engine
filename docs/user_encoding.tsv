@@ -132,7 +132,7 @@ code	char	confidence	evidence
 0x90.0x58	X	high	transcription_tool (idx=72, freq=0)
 0x90.0x59	Y	high	transcription_tool (idx=73, freq=0)
 0x90.0x5a	Z	high	transcription_tool (idx=74, freq=0)
-0x90.0x5b	[	high	transcription_tool (idx=75, freq=0)
+0x90.0x5b	[	high	transcription_tool (idx=75, freq=0); verified in-game 2026-12-15 ('[ Tuition...3000 yen ]')
 0x90.0x5c	¥	high	transcription_tool (idx=76, freq=0)
 0x90.0x5d	]	high	transcription_tool (idx=77, freq=0)
 0x90.0x5e	^	high	transcription_tool (idx=78, freq=0)

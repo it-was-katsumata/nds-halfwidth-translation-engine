@@ -122,6 +122,7 @@ def load_ascii_inv() -> dict[str, int | tuple[int, int]]:
         "☆": (0x94, 0x10),
         "★": (0x9B, 0x3E),
         "◎": (0x9B, 0x40),
+        "\u3000": (0x92, 0x10),   # full-width space: the JP mail indent glyph
     }
 
     inv: dict[str, int | tuple[int, int]] = {}
@@ -133,11 +134,17 @@ def load_ascii_inv() -> dict[str, int | tuple[int, int]]:
         if not cell.startswith("0x90."):
             continue
         raw = parts[1].rstrip("\r\n")
-        if (raw.startswith("[") or " / " in raw or " or " in raw or
+        if ((raw.startswith("[") and len(raw) > 1) or " / " in raw or " or " in raw or
                 len(raw) != 1):
             continue
         cell_byte = int(cell.split(".")[1], 16)
-        inv.setdefault(raw, cell_byte)
+        # A character's own ASCII cell wins over look-alikes listed earlier:
+        # '.' is also at 0x15 (a raised JP-style dot), '"' at 0x1E (dakuten)
+        # and '-' at 0x10. Those rendered as "hello·" in game.
+        if cell_byte == ord(raw):
+            inv[raw] = cell_byte
+        else:
+            inv.setdefault(raw, cell_byte)
 
     # Add multi-page characters (these override any page-0x90 fallback)
     for ch, page_cell in MULTI_PAGE_CHARS.items():
@@ -682,6 +689,7 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
     #      AND the VA is on the narration screen (text_rules.NARRATION_RANGE).
     # Memo, schedule, dialog etc. never get it, whatever their JP ends with.
     from wrap_english_lines import wrap_english as _wrap
+    from wrap_english_lines import format_email as _format_email, is_email as _is_email
     _narr_tbl_off = NARR_TABLE_VA - ARM9_RAM_BASE
     narr_target_vas: set[int] = set()
     for _i in range(NARR_TABLE_LEN):
@@ -698,7 +706,12 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
     for va in sorted_vas:
         msg = msg_by_va[va]
         is_narr = va in narr_target_vas
-        if is_narr:
+        if _is_email(clean_by_va.get(va, "")):
+            # Mails get the JP mail layout (header indent, blank line, body
+            # indent), keeping the JP message's own leading newlines.
+            jp = _jp_msg(va)
+            en_text = _format_email(clean_by_va[va], len(jp) - len(jp.lstrip(b"\x0a")))
+        elif is_narr:
             en_text = clean_by_va.get(va, "")
             if en_text.strip():
                 en_text, _ = _wrap(en_text, max_width=34, max_lines=9)
