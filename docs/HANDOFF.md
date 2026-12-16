@@ -116,6 +116,21 @@ Verdana Bold 12 and the weekdays in Arial Bold 11 (two letters don't fit
 several dates, and by the critic. Still JP: the Schedule screen's "1 ヶ月目"
 header, its 日月火水木金土 weekday row and the `今日` (Today) button.
 
+### Next: Schedule screen (findings 2026-12-16, not started)
+Reach it: main room -> R (Notebook) -> A (Schedule). Use the same labels as the
+date box ("mo", "d", Mo-Su). Where each Japanese piece lives:
+- Top tab "4日(月)": the digit and the weekday are main-engine sprites (weekday
+  = OAM tile 44 -> real tile 88, found in `bmp/schedule.R00` chunk 1 at tile 88).
+  `日(` and `)` plus the `今日` (Today) button are baked into main BG2, one image
+  (map 0x0600F000, tiles 0x01-0x90, palette 15); the earlier audit listed `日(`
+  as schedule.R00 chunk 1 tile 16 (translation_data/schedule_embedded_labels.tsv).
+- Bottom "1 ヶ月目" header: sub-engine sprites at y=-5: idx 12 = the digit
+  (16x32, OAM tile 0), idx 13 = ヶ月 (32x32, OAM tile 12 -> real 24),
+  idx 14 = 目 (16x32, OAM tile 20 -> real 40). Source chunk not found yet (the
+  search crashed on console encoding; rerun with PYTHONIOENCODING=utf-8).
+- Bottom weekday row 日月火水木金土: sub BG0 rows 3-5, cols 4-27 (tiles
+  0x16-0x56), found in `bmp/schedule.R00` chunk 3.
+
 ## Other review findings not yet addressed
 - Hook sizes for `script_en.bin` / `script_remap.bin` are baked into the hook at
   assembly time, and `verify_patched_rom.py` does not check them. Rerunning
