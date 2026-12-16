@@ -103,6 +103,19 @@ Fixed and checked in game:
   so other speakers' tags still get Hook 3's remap. Offline:
   `python src/test_name_tag_hook.py` (15 cases).
 
+## Top-screen date/time box (2026-12-16)
+"1ヶ月目 01日 (金)" now reads "1 mo 01d Fr" (user's wording and placement;
+"month" did not fit, "m" left too big a gap). It is OBJ art, not text: each
+scene's R00 carries its own "HUD sheet" (scenario_chr[5], note[1], shop[1],
+map[3], market[2], job[0]); two 64x64 frame sprites hold the baked-in labels,
+16x16 glyph sprites the digits, AM/PM and weekdays (Mon-first). Op `date_hud`
+in `src/translate_r00_graphics.py` finds the sheet by content, erases label ink
+from the dithered gradient (same-parity template rows), draws "mo"/"d" in
+Verdana Bold 12 and the weekdays in Arial Bold 11 (two letters don't fit
+16px at digit size; brackets removed). Checked in game by the user across
+several dates, and by the critic. Still JP: the Schedule screen's "1 ヶ月目"
+header, its 日月火水木金土 weekday row and the `今日` (Today) button.
+
 ## Other review findings not yet addressed
 - Hook sizes for `script_en.bin` / `script_remap.bin` are baked into the hook at
   assembly time, and `verify_patched_rom.py` does not check them. Rerunning

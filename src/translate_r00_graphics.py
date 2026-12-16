@@ -4208,6 +4208,128 @@ def patch_mg0_sevens_buttons(rom, arm9, orig_rom):
           f"{len(cur_data):,} -> {len(new_data):,} bytes")
 
 
+# ── Top-screen date/time box: 1ヶ月目 01日 (金) -> 1 mo 01 d Fr ─────────
+# The box is OBJ art from a "HUD sheet" that each scene's R00 carries its own
+# copy of (same layout, different base tile). Two 64x64 sprites at x=128/192,
+# y=-1 form the frame with the baked-in labels; 16x16 glyph sprites after it
+# give digits 0-9, AM/PM, then the weekdays 月火水木金土日 (Mon..Sun).
+# The frame fill is a dithered horizontal gradient: label ink (indices 1-9)
+# is erased by copying the same-parity template row (frame rows 0/1), which
+# leaves the border alone. "mo" / "d" are drawn in Verdana Bold, the closest
+# system match to the game's digits, on the digits' baseline; the weekdays
+# (two letters do not fit the 16px glyph at digit size) use Arial Bold 11 and
+# the brackets are removed to give them the whole glyph. Font coverage maps
+# onto the palette ramp 1 (ink) .. 9 (palest edge), like the game's own AA.
+# Wording and look decided with the user 2026-12-15.
+DATE_HUD_CHUNKS = [
+    ("bmp/scenario_chr.R00", 0x02067224, 614, 5),
+    ("bmp/note.R00",         0x0207E99C, 25,  1),
+    ("bmp/shop.R00",         0x020810DC, 231, 1),
+    ("bmp/map.R00",          0x02066580, 48,  3),
+    ("bmp/market.R00",       0x020E9310, 6,   2),
+    ("bmp/job.R00",          0x02081E40, 123, 0),
+]
+DATE_HUD_REF = ("bmp/scenario_chr.R00", 0x02067224, 5, 74)   # file, table, chunk, base tile
+DATE_HUD_WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]   # glyph slots 14..20
+DATE_HUD_LABEL_FONT = ("C:/Windows/Fonts/verdanab.ttf", 12)
+DATE_HUD_WEEKDAY_FONT = ("C:/Windows/Fonts/arialbd.ttf", 11)
+DATE_HUD_MONTH_LABEL = ("mo", 30)       # text, frame x (one gap after the month digit)
+DATE_HUD_DAY_LABEL = ("d", 85)          # close after the day digits (user, 2026-12-16)
+DATE_HUD_BASELINE = 14                  # frame row the labels' bottoms sit on (user pick, 2026-12-16)
+DATE_HUD_WEEKDAY_BASELINE = 12          # glyph row
+DATE_HUD_ERASE = ((28, 61), (82, 96), (96, 126))   # ヶ月目, 日, ( 金 ) incl. AA
+
+
+def _hud_get(tiles, t0, wt, ht):
+    """Read a wt x ht-tile 1D-mapped 4bpp sprite starting at tile t0 into rows of indices."""
+    out = [[0] * (wt * 8) for _ in range(ht * 8)]
+    for ty in range(ht):
+        for tx in range(wt):
+            base = (t0 + ty * wt + tx) * 32
+            for y in range(8):
+                for x in range(8):
+                    b = tiles[base + y * 4 + x // 2]
+                    out[ty * 8 + y][tx * 8 + x] = (b >> 4) if x & 1 else (b & 15)
+    return out
+
+
+def _hud_put(tiles, t0, wt, ht, px):
+    for ty in range(ht):
+        for tx in range(wt):
+            base = (t0 + ty * wt + tx) * 32
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    lo = px[ty * 8 + y][tx * 8 + x]; hi = px[ty * 8 + y][tx * 8 + x + 1]
+                    tiles[base + y * 4 + x // 2] = (lo & 15) | ((hi & 15) << 4)
+
+
+def _hud_text(canvas, text, font_spec, x0, baseline, centre_width=None):
+    """Draw text with a TrueType font, coverage mapped to palette 1 (ink)..9 (edge).
+
+    The bottom of the font's digits lands on `baseline`. With centre_width, the
+    text is centred in columns [x0, x0 + centre_width).
+    """
+    f = ImageFont.truetype(*font_spec)
+    bb = f.getbbox(text)
+    w = bb[2] - bb[0]
+    im = Image.new("L", (w + 2, 32), 0)
+    ImageDraw.Draw(im).text((1 - bb[0], 0), text, font=f, fill=255)
+    top = baseline - (f.getbbox("0")[3] - 1)
+    if centre_width is not None:
+        x0 += (centre_width - im.width) // 2
+    for y in range(im.height):
+        for x in range(im.width):
+            c = im.getpixel((x, y)) / 255
+            Y, X = top + y, x0 + x
+            if c > 0.15 and 0 <= Y < len(canvas) and 0 <= X < len(canvas[0]):
+                canvas[Y][X] = max(1, min(9, round(9 - c * 8)))
+
+
+def date_hud_edit(tiles, base):
+    """Apply the date-box edits to a HUD sheet whose frame starts at tile `base`."""
+    # Frame: two 64x64 sprites side by side -> one 128x64 canvas.
+    left = _hud_get(tiles, base, 8, 8); right = _hud_get(tiles, base + 64, 8, 8)
+    canvas = [left[y] + right[y] for y in range(64)]
+    for (x0, x1) in DATE_HUD_ERASE:
+        for y in range(4, 16):
+            for x in range(x0, x1):
+                if 1 <= canvas[y][x] <= 9:              # ink / AA only, keep the border
+                    canvas[y][x] = canvas[y % 2][x]
+    for text, x in (DATE_HUD_MONTH_LABEL, DATE_HUD_DAY_LABEL):
+        _hud_text(canvas, text, DATE_HUD_LABEL_FONT, x, DATE_HUD_BASELINE)
+    _hud_put(tiles, base, 8, 8, [row[:64] for row in canvas])
+    _hud_put(tiles, base + 64, 8, 8, [row[64:] for row in canvas])
+    # Weekday glyphs (16x16, 2x2 tiles) at glyph slots 14..20.
+    for i, label in enumerate(DATE_HUD_WEEKDAYS):
+        g = [[0] * 16 for _ in range(16)]
+        _hud_text(g, label, DATE_HUD_WEEKDAY_FONT, 0, DATE_HUD_WEEKDAY_BASELINE, centre_width=16)
+        _hud_put(tiles, base + 128 + 4 * (14 + i), 2, 2, g)
+
+
+def patch_date_hud(rom, arm9, orig_rom):
+    """Translate the date/time box labels in every scene's HUD sheet."""
+    ref_file, ref_table, ref_chunk, ref_base = DATE_HUD_REF
+    oa = orig_rom.arm9
+    o, s = read_chunk_entry(oa, ref_table, ref_chunk)
+    ref_tiles = decode_lzss_blob(bytes(orig_rom.getFileByName(ref_file))[o:o + s])[0][8:]
+    key = ref_tiles[ref_base * 32:(ref_base + 4) * 32]        # first 4 frame tiles
+    for fname, table_addr, n_entries, chunk_idx in DATE_HUD_CHUNKS:
+        cur_data = bytes(rom.getFileByName(fname))
+        entries = [read_chunk_entry(arm9, table_addr, i) for i in range(n_entries)]
+        c_o, c_s = entries[chunk_idx]
+        ancg, _ = decode_lzss_blob(cur_data[c_o:c_o + c_s])
+        tiles = bytearray(ancg[8:])
+        pos = bytes(tiles).find(key)
+        if pos < 0 or pos % 32:
+            raise RuntimeError(f"date HUD: frame not found in {fname}[{chunk_idx}]")
+        base = pos // 32
+        date_hud_edit(tiles, base)
+        new_data = rebuild_r00(rom, arm9, fname, table_addr, entries, cur_data,
+                               {chunk_idx: compress_with_header(ancg[:8] + bytes(tiles))})
+        print(f"  date HUD: {fname}[{chunk_idx}] base tile {base}: "
+              f"{len(cur_data):,} -> {len(new_data):,} bytes")
+
+
 def patch_item_list(rom, arm9, orig_rom):
     # The item_list.R00[3] Back button is fully rendered by the shared
     # 戻る → Back patch (SHARED_BACK_CHUNKS, tiles 128/160/176, the live
@@ -6768,6 +6890,7 @@ PATCH_OP_FILES = {
     "album": ["bmp/album.R00"],
     "title_back": ["bmp/title.R00"],
     "sound_back": ["bmp/sound.R00"],
+    "date_hud": [c[0] for c in DATE_HUD_CHUNKS],
 }
 
 
@@ -7088,6 +7211,11 @@ def main() -> int:
     # 2-byte encoding (docs/user_encoding.tsv).  ASCII chars are 1 byte
     # (0x20-0x7E).  When JP byte count == EN byte count, direct
     # replacement works.  Found via Ghidra byte-pattern search 2026-05-24.
+    # Date/time box labels: after every R00 op that rewrites these files.
+    if "date_hud" not in skip:
+        print("\nPatching date/time box labels (1 mo 01 d Fr)...")
+        patch_date_hud(rom, arm9, orig_rom)
+
     if "arm9_labels" not in skip:
         ARM9_LABEL_REPLACEMENTS = [
             # (jp_bytes, en_bytes, description)
