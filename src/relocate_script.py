@@ -14,20 +14,35 @@ Outputs:
   translation_data/script_msg_remap.bin -- sorted (jp_va, en_va) pairs for the
                                      Translate hook's binary search
   translation_data/relocate_report.md   -- summary
+  translation_data/relocate_cmd_report.tsv -- placeholder/CMD binding
+                                     problems (header only when clean)
+
+Every placeholder must bind to a JP value CMD of its type and every JP value
+CMD in the message body must be used; otherwise the build stops with a
+report.  Accepted exceptions go in translation_data/lint_allowlist.tsv
+(see text_rules.load_allowlist); ``--warn-only`` builds anyway.
 
 Usage::
 
     python src/relocate_script.py
+    python src/relocate_script.py --out-dir scratch/ --warn-only
 """
 from __future__ import annotations
 
 import argparse
 import bisect
 import io
+import re
 import struct
 import sys
-from collections import deque
+from collections import Counter, deque
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from text_rules import (  # noqa: E402
+    ALLOWLIST_TSV_NAME, PLACEHOLDER_CMDS, VALUE_CMDS,
+    is_allowed, load_allowlist, screen_kind,
+)
 
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
@@ -49,13 +64,24 @@ SCRIPT_MAP    = ROOT / "translation_data" / "script_map.tsv"
 OUT_BIN           = ROOT / "translation_data" / "script_en.bin"
 OUT_MSG_REMAP_BIN = ROOT / "translation_data" / "script_msg_remap.bin"
 OUT_REPORT_MD     = ROOT / "translation_data" / "relocate_report.md"
+OUT_PTR_PATCHES   = ROOT / "translation_data" / "ptr_table_patches.bin"
+OUT_CMD_REPORT    = ROOT / "translation_data" / "relocate_cmd_report.tsv"
+ALLOWLIST_TSV     = ROOT / "translation_data" / ALLOWLIST_TSV_NAME
 
 ARM9_ROM_OFF  = 0x4000
 ARM9_RAM_BASE = 0x02000000
 EN_TEXT_BANK_BASE = 0x02300000
 
+# Narration/question pointer table read by FUN_0202b9d0.  Its pointers sit
+# up to a few bytes before the message they render (leading 0x0A / CMDs).
+NARR_TABLE_VA        = 0x02073680
+NARR_TABLE_LEN       = 182
+NARR_TABLE_MAX_DELTA = 10
+
 CMD_2BYTE = {0x01, 0x02, 0x03, 0x04, 0x05, 0x09, 0x0B}
 CMD_1BYTE = {0x06, 0x07, 0x08, 0x0C, 0x0E, 0x0F, 0x0A, 0x0D}
+
+PLACEHOLDER_RE = re.compile("|".join(re.escape(p) for p in PLACEHOLDER_CMDS))
 
 ASCII_FALLBACKS = {
     "[": "(", "]": ")", "{": "(", "}": ")", "\\": "/", "`": "'",
@@ -118,26 +144,74 @@ def load_ascii_inv() -> dict[str, int | tuple[int, int]]:
     return inv
 
 
+def fmt_cmds(cmds) -> str:
+    return " ".join(bytes(c).hex(" ") for c in cmds) or "-"
+
+
+def bind_placeholders(text: str, prefix_cmds: list[bytes],
+                      body_cmds: list[tuple[int, int]],
+                      ) -> tuple[bytes, list[tuple[int, int] | None],
+                                 list[tuple[str, str]]]:
+    """Bind each placeholder in *text*, in order, to a JP value CMD of its type.
+
+    *prefix_cmds* are the message's leading CMDs (any kind, JP order, one
+    ``bytes`` per CMD); *body_cmds* are the value CMDs (0x01/0x02/0x03/0x05)
+    after them.  A placeholder takes the earliest unbound value CMD its type
+    allows (``text_rules.PLACEHOLDER_CMDS``), prefix first — so a leading
+    name CMD feeds the [NAME] instead of printing the name a second time.
+    Non-value prefix CMDs (0x04/0x09/0x0B, 0x0A, ...) and unbound prefix
+    value CMDs stay in the emitted prefix; unbound body value CMDs are lost.
+
+    Returns ``(prefix_bytes, one CMD or None per placeholder, problems)``,
+    problems being ``(check_code, detail)`` pairs.
+    """
+    # (in_prefix, index, (cmd, param)) in JP order
+    pool = [(True, i, (c[0], c[1])) for i, c in enumerate(prefix_cmds)
+            if len(c) == 2 and c[0] in VALUE_CMDS]
+    pool += [(False, i, c) for i, c in enumerate(body_cmds)]
+    used: set[int] = set()
+    bound: list[tuple[int, int] | None] = []
+    problems: list[tuple[str, str]] = []
+    for m in PLACEHOLDER_RE.finditer(text):
+        ph = m.group(0)
+        want = PLACEHOLDER_CMDS[ph]
+        k = next((k for k, (_, _, c) in enumerate(pool)
+                  if k not in used and c[0] in want), None)
+        if k is None:
+            left = [c for k2, (_, _, c) in enumerate(pool) if k2 not in used]
+            if left:
+                problems.append(("cmd_type_mismatch",
+                                 f"{ph} needs CMD {'/'.join(f'{b:02x}' for b in sorted(want))}, "
+                                 f"only {fmt_cmds(left)} left"))
+            else:
+                problems.append(("cmd_missing", f"{ph} has no JP value CMD left"))
+            bound.append(None)
+            continue
+        used.add(k)
+        bound.append(pool[k][2])
+
+    used_prefix = {pool[k][1] for k in used if pool[k][0]}
+    prefix = b"".join(c for i, c in enumerate(prefix_cmds) if i not in used_prefix)
+    dropped = [c for k, (in_pfx, _, c) in enumerate(pool)
+               if k not in used and not in_pfx]
+    if dropped:
+        problems.append(("cmd_dropped",
+                         f"JP value CMD(s) {fmt_cmds(dropped)} not used by any placeholder"))
+    return prefix, bound, problems
+
+
 def encode_english(text: str, inv: dict[str, int],
-                   mid_cmds: list[tuple[int, int]] | None = None,
+                   bound_cmds: list[tuple[int, int] | None] | None = None,
                    ) -> tuple[bytes, list[str]]:
     """English text -> game bytes. One leading 0x90 + one cell per char.
 
-    If *mid_cmds* is given, placeholders like ``[NAME]``, ``[TIME]`` etc.
-    are replaced with the original CMD byte pairs from the JP message.
+    Placeholders like ``[NAME]``, ``[TIME]`` emit the CMD pairs in
+    *bound_cmds* (one entry per placeholder, in order — see
+    ``bind_placeholders``); a placeholder without a CMD emits nothing.
     """
-    import re as _re
     text = text.replace("␤", "\n").replace("\\n", "\n")
-
-    # Build placeholder -> CMD bytes mapping
-    PLACEHOLDER_MAP = {
-        "[NAME]": 0x01, "[TIME]": 0x02, "[DAYS]": 0x02, "[MONEY]": 0x02,
-        "[PRICE]": 0x02, "[INCOME]": 0x02, "[PAYMENT]": 0x02, "[COUNT]": 0x02,
-        "[HOUR]": 0x03, "[MIN]": 0x03, "[COST]": 0x03, "[STR]": 0x05,
-        "[VAL]": 0x02,
-    }
-    cmd_queue = list(mid_cmds) if mid_cmds else []
-    cmd_idx = 0
+    bound = list(bound_cmds) if bound_cmds else []
+    n_placeholders = 0
 
     out = bytearray()
     out.append(0x90)
@@ -147,24 +221,21 @@ def encode_english(text: str, inv: dict[str, int],
         ch = text[i]
         # Check for placeholder
         if ch == "[":
-            matched = False
-            for placeholder in PLACEHOLDER_MAP:
-                if text[i:i+len(placeholder)] == placeholder:
-                    if cmd_idx < len(cmd_queue):
-                        cmd_byte, param = cmd_queue[cmd_idx]
-                        # CMD 0x02 formats numbers using page-3 digit
-                        # tiles which don't exist in the EN font.
-                        # CMD 0x03 uses sprintf("%d") on page 0 (ASCII).
-                        # Both read the same value; only output differs.
-                        if cmd_byte == 0x02:
-                            cmd_byte = 0x03
-                        out.append(cmd_byte)
-                        out.append(param)
-                        cmd_idx += 1
-                    matched = True
-                    i += len(placeholder)
-                    break
-            if matched:
+            m = PLACEHOLDER_RE.match(text, i)
+            if m:
+                cmd = bound[n_placeholders] if n_placeholders < len(bound) else None
+                n_placeholders += 1
+                if cmd is not None:
+                    cmd_byte, param = cmd
+                    # CMD 0x02 formats numbers using page-3 digit
+                    # tiles which don't exist in the EN font.
+                    # CMD 0x03 uses sprintf("%d") on page 0 (ASCII).
+                    # Both read the same value; only output differs.
+                    if cmd_byte == 0x02:
+                        cmd_byte = 0x03
+                    out.append(cmd_byte)
+                    out.append(param)
+                i = m.end()
                 continue
         if ch == "\n":
             out.append(0x0A)
@@ -203,19 +274,83 @@ def encode_english(text: str, inv: dict[str, int],
 
 def split_leading_cmds(orig: bytes) -> tuple[bytes, int]:
     """Walk leading CMD bytes (speaker name etc.) preserved verbatim."""
+    n = sum(map(len, leading_cmd_list(orig)))
+    return orig[:n], n
+
+
+def script_op_length(region: bytes, pos: int) -> int:
+    """Length of the script opcode (0x10-0x16) at *pos* (as cf_walk_collect)."""
+    op = region[pos]
+    end = len(region)
+    if op == 0x10:
+        return 4
+    if op == 0x11:
+        return op11_length(region, pos)
+    if op == 0x12:
+        p = pos + 1
+        while p < end and region[p] != 0:
+            p += 1
+        return p + 1 - pos
+    if op in (0x13, 0x14):
+        return 1
+    sub = region[pos + 1] if pos + 1 < end else 0
+    if op == 0x15:
+        return 2 if sub == 0x00 or 0x7A <= sub <= 0x7F else 10
+    return 4 if sub == 0x03 else 10 if sub == 0x00 else 2  # 0x16
+
+
+def text_cmds(msg: bytes, start: int, stream_start: bool = True,
+              ) -> list[tuple[int, int]]:
+    """The 2-byte CMDs in a JP message from *start*, in order.
+
+    Where a text stream begins — at *start* when *stream_start*, and after
+    every 0x00 (the parser splits the message there) — script opcodes
+    0x10-0x16 are skipped whole: a message boundary that overlaps the
+    instruction before the text (``11 57 80 01 92 ...``) would otherwise
+    make its payload bytes read as CMDs (``01 92``).
+    """
+    cmds: list[tuple[int, int]] = []
+    pos = start
+    while pos < len(msg):
+        b = msg[pos]
+        if stream_start and 0x10 <= b <= 0x16:
+            pos += script_op_length(msg, pos)
+            continue
+        stream_start = False
+        if b == 0x00:
+            stream_start = True
+            pos += 1
+            continue
+        if 0x90 <= b <= 0x9F:
+            pos += 1
+            continue
+        if b in CMD_2BYTE and pos + 1 < len(msg):
+            cmds.append((b, msg[pos + 1]))
+            stream_start = msg[pos + 1] == 0x00
+            pos += 2
+            continue
+        pos += 1
+    return cmds
+
+
+def leading_cmd_list(orig: bytes) -> list[bytes]:
+    """The leading CMDs of a message, one ``bytes`` (1 or 2 long) per CMD."""
+    cmds: list[bytes] = []
     pos = 0
     while pos < len(orig):
         b = orig[pos]
         if b in CMD_2BYTE:
             if pos + 1 >= len(orig):
                 break
+            cmds.append(orig[pos:pos + 2])
             pos += 2
             continue
         if b in CMD_1BYTE:
+            cmds.append(orig[pos:pos + 1])
             pos += 1
             continue
         break
-    return orig[:pos], pos
+    return cmds
 
 
 def parse_tsv(path: Path) -> tuple[list[str], list[dict]]:
@@ -448,9 +583,28 @@ SAMPLE_WRAPPED = ROOT / "translation_data" / "sample_wrapped.tsv"
 SAMPLE_CLEAN   = ROOT / "translation_data" / "sample_translated_script.tsv"
 
 
-def relocate(sample: bool = False) -> int:
-    wrapped_tsv = SAMPLE_WRAPPED if sample else WRAPPED_TSV
+def relocate(sample: bool = False, out_dir: Path | None = None,
+             wrapped_tsv: Path | None = None, strict: bool = True,
+             allowlist_tsv: Path | None = None) -> int:
+    """Build the EN text bank, remap and pointer patches.
+
+    *out_dir* redirects every output file (default ``translation_data/``);
+    *wrapped_tsv* overrides the wrapped-translation input.  With *strict*,
+    placeholder/CMD binding problems not in the allowlist abort the build
+    before any output is written.
+    """
+    if wrapped_tsv is None:
+        wrapped_tsv = SAMPLE_WRAPPED if sample else WRAPPED_TSV
     clean_tsv   = SAMPLE_CLEAN   if sample else (ROOT / "translation_data" / "translated_script.tsv")
+    allowlist_tsv = allowlist_tsv or ALLOWLIST_TSV
+
+    def _out(default: Path) -> Path:
+        return Path(out_dir) / default.name if out_dir else default
+    out_bin, out_msg_remap_bin = _out(OUT_BIN), _out(OUT_MSG_REMAP_BIN)
+    out_report_md, out_ptr_patches = _out(OUT_REPORT_MD), _out(OUT_PTR_PATCHES)
+    out_cmd_report = _out(OUT_CMD_REPORT)
+    if out_dir:
+        Path(out_dir).mkdir(parents=True, exist_ok=True)
 
     if not ROM_PATH.is_file():
         print(f"ERROR: {ROM_PATH} not found"); return 1
@@ -472,7 +626,6 @@ def relocate(sample: bool = False) -> int:
                      if r.get("n_bytes", "").strip()}
     wrapped_by_va = {int(r["ram_va"], 16): r.get("english", "") for r in wrapped_rows}
     clean_by_va   = {int(r["ram_va"], 16): r.get("english", "") for r in clean_rows}
-    map_decoded   = {int(r["ram_va"], 16): r.get("decoded", "") for r in map_rows}
 
     msg_by_va: dict[int, dict] = {}
     for va, n in map_by_va.items():
@@ -510,25 +663,34 @@ def relocate(sample: bool = False) -> int:
     n_no_en    = 0
     n_shifted  = 0
     unmapped_total: list[tuple[int, list[str]]] = []
+    # (va, check, detail, en_text, jp_cmds) for placeholder/CMD binding
+    cmd_problems: list[tuple[int, str, str, str, str]] = []
 
-    # Identify narration VAs from the pointer table and decoded text
+    def _jp_msg(va: int) -> bytes:
+        """The message's JP bytes, past any control-instruction overlap."""
+        off = va - region_start
+        return bytes(region_bytes[off + bogus.get(off, 0):off + msg_by_va[va]["n_bytes"]])
+
+    # Narration formatting (leading newline, 3-space indent, 34-col rewrap)
+    # goes to exactly two kinds of message:
+    #   1. what each narration-table pointer renders: the nearest message
+    #      start at or after the pointer (the same search the remap pass
+    #      below uses to resolve the pointer);
+    #   2. script-embedded narration / email bodies: JP ends with a newline
+    #      AND the VA is on the narration screen (text_rules.NARRATION_RANGE).
+    # Memo, schedule, dialog etc. never get it, whatever their JP ends with.
     from wrap_english_lines import wrap_english as _wrap
-    NARR_TABLE_VA  = 0x02073680
-    NARR_TABLE_LEN = 182
     _narr_tbl_off = NARR_TABLE_VA - ARM9_RAM_BASE
     narr_target_vas: set[int] = set()
     for _i in range(NARR_TABLE_LEN):
         _tva = struct.unpack_from("<I", arm9, _narr_tbl_off + _i * 4)[0]
-        for _d in range(10):
-            narr_target_vas.add(_tva + _d)
-    # Also include messages whose decoded text ends with trailing ␤,
-    # but NOT memo/info entries (0x0207Fxxx) which render on the bottom
-    # screen with different formatting.
+        for _d in range(NARR_TABLE_MAX_DELTA):
+            if _tva + _d in msg_by_va:
+                narr_target_vas.add(_tva + _d)
+                break
     for va in sorted_vas:
-        if 0x0207F000 <= va < 0x02080000:
-            continue
-        dec = map_decoded.get(va, "")
-        if dec.rstrip().endswith("␤"):
+        if (screen_kind(va) == "narration"
+                and _jp_msg(va).rstrip(b"\x00").endswith(b"\x0a")):
             narr_target_vas.add(va)
 
     for va in sorted_vas:
@@ -551,46 +713,24 @@ def relocate(sample: bool = False) -> int:
         offset  = va - region_start
         shift   = bogus.get(offset, 0)
 
-        actual_jp = bytes(region_bytes[offset + shift:offset + n_bytes])
-        cmd_prefix, prefix_len = split_leading_cmds(actual_jp)
+        actual_jp = _jp_msg(va)
+        prefix_cmds = leading_cmd_list(actual_jp)
+        prefix_len = sum(map(len, prefix_cmds))
 
-        # Extract mid-message CMD bytes (after the prefix) for placeholder replacement
-        mid_cmds: list[tuple[int, int]] = []
-        _pos = prefix_len
-        while _pos < len(actual_jp):
-            _b = actual_jp[_pos]
-            if _b == 0x00:
-                _pos += 1; continue
-            if 0x90 <= _b <= 0x9F:
-                _pos += 1; continue
-            if _b in CMD_2BYTE and _pos + 1 < len(actual_jp):
-                mid_cmds.append((_b, actual_jp[_pos + 1]))
-                _pos += 2; continue
-            if _b in CMD_1BYTE:
-                _pos += 1; continue
-            _pos += 1
+        # 2-byte CMDs after the prefix.  Only value CMDs can fill a
+        # placeholder; 0x04/0x09/0x0B here sit between JP glyphs and have
+        # no counterpart position in the EN text.
+        body_cmds = text_cmds(actual_jp, prefix_len,
+                              stream_start=not prefix_cmds or prefix_cmds[-1][-1] == 0x00)
 
-        # If the EN text has placeholders, include leading CMDs in the
-        # mid_cmds queue instead of prepending as a prefix.  This avoids
-        # double name insertion (prefix outputs "A" + [NAME] also outputs "A").
-        has_placeholders = any(p in en_text for p in ("[NAME]", "[TIME]", "[DAYS]",
-            "[MONEY]", "[PRICE]", "[INCOME]", "[PAYMENT]", "[COUNT]",
-            "[HOUR]", "[MIN]", "[COST]", "[STR]", "[VAL]"))
-        if has_placeholders and cmd_prefix:
-            pfx_cmds = []
-            _p = 0
-            while _p < len(cmd_prefix):
-                if cmd_prefix[_p] in CMD_2BYTE and _p + 1 < len(cmd_prefix):
-                    pfx_cmds.append((cmd_prefix[_p], cmd_prefix[_p + 1]))
-                    _p += 2
-                elif cmd_prefix[_p] in CMD_1BYTE:
-                    _p += 1
-                else:
-                    break
-            mid_cmds = pfx_cmds + mid_cmds
-            cmd_prefix = b""
+        cmd_prefix, bound, problems = bind_placeholders(
+            en_text, prefix_cmds, [c for c in body_cmds if c[0] in VALUE_CMDS])
+        for check, detail in problems:
+            cmd_problems.append((va, check, detail, en_text,
+                                 f"prefix: {fmt_cmds(prefix_cmds)}; "
+                                 f"body: {fmt_cmds(body_cmds)}"))
 
-        en_bytes, unmapped = encode_english(en_text, inv, mid_cmds if mid_cmds else None)
+        en_bytes, unmapped = encode_english(en_text, inv, bound)
         if unmapped:
             unmapped_total.append((va, unmapped))
 
@@ -642,13 +782,41 @@ def relocate(sample: bool = False) -> int:
 
         n_translated += 1
 
+    # ── Placeholder / CMD binding gate ──
+    allow = load_allowlist(allowlist_tsv)
+    blocking = [p for p in cmd_problems if not is_allowed(allow, p[0], p[1])]
+    rep = ["ram_va\tcheck\tallowlisted\tdetail\tjp_cmds\tenglish"]
+    for va, check, detail, en, jp_cmds in cmd_problems:
+        ok = "yes" if is_allowed(allow, va, check) else "no"
+        rep.append(f"0x{va:08x}\t{check}\t{ok}\t{detail}\t{jp_cmds}\t"
+                   + en.replace("\n", "␤"))
+    out_cmd_report.write_text("\n".join(rep) + "\n", encoding="utf-8")
+    if cmd_problems:
+        counts = Counter(p[1] for p in blocking)
+        print(f"Placeholder/CMD binding: {len(cmd_problems)} problems, "
+              f"{len(blocking)} not allowlisted "
+              f"({', '.join(f'{k} {v}' for k, v in sorted(counts.items())) or 'none'})")
+        for check in sorted(counts):
+            rows = [p for p in blocking if p[1] == check]
+            print(f"  {check}:")
+            for va, _, detail, en, jp_cmds in rows[:8]:
+                print(f"    0x{va:08x}  {en.strip()[:60]!r}")
+                print(f"                {detail}  [{jp_cmds}]")
+            if len(rows) > 8:
+                print(f"    ... and {len(rows) - 8} more")
+        print(f"  Full report: {out_cmd_report}")
+    if blocking and strict:
+        print(f"ERROR: {len(blocking)} placeholder/CMD binding problems. Fix the "
+              f"translations, or accept rows in {allowlist_tsv} "
+              f"(ram_va<TAB>check<TAB>note), or rerun with --warn-only. "
+              f"Nothing was written.")
+        return 1
+
     # ── Add narration/question pointer table entries to remap ──
     # FUN_0202b9d0 reads text pointers from a 182-entry table at 0x02073680.
     # These are passed to Translate but start 2-4 bytes before the
     # static_strings entry (leading 0x0A newlines or CMD bytes). Add them
     # to the remap so the Translate hook can redirect.
-    NARR_TABLE_VA  = 0x02073680
-    NARR_TABLE_LEN = 182
     narr_table_off = NARR_TABLE_VA - ARM9_RAM_BASE
     en_addr_by_va: dict[int, int] = {}
     for jp, en in msg_remap:
@@ -710,7 +878,7 @@ def relocate(sample: bool = False) -> int:
         tbl_entry_va = struct.unpack_from("<I", arm9, narr_table_off + i * 4)[0]
         if tbl_entry_va in en_addr_by_va:
             continue
-        for delta in range(10):
+        for delta in range(NARR_TABLE_MAX_DELTA):
             if (tbl_entry_va + delta) in en_addr_by_va:
                 msg_remap.append((tbl_entry_va, en_addr_by_va[tbl_entry_va + delta]))
                 n_narr_added += 1
@@ -908,12 +1076,11 @@ def relocate(sample: bool = False) -> int:
               f"({n_cat_b_skip} skipped — no translation or template)")
 
     # Write pointer patches for build_patched_rom.py
-    OUT_PTR_PATCHES = ROOT / "translation_data" / "ptr_table_patches.bin"
     patches_buf = bytearray()
     patches_buf.extend(struct.pack("<I", len(ptr_patches)))
     for arm9_off, new_addr in ptr_patches:
         patches_buf.extend(struct.pack("<II", arm9_off, new_addr))
-    OUT_PTR_PATCHES.write_bytes(bytes(patches_buf))
+    out_ptr_patches.write_bytes(bytes(patches_buf))
 
     # ── Post-processing: 01 00 XX prefix entries ──────────────────
     # Entries starting with CMD 0x01 + null (01 00): the parser treats
@@ -964,14 +1131,14 @@ def relocate(sample: bool = False) -> int:
         print(f"WARNING: {dups} duplicate jp_va entries removed from remap")
 
     # Write text bank
-    OUT_BIN.write_bytes(bytes(text_bank))
+    out_bin.write_bytes(bytes(text_bank))
 
     # Write sparse remap (same format the Translate hook expects at REMAP_BASE)
     mr_buf = bytearray()
     mr_buf.extend(struct.pack("<I", len(msg_remap)))
     for jp_va, en_va in msg_remap:
         mr_buf.extend(struct.pack("<II", jp_va, en_va))
-    OUT_MSG_REMAP_BIN.write_bytes(bytes(mr_buf))
+    out_msg_remap_bin.write_bytes(bytes(mr_buf))
 
     # Report
     report = [
@@ -986,6 +1153,8 @@ def relocate(sample: bool = False) -> int:
         f"- EN text bank size: {len(text_bank):,} bytes",
         f"- Remap entries: {len(msg_remap):,}",
         f"- Unmappable-char warnings: {len(unmapped_total)}",
+        f"- Placeholder/CMD binding problems: {len(cmd_problems)} "
+        f"({len(blocking)} not allowlisted)",
     ]
     if unmapped_total:
         report.append("")
@@ -995,13 +1164,13 @@ def relocate(sample: bool = False) -> int:
             report.append(f"- 0x{va:08x}: {uniq!r}")
         if len(unmapped_total) > 30:
             report.append(f"- ... and {len(unmapped_total)-30} more rows")
-    OUT_REPORT_MD.write_text("\n".join(report) + "\n", encoding="utf-8")
+    out_report_md.write_text("\n".join(report) + "\n", encoding="utf-8")
 
     print()
-    print(f"Wrote {OUT_BIN}           ({len(text_bank):,} bytes)")
-    print(f"Wrote {OUT_MSG_REMAP_BIN} ({len(mr_buf):,} bytes, {len(msg_remap)} entries)")
-    print(f"Wrote {OUT_PTR_PATCHES}   ({len(ptr_patches)} pointer patches)")
-    print(f"Wrote {OUT_REPORT_MD}")
+    print(f"Wrote {out_bin}           ({len(text_bank):,} bytes)")
+    print(f"Wrote {out_msg_remap_bin} ({len(mr_buf):,} bytes, {len(msg_remap)} entries)")
+    print(f"Wrote {out_ptr_patches}   ({len(ptr_patches)} pointer patches)")
+    print(f"Wrote {out_report_md}")
     return 0
 
 
@@ -1009,8 +1178,19 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--sample", action="store_true",
                     help="Use the sample translation file for a demo build.")
+    ap.add_argument("--out-dir", type=Path,
+                    help="Write all outputs here instead of translation_data/.")
+    ap.add_argument("--wrapped", type=Path,
+                    help="Wrapped translations to read (default: "
+                         "translated_wrapped.tsv, or sample_wrapped.tsv with --sample).")
+    ap.add_argument("--allowlist", type=Path, default=ALLOWLIST_TSV,
+                    help=f"Accepted lint/CMD problems (default: {ALLOWLIST_TSV}).")
+    ap.add_argument("--warn-only", action="store_true",
+                    help="Report placeholder/CMD binding problems but build anyway.")
     args = ap.parse_args()
-    return relocate(sample=args.sample)
+    return relocate(sample=args.sample, out_dir=args.out_dir,
+                    wrapped_tsv=args.wrapped, strict=not args.warn_only,
+                    allowlist_tsv=args.allowlist)
 
 
 if __name__ == "__main__":

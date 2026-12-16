@@ -278,15 +278,25 @@ bytes before its static_strings VA, the remap includes the prefix start address.
 
 **Dynamic placeholder system**: EN text can contain placeholders that are
 replaced with original JP CMD bytes during encoding:
-- `[NAME]` → CMD 0x01 XX (player/character name) or CMD 0x05 XX (job name via `Job_Text_Lookup`)
-- `[TIME]`, `[DAYS]`, `[MONEY]`, `[PRICE]` → CMD 0x02/0x03 XX (number insertion)
-- `[HOUR]`, `[MIN]`, `[COST]` → CMD 0x03 XX (number insertion)
-- `[VAL]` → CMD 0x02/0x03 XX (general value)
+- `[NAME]`, `[STR]` → CMD 0x01 XX (player/character name) or CMD 0x05 XX (job name via `Job_Text_Lookup`)
+- `[TIME]`, `[DAYS]`, `[MONEY]`, `[PRICE]`, `[HOUR]`, `[MIN]`, `[COST]`, `[VAL]`, ... → CMD 0x02/0x03 XX (number insertion)
 
-The CMD bytes are extracted from the original JP message (both prefix and
-mid-text CMDs) and queued. The encoder replaces each placeholder with the
-next CMD pair from the queue. **Important**: prefix CMDs are moved to the
-`mid_cmds` queue BEFORE encoding so placeholders can consume them.
+(`src/text_rules.py` `PLACEHOLDER_CMDS` is the authoritative list.) Only
+these value CMDs can fill a placeholder; 0x04/0x09/0x0B XX are layout CMDs
+that `Translate_Script_To_TileIndices` copies through verbatim.
+
+`bind_placeholders()` in `relocate_script.py` gives each placeholder, in EN
+order, the earliest unused JP value CMD of its type, taking the message's
+leading (prefix) CMDs first so a leading name CMD feeds `[NAME]` instead of
+printing a second name. Prefix layout CMDs and unused prefix value CMDs stay
+in the emitted prefix (e.g. `05 16` + "pay up to [PRICE] yen." renders
+"<job> pay up to N yen."). The build fails with
+`translation_data/relocate_cmd_report.tsv` on a type mismatch, a placeholder
+with no CMD left, or a body value CMD no placeholder used, unless the row is
+in `translation_data/lint_allowlist.tsv`. Script opcodes (0x10-0x16) at the
+start of a text stream are skipped whole when collecting CMDs, so a message
+boundary that overlaps the preceding instruction (`11 57 80 01 92 ...`)
+doesn't yield a bogus `01 92`.
 
 **CMD 0x02 → 0x03 conversion**: `Translate_Script_To_TileIndices` handles
 CMD 0x02 and CMD 0x03 identically for value lookup, but CMD 0x02 renders

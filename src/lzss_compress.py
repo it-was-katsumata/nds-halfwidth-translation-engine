@@ -6,72 +6,84 @@ Format:
   - Control byte < 0 → backref: length = ((ctrl & 0x7C) >> 2) + 3  (3..34),
     distance low byte + high 2 bits: d in 0..1023, ref = output_end - 1 - d
 
-Greedy encoder: prefer longest match in last 1024 bytes, min length 3.
-Batches consecutive literals into single commands (up to 128 per command).
+Greedy encoder: prefer longest match in last 1024 bytes, min length 3; on a
+tie the farthest (oldest) source wins.  Batches consecutive literals into
+single commands (up to 128 per command).
 """
 from __future__ import annotations
 
+WINDOW = 1024
+MIN_MATCH = 3
+MAX_MATCH = 34
 
-def _find_best_match(raw: bytes, pos: int, max_len: int = 34) -> tuple[int, int] | None:
-    """Return (distance, length) or None. Supports overlapping matches."""
-    remaining = len(raw) - pos
-    if remaining < 3:
+
+def _find_best_match(raw: bytes, pos: int, max_len: int = MAX_MATCH) -> tuple[int, int] | None:
+    """Return (distance, length) or None. Supports overlapping matches.
+
+    Picks the longest match and, among equally long ones, the oldest start.
+    The window scan runs in C via `bytes.find`: a match of length L at
+    `start` is exactly an occurrence of raw[pos:pos+L] beginning in
+    [pos-1024, pos-1] (an occurrence running past `pos` IS an overlapping
+    match, since those bytes are the ones the decoder will have written).
+    Each search asks for one byte more than the best so far, starting just
+    past the current best, so the first hit is always the oldest start of a
+    strictly longer match.
+    """
+    lim = min(max_len, len(raw) - pos)
+    if lim < MIN_MATCH:
         return None
-    best_len = 0
-    best_dist = 0
-    lim = min(max_len, remaining)
-    win_start = max(0, pos - 1024)
-    for start in range(win_start, pos):
-        dist = pos - start
-        n = 0
-        while n < lim:
-            # Overlapping match: source byte comes from already-decoded output
-            if raw[start + (n % dist)] != raw[pos + n]:
-                break
-            n += 1
+    target = raw[pos:pos + lim]
+    win_start = max(0, pos - WINDOW)
+    start = raw.find(target[:MIN_MATCH], win_start, pos + MIN_MATCH - 1)
+    if start < 0:
+        return None
+    t_int = int.from_bytes(target, "big")
+    best_len = best_start = 0
+    while True:
+        # Common-prefix length via XOR: the highest differing bit sits in the
+        # first mismatching byte.
+        x = int.from_bytes(raw[start:start + lim], "big") ^ t_int
+        n = lim - ((x.bit_length() + 7) >> 3)
         if n > best_len:
-            best_len = n
-            best_dist = dist
-            if best_len == lim:
+            best_len, best_start = n, start
+            if n == lim:
                 break
-    if best_len < 3:
-        return None
-    return (best_dist, best_len)
+        start = raw.find(target[:best_len + 1], start + 1, pos + best_len)
+        if start < 0:
+            break
+    return (pos - best_start, best_len)
 
 
 def compress_payload(raw: bytes) -> bytes:
     """Return LZSS bitstream only (no 3-byte size header)."""
+    raw = bytes(raw)
     out = bytearray()
     pos = 0
-    pending_lits = bytearray()
+    lit_start = 0
+    n_raw = len(raw)
 
-    def flush_lits():
-        nonlocal pending_lits
-        i = 0
-        while i < len(pending_lits):
-            n = min(128, len(pending_lits) - i)
+    def flush_lits(end):
+        i = lit_start
+        while i < end:
+            n = min(128, end - i)
             out.append(n - 1)  # ctrl = 0..127 → 1..128 literals
-            out.extend(pending_lits[i : i + n])
+            out.extend(raw[i:i + n])
             i += n
-        pending_lits = bytearray()
 
-    while pos < len(raw):
+    while pos < n_raw:
         m = _find_best_match(raw, pos)
         if m is not None:
-            flush_lits()
+            flush_lits(pos)
             dist, ln = m
             d = dist - 1
-            dh = (d >> 8) & 3
-            dl = d & 0xFF
-            ctrl = 0x80 | (((ln - 3) << 2) | dh)
-            out.append(ctrl & 0xFF)
-            out.append(dl)
+            out.append(0x80 | ((ln - 3) << 2) | ((d >> 8) & 3))
+            out.append(d & 0xFF)
             pos += ln
+            lit_start = pos
         else:
-            pending_lits.append(raw[pos])
             pos += 1
 
-    flush_lits()
+    flush_lits(n_raw)
     return bytes(out)
 
 

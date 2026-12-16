@@ -7,10 +7,9 @@ same for English.
 Input
 -----
 ``translation_data/translated_clean.tsv`` — the LLM output (post fix_problem_rows).
-The ``english`` column may contain newlines as any of:
-  - `` / ``  (translate_with_ollama.py's TSV-safe encoding)
-  - ``␤``    (the same convention used in the ``decoded`` column)
-  - ``\\n``  (literal backslash-n, occasionally)
+The ``english`` column marks line breaks with ``␤`` (the same convention
+used in the ``decoded`` column); a literal ``\\n`` is also accepted. ``/`` is
+ordinary text (``pass/fail``, ``w/ Raw Egg``), never a line break.
 
 Output
 ------
@@ -46,6 +45,8 @@ import io
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from text_rules import SCREEN_LAYOUT, screen_kind  # noqa: E402
 
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
@@ -62,85 +63,15 @@ ROOT       = _find_root(Path(__file__).resolve().parents[1])
 DEFAULT_IN  = ROOT / "translation_data" / "translated_script.tsv"
 DEFAULT_OUT = ROOT / "translation_data" / "translated_wrapped.tsv"
 
-# Location-info bubble VAs — Ghidra-verified from ROM pointer tables.
-# These entries render inside the narrow location-info bubble (FUN_02027120)
-# and must be wrapped at 15 halfwidth chars.
-#
-# Source: struct at 0x02066700 (34 entries x 0x14, pointer at +0x0C)
-#         + status label table at 0x02066158 (8 entries x 4B pointer)
-#
-# The SAME struct has location NAMES at +0x00 — those render in a wider
-# label and must NOT be wrapped.  Zero overlap between the two sets.
-LOCATION_BUBBLE_VAS: frozenset[str] = frozenset({
-    # Info struct +0x0C (34 category / desc / combined entries)
-    "0x020660e8", "0x020660ec", "0x020660f0", "0x020660f4",
-    "0x020660f8", "0x020660fc", "0x020669b8", "0x020669bc",
-    "0x020669f0", "0x02066a08", "0x02066a50", "0x02066ac0",
-    "0x02066ad0", "0x02066b00", "0x02066b20", "0x02066bf0",
-    "0x02066c70", "0x02066cac", "0x02066cc4", "0x02066cdc",
-    "0x02066cf8", "0x02066d30", "0x02066d4c", "0x02066d68",
-    "0x02066da0", "0x02066dbc", "0x02066ddc", "0x02066dfc",
-    "0x02066e1c", "0x02066e3c", "0x02066e5c", "0x02066e80",
-    "0x02066ea4", "0x02066ed0",
-    # Status label table at 0x02066158 (8 open/closed/event labels)
-    "0x02066af0", "0x02066b30", "0x02066b40", "0x02066b50",
-    "0x02066b60", "0x02066b70", "0x02066b80", "0x02066ba0",
-})
-
-# Schedule grid description VAs — Ghidra-verified from job table pointers.
-# These entries render in the 26-char schedule grid (FUN_02037d24) and must
-# be word-wrapped at 26 halfwidth chars.
-#
-# Source: job table at 0x02082218 (54 entries x 0x18)
-#         Field +0x14 (param_1=0): schedule descriptions v1 (54 ptrs)
-#         Field +0x10 (param_1=1): schedule descriptions v2 (54 ptrs)
-#
-# Verified via Job_Text_Lookup (FUN_0203cc98) decompilation in Ghidra.
-# The SAME table has job NAMES at +0x00 — those are inserted into dialog
-# via CMD 0x05 at 38-char width and must NOT be wrapped at 26.
-# Zero overlap between the two sets.
-JOB_SCHEDULE_VAS: frozenset[str] = frozenset({
-    # Field +0x14: schedule descriptions v1 (54 entries)
-    "0x02082a48", "0x02082a84", "0x02082a98", "0x02082aac",
-    "0x02082b6c", "0x02082b84", "0x02082bb4", "0x02082bcc",
-    "0x02082be4", "0x02082bfc", "0x02082c14", "0x02082c2c",
-    "0x02082c44", "0x02082c5c", "0x02082c74", "0x02082c90",
-    "0x02082cac", "0x02082cc8", "0x02082d1c", "0x02082d38",
-    "0x02082d54", "0x02082d70", "0x02082d8c", "0x02082da8",
-    "0x02082dc4", "0x02082de0", "0x02082dfc", "0x02082e18",
-    "0x02082e34", "0x02082e50", "0x02082e6c", "0x02082e88",
-    "0x02082ea4", "0x02082ec0", "0x02082edc", "0x02082ef8",
-    "0x02082f14", "0x02082f30", "0x02082f4c", "0x02082f6c",
-    "0x02082f8c", "0x02082fac", "0x02082fcc", "0x02082fec",
-    # Field +0x10: schedule descriptions v2 (54 entries)
-    "0x0208300c", "0x0208302c", "0x0208304c", "0x0208306c",
-    "0x0208308c", "0x020830ac", "0x020830cc", "0x020830ec",
-    "0x0208310c", "0x0208312c", "0x0208314c", "0x0208316c",
-    "0x0208318c", "0x020831ac", "0x020831cc", "0x020831ec",
-    "0x0208320c", "0x0208322c", "0x0208324c", "0x0208326c",
-    "0x0208328c", "0x020832ac", "0x020832cc", "0x020832ec",
-    "0x0208330c", "0x0208332c", "0x0208334c", "0x0208336c",
-    "0x0208338c", "0x020833ac", "0x020833f0", "0x02083414",
-    "0x0208345c", "0x02083480", "0x020834a4", "0x020834c8",
-    "0x020834ec", "0x02083510", "0x02083534", "0x02083558",
-    "0x0208357c", "0x020835a0", "0x02083630", "0x02083654",
-    "0x02083678", "0x0208369c", "0x020836c0", "0x020836e4",
-    "0x02083730", "0x02083758", "0x02083780", "0x020837a8",
-    "0x020837d0", "0x020837f8", "0x02083820", "0x02083848",
-    "0x02083870", "0x02083898", "0x020838c0", "0x020838e8",
-    "0x02083910", "0x02083938", "0x02083960", "0x02083988",
-})
-
 
 def normalise_newlines(text: str) -> str:
-    """Collapse all newline/break encodings down to ``\\n``."""
-    text = text.replace(" / ", "\n")
-    text = text.replace("/ ", "\n")
-    text = text.replace(" /", "\n")
+    """Collapse the ``␤`` / literal ``\\n`` / CR break encodings to ``\\n``.
+
+    ``/`` is literal text and is left alone.
+    """
     text = text.replace("␤", "\n")
     text = text.replace("\\n", "\n")
     text = text.replace("\r\n", "\n").replace("\r", "\n")
-    text = text.replace("/", "")
     return text
 
 
@@ -199,10 +130,8 @@ def wrap_preserve_breaks(text: str, max_width: int,
     Those breaks are preserved; only individual segments that exceed
     *max_width* are word-wrapped further.
 
-    Unlike ``wrap_english``, this does NOT call ``normalise_newlines``
-    (which strips ``/`` characters used as line-break markers).  Location
-    info entries use ``␤`` exclusively; a bare ``/`` is literal text
-    (e.g. ``Closed Sat/Sun``).
+    Unlike ``wrap_english``, this splits on ``␤`` only and does not reflow;
+    everything else (e.g. ``Closed Sat/Sun``) is kept as written.
 
     Returns (wrapped_text, was_truncated).
     """
@@ -270,93 +199,42 @@ def main() -> int:
         while len(parts) < len(hdr):
             parts.append("")
         old_en = parts[i_en]
-        # Width varies by text type, determined by VA range:
-        #   Question bubbles (0x020E4xxx): 16 chars (8 full-width JP chars)
-        #   Location info bubbles (0x02066xxx): 16 chars (same bubble style)
-        #   Notebook/schedule text (0x02080xxx-0x0208Axxx): 28 chars
-        #   Dialog (everything else): 38 chars (default)
-        #
-        # Schedule system entries (0x02080xxx) are Category B pointer-patched
-        # text with precise formatting (leading spaces, "/" prefixes, CMD
-        # placeholders). DO NOT reflow — preserve exactly as written.
-        width = args.max_width
+        # Width / line budget come from the screen the VA renders on
+        # (text_rules.SCREEN_LAYOUT; ranges shared with relocate_script).
         va_str = parts[i_va] if i_va >= 0 else ""
-        if va_str.startswith("0x020e4"):
-            width = 16
-        elif va_str in LOCATION_BUBBLE_VAS:
-            # Location info bubbles (Ghidra-verified): wrap at 15 chars
-            # preserving existing ␤ hard breaks (semantic line separators
-            # like "Closed on Wed␤.Clothing").
-            wrapped, truncated = wrap_preserve_breaks(old_en, 15, max_lines=6)
+        kind = screen_kind(int(va_str, 16)) if va_str else "dialog"
+        if kind == "location":
+            # Location names + other location data: preserve formatting
+            # exactly as written (these render in wider labels, not bubbles).
+            out_lines.append("\t".join(parts))
+            continue
+        width, max_lines, preserve_breaks = SCREEN_LAYOUT[kind]
+        if kind == "dialog":
+            width = args.max_width
+        if preserve_breaks:
+            # Location info bubbles (15 chars) and the schedule grid
+            # (26 chars, FUN_02037d24): existing ␤ are semantic separators
+            # ("Closed on Wed␤.Clothing", rent trailing ␤) — wrap each
+            # segment, never reflow across them.
+            wrapped, truncated = wrap_preserve_breaks(old_en, width, max_lines=max_lines)
+            if truncated:
+                n_truncated += 1
+                total_lines = sum(len(wrap_line(seg, width))
+                                  for seg in old_en.split("␤") if seg.strip())
+                truncated_examples.append((va_str, max_lines, total_lines, old_en[:60]))
+        else:
+            wrapped, truncated = wrap_english(old_en, width, max_lines,
+                                               va=va_str)
             if truncated:
                 n_truncated += 1
                 text_norm = normalise_newlines(old_en)
-                total_lines = sum(len(wrap_line(seg, 15))
-                                  for seg in text_norm.split("\n") if seg.strip())
-                truncated_examples.append((va_str, 6, total_lines, old_en[:60]))
-            wrapped_tsv = wrapped.replace("\n", "␤")
-            if wrapped_tsv != old_en:
-                n_changed += 1
-            parts[i_en] = wrapped_tsv
-            out_lines.append("\t".join(parts))
-            continue
-        elif va_str.startswith("0x02066"):
-            # Location names + other location data: preserve formatting
-            # exactly as written (these render in wider labels, not bubbles).
-            wrapped = old_en
-            parts[i_en] = wrapped
-            out_lines.append("\t".join(parts))
-            continue
-        elif va_str.startswith("0x02080") or va_str in JOB_SCHEDULE_VAS:
-            # Schedule grid entries: 26-char grid via FUN_02037d24.
-            # Includes 0x02080xxx (character/band/fixed events) and
-            # job descriptions from table +0x10/+0x14 (JOB_SCHEDULE_VAS).
-            # Word-wrap preserving existing ␤ (rent trailing ␤, etc.).
-            wrapped, truncated = wrap_preserve_breaks(old_en, 26, max_lines=3)
-            if truncated:
-                n_truncated += 1
-                text_norm = old_en.replace("␤", "\n")
-                total_lines = sum(len(wrap_line(seg, 26))
-                                  for seg in text_norm.split("\n") if seg.strip())
-                truncated_examples.append((va_str, 3, total_lines, old_en[:60]))
-            wrapped_tsv = wrapped.replace("\n", "␤")
-            if wrapped_tsv != old_en:
-                n_changed += 1
-            parts[i_en] = wrapped_tsv
-            out_lines.append("\t".join(parts))
-            continue
-        elif va_str >= "0x02074a" and va_str < "0x020795":
-            # Narration + emails: re-wrapped by relocate_script at width 34
-            width = 34
-        elif va_str.startswith("0x02083"):
-            # Job help text, constraints, menu options (not in JOB_SCHEDULE_VAS)
-            width = 28
-        elif va_str >= "0x0207ca" and va_str < "0x0207ef":
-            # Item descriptions: narrow text area (14 on shop, 15 on inventory)
-            width = 14
-        elif va_str >= "0x0207ef" and va_str < "0x02080":
-            # Memo/character info: bottom screen memo view
-            width = 32
-        if va_str >= "0x02074a" and va_str < "0x020795":
-            max_lines = 9  # narration/emails
-        elif va_str >= "0x0207ca" and va_str < "0x0207ef":
-            max_lines = 6  # item descriptions
-        elif va_str.startswith("0x02083") or (va_str >= "0x0207ef" and va_str < "0x02080"):
-            max_lines = 8  # job help/constraints/menu / memo
-        else:
-            max_lines = 3  # dialog
-        wrapped, truncated = wrap_english(old_en, width, max_lines,
-                                           va=va_str)
-        if truncated:
-            n_truncated += 1
-            text_norm = normalise_newlines(old_en)
-            single = " ".join(ln.strip() for ln in text_norm.split("\n") if ln.strip())
-            total_lines = len(wrap_line(single, width))
-            truncated_examples.append((va_str, max_lines, total_lines, old_en[:60]))
+                single = " ".join(ln.strip() for ln in text_norm.split("\n") if ln.strip())
+                total_lines = len(wrap_line(single, width))
+                truncated_examples.append((va_str, max_lines, total_lines, old_en[:60]))
 
         # Sanity: any line over the hard limit?
         # Only report for default dialog — other ranges have their own widths.
-        if width == args.max_width:
+        if kind == "dialog":
             for sub in wrapped.split("\n"):
                 if len(sub) > args.report_over:
                     n_long += 1

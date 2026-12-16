@@ -90,6 +90,21 @@ variable-length text at runtime. Job names inserted by `[NAME]` can be
 long. Keep surrounding text short enough that the longest possible
 expansion still fits within the screen width.
 
+Line breaks are written as `␤`. A `/` is ordinary text (`pass/fail`).
+
+### Step 2b: Lint translations
+
+```bash
+python src/lint_translations.py
+```
+
+Fails on unknown `[TOKENS]` (they encode as literal text), placeholders
+glued to a word (`[NAME]'s`, `[NAME]-chan`), and English that looks cut off
+(`is closed to`, `do y`). Rows that are fine as written go in
+`translation_data/lint_allowlist.tsv`, one `ram_va<TAB>check<TAB>note` per
+line (`*` as the check accepts every check for that VA). The same file
+accepts the placeholder/CMD binding problems reported by Step 4.
+
 ### Step 3: Wrap English text
 
 ```bash
@@ -121,6 +136,13 @@ Truncation warnings are printed for any entry that exceeds its max lines.
 ```bash
 python src/relocate_script.py
 ```
+
+Each placeholder is bound to a JP CMD of its type (`[NAME]` → name/job
+CMD, number placeholders → number CMD). If a placeholder has no matching
+CMD, or the JP has a name/number the English never uses, the step stops
+and writes the rows to `translation_data/relocate_cmd_report.tsv`. Fix the
+translation or allowlist the row (see Step 2b); `--warn-only` builds anyway.
+`--out-dir DIR` writes every output somewhere else (handy for diffing).
 
 **Input:** `roms/YNAJA4_00.nds`, `docs/user_encoding.tsv`, `translation_data/translated_wrapped.tsv`, `translation_data/script_map.tsv`
 **Output:** `translation_data/script_en.bin`, `script_msg_remap.bin`, `ptr_table_patches.bin`
@@ -198,10 +220,10 @@ scene, sampling tile layouts, screenshotting a patched render), use
 the previous tool here but only reaches main RAM, so it can't see GPU
 state; do not use it for new work.
 
-### Quick build (steps 3-8 in one go)
+### Quick build (steps 2b-8 in one go)
 
 ```bash
-python src/wrap_english_lines.py && python src/relocate_script.py && python src/build_boot_hook.py && python src/build_patched_rom.py && python src/translate_r00_graphics.py && python src/verify_patched_rom.py
+python src/lint_translations.py && python src/wrap_english_lines.py && python src/relocate_script.py && python src/build_boot_hook.py && python src/build_patched_rom.py && python src/translate_r00_graphics.py && python src/verify_patched_rom.py
 ```
 
 ### Sample build (no translation work needed)
@@ -209,7 +231,7 @@ python src/wrap_english_lines.py && python src/relocate_script.py && python src/
 To try the patch with a small set of pre-translated early game screens:
 
 ```bash
-python src/wrap_english_lines.py --sample && python src/relocate_script.py --sample && python src/build_boot_hook.py && python src/build_patched_rom.py && python src/translate_r00_graphics.py && python src/verify_patched_rom.py
+python src/lint_translations.py --sample && python src/wrap_english_lines.py --sample && python src/relocate_script.py --sample && python src/build_boot_hook.py && python src/build_patched_rom.py && python src/translate_r00_graphics.py && python src/verify_patched_rom.py
 ```
 
 This uses `translation_data/sample_translated_script.tsv` (49 entries

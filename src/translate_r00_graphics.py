@@ -50,6 +50,30 @@ def write_chunk_entry(arm9, table_addr, idx, offset, size):
     struct.pack_into("<I", arm9, off + 4, size)
 
 
+def rebuild_r00(rom, arm9, fname, table_addr, entries, src, replace):
+    """Repack an R00 file and rewrite its ARM9 chunk table.
+
+    Chunk i becomes replace[i] when present, else src[o:o + s] for
+    entries[i] = (o, s).  Chunks are laid out in table order, each 4-byte
+    aligned, and every table entry is rewritten with the new offset/size.
+    Returns the new file bytes.
+    """
+    new_data = bytearray()
+    for i, (o, s) in enumerate(entries):
+        while len(new_data) % 4:
+            new_data.append(0)
+        if i in replace:
+            chunk = replace[i]
+            s = len(chunk)
+        else:
+            chunk = src[o:o + s]
+        write_chunk_entry(arm9, table_addr, i, len(new_data), s)
+        new_data.extend(chunk)
+    new_data = bytes(new_data)
+    rom.setFileByName(fname, new_data)
+    return new_data
+
+
 # ── st1.R00: character creation labels ──────────────────────────────
 
 def render_st1_label(text, tiles, start, w_tiles, h_tiles, font_size,
@@ -157,22 +181,8 @@ def patch_st1(rom, arm9, orig_rom):
     new_ancg = ancg_header + bytes(tile_bytes)
     compressed = compress_with_header(new_ancg)
 
-    new_st1 = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_st1) % 4:
-            new_st1.append(0)
-        new_offsets[i] = len(new_st1)
-        if i == 1:
-            new_st1.extend(compressed)
-        else:
-            new_st1.extend(orig_st1[o : o + s])
-
-    for i, (o, s) in enumerate(entries):
-        new_size = len(compressed) if i == 1 else s
-        write_chunk_entry(arm9, ST1_TABLE, i, new_offsets[i], new_size)
-
-    rom.setFileByName("bmp/st1.R00", bytes(new_st1))
+    new_st1 = rebuild_r00(rom, arm9, "bmp/st1.R00", ST1_TABLE, entries,
+                          orig_st1, {1: compressed})
     print(f"  st1.R00: {len(orig_st1)} -> {len(new_st1)} bytes")
 
 
@@ -282,22 +292,8 @@ def patch_st2(rom, arm9, orig_rom):
     new_ancg = ancg_header + bytes(tile_bytes)
     compressed = compress_with_header(new_ancg)
 
-    new_st2 = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_st2) % 4:
-            new_st2.append(0)
-        new_offsets[i] = len(new_st2)
-        if i == 1:
-            new_st2.extend(compressed)
-        else:
-            new_st2.extend(orig_st2[o : o + s])
-
-    for i, (o, s) in enumerate(entries):
-        new_size = len(compressed) if i == 1 else s
-        write_chunk_entry(arm9, ST2_TABLE, i, new_offsets[i], new_size)
-
-    rom.setFileByName("bmp/st2.R00", bytes(new_st2))
+    new_st2 = rebuild_r00(rom, arm9, "bmp/st2.R00", ST2_TABLE, entries,
+                          orig_st2, {1: compressed})
     print(f"  st2.R00: {len(orig_st2)} -> {len(new_st2)} bytes")
 
 
@@ -526,20 +522,8 @@ def patch_st2_tabs(rom, arm9, orig_rom):
           f"blob {len(blob)} -> {len(out)} bytes")
 
     compressed = compress_with_header(bytes(out))
-    new_st2 = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_st2) % 4:
-            new_st2.append(0)
-        new_offsets[i] = len(new_st2)
-        if i == 0:
-            new_st2.extend(compressed)
-        else:
-            new_st2.extend(cur[o:o + s])
-    for i, (o, s) in enumerate(entries):
-        new_size = len(compressed) if i == 0 else s
-        write_chunk_entry(arm9, ST2_TABLE, i, new_offsets[i], new_size)
-    rom.setFileByName(fname, bytes(new_st2))
+    new_st2 = rebuild_r00(rom, arm9, fname, ST2_TABLE, entries, cur,
+                          {0: compressed})
     print(f"  st2.R00: {len(cur)} -> {len(new_st2)} bytes")
 
 
@@ -619,20 +603,8 @@ def patch_st2_prompts(rom, arm9, orig_rom):
 
     new_ancg = ancg_header + bytes(tile_bytes)
     compressed = compress_with_header(new_ancg)
-    new_st2 = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_st2) % 4:
-            new_st2.append(0)
-        new_offsets[i] = len(new_st2)
-        if i == 3:
-            new_st2.extend(compressed)
-        else:
-            new_st2.extend(cur[o:o + s])
-    for i, (o, s) in enumerate(entries):
-        new_size = len(compressed) if i == 3 else s
-        write_chunk_entry(arm9, ST2_TABLE, i, new_offsets[i], new_size)
-    rom.setFileByName(fname, bytes(new_st2))
+    new_st2 = rebuild_r00(rom, arm9, fname, ST2_TABLE, entries, cur,
+                          {3: compressed})
     print(f"  st2.R00: {len(cur)} -> {len(new_st2)} bytes")
 
 
@@ -767,20 +739,8 @@ def patch_mg3_banners(rom, arm9, orig_rom):
 
     new_ancg = ancg_header + bytes(tile_bytes)
     compressed = compress_with_header(new_ancg)
-    new_data = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        if i == 3:
-            new_data.extend(compressed)
-        else:
-            new_data.extend(cur[o:o + s])
-    for i, (o, s) in enumerate(entries):
-        new_size = len(compressed) if i == 3 else s
-        write_chunk_entry(arm9, MG3_TABLE, i, new_offsets[i], new_size)
-    rom.setFileByName(fname, bytes(new_data))
+    new_data = rebuild_r00(rom, arm9, fname, MG3_TABLE, entries, cur,
+                           {3: compressed})
     print(f"  mg3.R00: {len(cur):,} -> {len(new_data):,} bytes")
 
 
@@ -951,20 +911,7 @@ def patch_mg1_text(rom, arm9, orig_rom):
 
     comp = {ci: compress_with_header(bytes(headers[ci]) + bytes(tiles[ci]))
             for ci in (1, 3)}
-    new_data = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        if i in comp:
-            new_data.extend(comp[i])
-        else:
-            new_data.extend(cur[o:o + s])
-    for i, (o, s) in enumerate(entries):
-        new_size = len(comp[i]) if i in comp else s
-        write_chunk_entry(arm9, MG1_TABLE, i, new_offsets[i], new_size)
-    rom.setFileByName(fname, bytes(new_data))
+    new_data = rebuild_r00(rom, arm9, fname, MG1_TABLE, entries, cur, comp)
     print(f"  mg1.R00: {len(cur):,} -> {len(new_data):,} bytes")
 
 
@@ -1089,22 +1036,8 @@ def patch_title(rom, arm9, orig_rom):
     new_ancg = ancg_header + bytes(tile_bytes)
     compressed = compress_with_header(new_ancg)
 
-    new_data = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        if i == 2:
-            new_data.extend(compressed)
-        else:
-            new_data.extend(orig_data[o:o + s])
-
-    for i, (o, s) in enumerate(entries):
-        new_size = len(compressed) if i == 2 else s
-        write_chunk_entry(arm9, TITLE_TABLE, i, new_offsets[i], new_size)
-
-    rom.setFileByName("bmp/title.R00", bytes(new_data))
+    new_data = rebuild_r00(rom, arm9, "bmp/title.R00", TITLE_TABLE, entries,
+                           orig_data, {2: compressed})
     print(f"  title.R00: {len(orig_data):,} -> {len(new_data):,} bytes")
 
 
@@ -1139,22 +1072,8 @@ def _patch_embedded(rom, arm9, orig_rom, filepath, table_addr, num_entries,
 
         modified_chunks[ci] = compress_with_header(ancg_header + bytes(tile_bytes))
 
-    new_data = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        if i in modified_chunks:
-            new_data.extend(modified_chunks[i])
-        else:
-            new_data.extend(orig_data[o:o + s])
-
-    for i, (o, s) in enumerate(entries):
-        new_size = len(modified_chunks[i]) if i in modified_chunks else s
-        write_chunk_entry(arm9, table_addr, i, new_offsets[i], new_size)
-
-    rom.setFileByName(filepath, bytes(new_data))
+    new_data = rebuild_r00(rom, arm9, filepath, table_addr, entries,
+                           orig_data, modified_chunks)
     print(f"  {filepath}: {len(orig_data):,} -> {len(new_data):,} bytes")
 
 
@@ -1380,21 +1299,8 @@ def patch_shared_back_button(rom, arm9, orig_rom):
         compressed = compress_with_header(new_ancg)
 
         # Repack the R00 file.
-        new_data = bytearray()
-        new_offsets = {}
-        for i, (o, s) in enumerate(entries):
-            while len(new_data) % 4:
-                new_data.append(0)
-            new_offsets[i] = len(new_data)
-            if i == chunk_idx:
-                new_data.extend(compressed)
-            else:
-                new_data.extend(cur_data[o:o + s])
-        for i, (o, s) in enumerate(entries):
-            new_size = len(compressed) if i == chunk_idx else s
-            write_chunk_entry(arm9, table_addr, i, new_offsets[i], new_size)
-
-        rom.setFileByName(fname, bytes(new_data))
+        new_data = rebuild_r00(rom, arm9, fname, table_addr, entries,
+                               cur_data, {chunk_idx: compressed})
         print(f"  shared back: {fname}[{chunk_idx}]: "
               f"{len(cur_data):,} -> {len(new_data):,} bytes")
 
@@ -1444,20 +1350,8 @@ def patch_notechr_page(rom, arm9, orig_rom):
 
     new_ancg = ancg_header + bytes(tile_bytes)
     compressed = compress_with_header(new_ancg)
-    new_data = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        if i == 1:
-            new_data.extend(compressed)
-        else:
-            new_data.extend(cur[o:o + s])
-    for i, (o, s) in enumerate(entries):
-        new_size = len(compressed) if i == 1 else s
-        write_chunk_entry(arm9, 0x0207EAC8, i, new_offsets[i], new_size)
-    rom.setFileByName(fname, bytes(new_data))
+    new_data = rebuild_r00(rom, arm9, fname, 0x0207EAC8, entries, cur,
+                           {1: compressed})
     print(f"  note_chr PAGE label (t88-97): {len(cur):,} -> "
           f"{len(new_data):,} bytes")
 
@@ -1725,20 +1619,8 @@ def patch_notechr_bios(rom, arm9, orig_rom):
         print(f"  note_chr ch{ci}: {name} ({len(traw)//64} -> "
               f"{len(new_tiles)} tiles)")
 
-    new_data = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        if i in new_chunks:
-            new_data.extend(new_chunks[i])
-        else:
-            new_data.extend(cur[o:o + s])
-    for i, (o, s) in enumerate(entries):
-        new_size = len(new_chunks[i]) if i in new_chunks else s
-        write_chunk_entry(arm9, 0x0207EAC8, i, new_offsets[i], new_size)
-    rom.setFileByName(fname, bytes(new_data))
+    new_data = rebuild_r00(rom, arm9, fname, 0x0207EAC8, entries, cur,
+                           new_chunks)
     print(f"  note_chr.R00: {len(cur):,} -> {len(new_data):,} bytes")
 
 
@@ -2011,20 +1893,8 @@ def patch_snbg_photoshoot(rom, arm9, orig_rom):
     out += tail
     out[8:12] = struct.pack("<I", new_sec_m // 4)
     comp = compress_with_header(bytes(out))
-    new_data = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        if i == 66:
-            new_data.extend(comp)
-        else:
-            new_data.extend(cur[o:o + s])
-    for i, (o, s) in enumerate(entries):
-        new_size = len(comp) if i == 66 else s
-        write_chunk_entry(arm9, SNBG_TABLE, i, new_offsets[i], new_size)
-    rom.setFileByName(fname, bytes(new_data))
+    new_data = rebuild_r00(rom, arm9, fname, SNBG_TABLE, entries, cur,
+                           {66: comp})
     print(f"  sn_bg.R00: {len(cur):,} -> {len(new_data):,} bytes "
           f"({len(traw)//64} -> {len(new_tiles)} tiles)")
 
@@ -2126,21 +1996,8 @@ def patch_shared_ok_button(rom, arm9, orig_rom):
         new_ancg = ancg_header + bytes(tile_bytes)
         compressed = compress_with_header(new_ancg)
 
-        new_data = bytearray()
-        new_offsets = {}
-        for i, (o, s) in enumerate(entries):
-            while len(new_data) % 4:
-                new_data.append(0)
-            new_offsets[i] = len(new_data)
-            if i == chunk_idx:
-                new_data.extend(compressed)
-            else:
-                new_data.extend(cur_data[o:o + s])
-        for i, (o, s) in enumerate(entries):
-            new_size = len(compressed) if i == chunk_idx else s
-            write_chunk_entry(arm9, table_addr, i, new_offsets[i], new_size)
-
-        rom.setFileByName(fname, bytes(new_data))
+        new_data = rebuild_r00(rom, arm9, fname, table_addr, entries,
+                               cur_data, {chunk_idx: compressed})
         print(f"  shared OK: {fname}[{chunk_idx}]: "
               f"{len(cur_data):,} -> {len(new_data):,} bytes")
 
@@ -2231,20 +2088,8 @@ def patch_schedule_tall_buttons(rom, arm9, orig_rom):
 
     new_ancg = ancg_header + bytes(tile_bytes)
     compressed = compress_with_header(new_ancg)
-    new_data = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        if i == chunk_idx:
-            new_data.extend(compressed)
-        else:
-            new_data.extend(cur_data[o:o + s])
-    for i, (o, s) in enumerate(entries):
-        new_size = len(compressed) if i == chunk_idx else s
-        write_chunk_entry(arm9, table_addr, i, new_offsets[i], new_size)
-    rom.setFileByName(fname, bytes(new_data))
+    new_data = rebuild_r00(rom, arm9, fname, table_addr, entries, cur_data,
+                           {chunk_idx: compressed})
     print(f"  schedule tall buttons: Back/Quit/OK in {fname}[{chunk_idx}]: "
           f"{len(cur_data):,} -> {len(new_data):,} bytes")
 
@@ -2268,21 +2113,8 @@ def patch_scene_a_buttons(rom, arm9, orig_rom):
         new_ancg = ancg_header + bytes(tile_bytes)
         compressed = compress_with_header(new_ancg)
 
-        new_data = bytearray()
-        new_offsets = {}
-        for i, (o, s) in enumerate(entries):
-            while len(new_data) % 4:
-                new_data.append(0)
-            new_offsets[i] = len(new_data)
-            if i == chunk_idx:
-                new_data.extend(compressed)
-            else:
-                new_data.extend(cur_data[o:o + s])
-        for i, (o, s) in enumerate(entries):
-            new_size = len(compressed) if i == chunk_idx else s
-            write_chunk_entry(arm9, table_addr, i, new_offsets[i], new_size)
-
-        rom.setFileByName(fname, bytes(new_data))
+        new_data = rebuild_r00(rom, arm9, fname, table_addr, entries,
+                               cur_data, {chunk_idx: compressed})
         print(f"  A-button '{text}': {fname}[{chunk_idx}]: "
               f"{len(cur_data):,} -> {len(new_data):,} bytes")
 
@@ -2381,21 +2213,8 @@ def patch_map_L_overlay(rom, arm9, orig_rom):
     new_ancg = ancg_header + bytes(tile_bytes)
     compressed = compress_with_header(new_ancg)
 
-    new_data = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        if i == MAP_L_OVERLAY_CHUNK:
-            new_data.extend(compressed)
-        else:
-            new_data.extend(cur_data[o:o + s])
-    for i, (o, s) in enumerate(entries):
-        new_size = len(compressed) if i == MAP_L_OVERLAY_CHUNK else s
-        write_chunk_entry(arm9, MAP_TABLE, i, new_offsets[i], new_size)
-
-    rom.setFileByName("bmp/map.R00", bytes(new_data))
+    new_data = rebuild_r00(rom, arm9, "bmp/map.R00", MAP_TABLE, entries,
+                           cur_data, {MAP_L_OVERLAY_CHUNK: compressed})
     print(f"  map L overlay: {text}  ({len(cur_data):,} -> {len(new_data):,} bytes)")
 
 
@@ -2698,21 +2517,8 @@ def patch_map_ui_buttons(rom, arm9, orig_rom):
     new_ancg = ancg_header + bytes(tile_bytes)
     compressed = compress_with_header(new_ancg)
 
-    new_data = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        if i == MAP_UI_CHUNK:
-            new_data.extend(compressed)
-        else:
-            new_data.extend(cur_data[o:o + s])
-    for i, (o, s) in enumerate(entries):
-        new_size = len(compressed) if i == MAP_UI_CHUNK else s
-        write_chunk_entry(arm9, MAP_TABLE, i, new_offsets[i], new_size)
-
-    rom.setFileByName("bmp/map.R00", bytes(new_data))
+    new_data = rebuild_r00(rom, arm9, "bmp/map.R00", MAP_TABLE, entries,
+                           cur_data, {MAP_UI_CHUNK: compressed})
     print(f"  map UI buttons: Back + Move  ({len(cur_data):,} -> {len(new_data):,} bytes)")
 
 
@@ -3014,21 +2820,8 @@ def patch_yesno_dialog(rom, arm9, orig_rom):
         compressed_chunks[dialog_chunk] = compress_with_header(new_ancg)
 
     # ── Rebuild st3.R00 with ALL patched dialog chunks ──
-    new_data = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        if i in compressed_chunks:
-            new_data.extend(compressed_chunks[i])
-        else:
-            new_data.extend(cur_data[o:o + s])
-    for i, (o, s) in enumerate(entries):
-        new_size = len(compressed_chunks[i]) if i in compressed_chunks else s
-        write_chunk_entry(arm9, ST3_TABLE, i, new_offsets[i], new_size)
-
-    rom.setFileByName("bmp/st3.R00", bytes(new_data))
+    new_data = rebuild_r00(rom, arm9, "bmp/st3.R00", ST3_TABLE, entries,
+                           cur_data, compressed_chunks)
     patched = ", ".join(str(c) for c in sorted(compressed_chunks))
     print(f"  yes/no dialogs: chunks {patched} patched ({len(cur_data):,} -> {len(new_data):,} bytes)")
 
@@ -3167,21 +2960,8 @@ def patch_char_confirm_buttons(rom, arm9, orig_rom):
     new_ancg = ancg_header + bytes(tile_bytes)
     compressed = compress_with_header(new_ancg)
 
-    new_data = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        if i == CHAR_CONFIRM_CHUNK:
-            new_data.extend(compressed)
-        else:
-            new_data.extend(cur_data[o:o + s])
-    for i, (o, s) in enumerate(entries):
-        new_size = len(compressed) if i == CHAR_CONFIRM_CHUNK else s
-        write_chunk_entry(arm9, ST3_TABLE, i, new_offsets[i], new_size)
-
-    rom.setFileByName("bmp/st3.R00", bytes(new_data))
+    new_data = rebuild_r00(rom, arm9, "bmp/st3.R00", ST3_TABLE, entries,
+                           cur_data, {CHAR_CONFIRM_CHUNK: compressed})
     print(f"  char confirm buttons: chunk 4 patched ({len(cur_data):,} -> {len(new_data):,} bytes)")
 
 
@@ -3305,21 +3085,8 @@ def patch_option_buttons(rom, arm9, orig_rom):
 
     # Reassemble chunk + repack file (chunk 1 size unchanged → table edits trivial).
     new_chunk = header + bytes(tile_bytes)
-    new_data = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        if i == OPTION_BUTTON_CHUNK:
-            new_data.extend(new_chunk)
-        else:
-            new_data.extend(cur_data[o:o + s])
-    for i, (o, s) in enumerate(entries):
-        new_size = len(new_chunk) if i == OPTION_BUTTON_CHUNK else s
-        write_chunk_entry(arm9, OPTION_TABLE, i, new_offsets[i], new_size)
-
-    rom.setFileByName("bmp/option.R00", bytes(new_data))
+    new_data = rebuild_r00(rom, arm9, "bmp/option.R00", OPTION_TABLE, entries,
+                           cur_data, {OPTION_BUTTON_CHUNK: new_chunk})
     print(f"  option buttons: Cancel + Save  ({len(cur_data):,} -> {len(new_data):,} bytes)")
 
 
@@ -3513,22 +3280,8 @@ def patch_st3_sysmenu(rom, arm9, orig_rom):
     new_ancg = ancg_header + bytes(tile_bytes)
     compressed = compress_with_header(new_ancg)
 
-    new_data = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        if i == 7:
-            new_data.extend(compressed)
-        else:
-            new_data.extend(orig_data[o:o + s])
-
-    for i, (o, s) in enumerate(entries):
-        new_size = len(compressed) if i == 7 else s
-        write_chunk_entry(arm9, ST3_TABLE, i, new_offsets[i], new_size)
-
-    rom.setFileByName("bmp/st3.R00", bytes(new_data))
+    new_data = rebuild_r00(rom, arm9, "bmp/st3.R00", ST3_TABLE, entries,
+                           orig_data, {7: compressed})
     print(f"  st3.R00: {len(orig_data):,} -> {len(new_data):,} bytes")
 
 
@@ -3639,17 +3392,8 @@ def patch_schedule(rom, arm9, orig_rom):
                                 tx0, tx1, ty0, ty1, sample_xs, cx=cx, cy=cy)
         print(f"  schedule calendar button: {text} (tiles {starts})")
     compressed = compress_with_header(ancg[:8] + bytes(tile_bytes))
-    new_data = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        new_data.extend(compressed if i == 4 else cur_data[o:o + s])
-    for i, (o, s) in enumerate(entries):
-        write_chunk_entry(arm9, SCHEDULE_TABLE, i, new_offsets[i],
-                          len(compressed) if i == 4 else s)
-    rom.setFileByName("bmp/schedule.R00", bytes(new_data))
+    new_data = rebuild_r00(rom, arm9, "bmp/schedule.R00", SCHEDULE_TABLE,
+                           entries, cur_data, {4: compressed})
     print(f"  bmp/schedule.R00: {len(cur_data):,} -> {len(new_data):,} bytes")
 
 
@@ -3687,17 +3431,8 @@ def patch_market(rom, arm9, orig_rom):
     print("  market chunk[4]: Back + Open Shop (8+4+1 pills, OAM-verified)")
     compressed = compress_with_header(ancg[:8] + bytes(tile_bytes))
 
-    new_data = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        new_data.extend(compressed if i == 4 else orig_data[o:o + s])
-    for i, (o, s) in enumerate(entries):
-        write_chunk_entry(arm9, MARKET_TABLE, i, new_offsets[i],
-                          len(compressed) if i == 4 else s)
-    rom.setFileByName("bmp/market.R00", bytes(new_data))
+    new_data = rebuild_r00(rom, arm9, "bmp/market.R00", MARKET_TABLE,
+                           entries, orig_data, {4: compressed})
     print(f"  bmp/market.R00: {len(orig_data):,} -> {len(new_data):,} bytes")
 
 
@@ -3917,17 +3652,8 @@ def patch_mg0_announce(rom, arm9, orig_rom):
         new_tiles = _render_mg0_card(bytearray(dec[8:]), text)
         modified[ci] = compress_with_header(dec[:8] + bytes(new_tiles))
         print(f"  mg0 card chunk[{ci}]: {text}")
-    new_data = bytearray()
-    new_off = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_off[i] = len(new_data)
-        new_data.extend(modified[i] if i in modified else orig_data[o:o + s])
-    for i, (o, s) in enumerate(entries):
-        write_chunk_entry(arm9, 0x02064DA4, i, new_off[i],
-                          len(modified[i]) if i in modified else s)
-    rom.setFileByName("bmp/mg0.R00", bytes(new_data))
+    rebuild_r00(rom, arm9, "bmp/mg0.R00", 0x02064DA4, entries, orig_data,
+                modified)
 
 
 MG_SEL_TABLE = 0x02079d94
@@ -4199,22 +3925,8 @@ def patch_title_back_button(rom, arm9, orig_rom):
     new_ancg = ancg_header + bytes(tile_bytes)
     compressed = compress_with_header(new_ancg)
 
-    new_data = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        if i == 2:
-            new_data.extend(compressed)
-        else:
-            new_data.extend(cur_data[o:o + s])
-
-    for i, (o, s) in enumerate(entries):
-        new_size = len(compressed) if i == 2 else s
-        write_chunk_entry(arm9, TITLE_TABLE, i, new_offsets[i], new_size)
-
-    rom.setFileByName("bmp/title.R00", bytes(new_data))
+    rebuild_r00(rom, arm9, "bmp/title.R00", TITLE_TABLE, entries, cur_data,
+                {2: compressed})
 
 
 SOUND_TABLE = 0x02079F74
@@ -4247,22 +3959,8 @@ def patch_sound_back_button(rom, arm9, orig_rom):
     new_ancg = ancg_header + bytes(tile_bytes)
     compressed = compress_with_header(new_ancg)
 
-    new_data = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        if i == 4:
-            new_data.extend(compressed)
-        else:
-            new_data.extend(cur_data[o:o + s])
-
-    for i, (o, s) in enumerate(entries):
-        new_size = len(compressed) if i == 4 else s
-        write_chunk_entry(arm9, SOUND_TABLE, i, new_offsets[i], new_size)
-
-    rom.setFileByName("bmp/sound.R00", bytes(new_data))
+    rebuild_r00(rom, arm9, "bmp/sound.R00", SOUND_TABLE, entries, cur_data,
+                {4: compressed})
 
 
 def patch_mg_sel(rom, arm9, orig_rom):
@@ -4503,20 +4201,8 @@ def patch_mg0_sevens_buttons(rom, arm9, orig_rom):
 
     new_ancg = ancg_header + bytes(tile_bytes)
     compressed = compress_with_header(new_ancg)
-    new_data = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        if i == MG0_SEVENS_CHUNK:
-            new_data.extend(compressed)
-        else:
-            new_data.extend(cur_data[o:o + s])
-    for i, (o, s) in enumerate(entries):
-        new_size = len(compressed) if i == MG0_SEVENS_CHUNK else s
-        write_chunk_entry(arm9, MG0_TABLE, i, new_offsets[i], new_size)
-    rom.setFileByName(fname, bytes(new_data))
+    new_data = rebuild_r00(rom, arm9, fname, MG0_TABLE, entries, cur_data,
+                           {MG0_SEVENS_CHUNK: compressed})
     print(f"  mg0 sevens buttons: Pass/OK/Continue/Quit in "
           f"{fname}[{MG0_SEVENS_CHUNK}]: "
           f"{len(cur_data):,} -> {len(new_data):,} bytes")
@@ -4698,26 +4384,9 @@ def patch_st0(rom, arm9, orig_rom):
         new_chunks[idx] = compress_with_header(new_ancg)
         print(f"  st0 [{idx:2d}]: {text}")
 
-    # Rebuild st0.R00 with all chunks
-    new_st0 = bytearray()
-    new_offsets = {}
-    for i in range(26):
-        while len(new_st0) % 4:
-            new_st0.append(0)
-        new_offsets[i] = len(new_st0)
-        o, s = entries[i]
-        if i in new_chunks:
-            new_st0.extend(new_chunks[i])
-        else:
-            new_st0.extend(orig_st0[o : o + s])
-
-    # Update ARM9 chunk table
-    for i in range(26):
-        o, s = entries[i]
-        new_size = len(new_chunks[i]) if i in new_chunks else s
-        write_chunk_entry(arm9, ST0_TABLE, i, new_offsets[i], new_size)
-
-    rom.setFileByName("bmp/st0.R00", bytes(new_st0))
+    # Rebuild st0.R00 with all chunks + update the ARM9 chunk table
+    new_st0 = rebuild_r00(rom, arm9, "bmp/st0.R00", ST0_TABLE, entries,
+                          orig_st0, new_chunks)
     print(f"  st0.R00: {len(orig_st0)} -> {len(new_st0)} bytes")
 
 
@@ -4792,25 +4461,8 @@ def patch_fashion_lr_clear(rom, arm9, orig_rom):
     new_dec = header + bytes(tile_bytes)
     compressed = compress_with_header(new_dec)
 
-    cur_data = bytearray(rom.getFileByName("bmp/osyare.R00"))
-    new_data = bytearray()
-    new_offsets = {}
-    for i in range(OSYARE_ENTRIES):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        o, s = entries[i]
-        if i == 0:
-            new_data.extend(compressed)
-        else:
-            new_data.extend(orig_data[o:o + s])
-
-    for i in range(OSYARE_ENTRIES):
-        o, s = entries[i]
-        new_size = len(compressed) if i == 0 else s
-        write_chunk_entry(arm9, OSYARE_TABLE, i, new_offsets[i], new_size)
-
-    rom.setFileByName("bmp/osyare.R00", bytes(new_data))
+    rebuild_r00(rom, arm9, "bmp/osyare.R00", OSYARE_TABLE, entries,
+                orig_data, {0: compressed})
     print(f"  fashion L/R clear: {cleared} text tiles cleared in chunk 0")
 
 
@@ -5613,20 +5265,8 @@ def patch_mg_rslt_buttons(rom, arm9, orig_rom):
             new_tiles = _render_mg_rslt_effect(bytearray(decc[8:]), row["english"])
             replace[ci] = compress_with_header(decc[:8] + bytes(new_tiles))
 
-    new_data = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        if i in replace:
-            new_data.extend(replace[i])
-        else:
-            new_data.extend(cur_data[o:o + s])
-    for i, (o, s) in enumerate(entries):
-        new_size = len(replace[i]) if i in replace else s
-        write_chunk_entry(arm9, MG_RSLT_TABLE, i, new_offsets[i], new_size)
-    rom.setFileByName("bmp/mg_rslt.R00", bytes(new_data))
+    rebuild_r00(rom, arm9, "bmp/mg_rslt.R00", MG_RSLT_TABLE, entries,
+                cur_data, replace)
     print("  mg_rslt: chunks0/2/4 title cards (SUCCESS/GAME OVER/TIME'S UP) "
           "+ chunk6 Continue/Quit + chunks9-18 arrival banners "
           "+ chunks20-27 effect banners custom-rendered")
@@ -5770,16 +5410,7 @@ def patch_mg4_banners(rom, arm9, orig_rom):
         dec, _ = decode_lzss_blob(bytes(orig_data[o:o + s]))
         modified[ci] = compress_with_header(dec[:8] + _render_mg4_banner(bytearray(dec[8:]), text))
         print(f"  mg4 banner chunk[{ci}]: {text}")
-    new_data = bytearray(); new_off = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_off[i] = len(new_data)
-        new_data.extend(modified[i] if i in modified else orig_data[o:o + s])
-    for i, (o, s) in enumerate(entries):
-        write_chunk_entry(arm9, TBL, i, new_off[i],
-                          len(modified[i]) if i in modified else s)
-    rom.setFileByName("bmp/mg4.R00", bytes(new_data))
+    rebuild_r00(rom, arm9, "bmp/mg4.R00", TBL, entries, orig_data, modified)
 
 
 # endsel.R00 ending-choice cards (128t): 8x16 = 64x128 TALL card. Purple frame +
@@ -5954,20 +5585,9 @@ def patch_endsel_cards(rom, arm9, orig_rom):
         dec, _ = decode_lzss_blob(bytes(orig_data[o:o + s]))   # render from clean orig
         modified[ci] = compress_with_header(dec[:8] + _render_endsel_card(bytearray(dec[8:]), labels[u]))
         print(f"  endsel card chunk[{ci}] (u{u}): {labels[u]}")
-    new_data = bytearray(); new_off = {}
-    for i in range(N):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_off[i] = len(new_data)
-        if i in modified:
-            new_data.extend(modified[i])
-        else:                                                  # preserve current chunk
-            o, s = cur_entries[i]
-            new_data.extend(cur_data[o:o + s])
-    for i in range(N):
-        new_size = len(modified[i]) if i in modified else cur_entries[i][1]
-        write_chunk_entry(arm9, TBL, i, new_off[i], new_size)
-    rom.setFileByName("bmp/endsel.R00", bytes(new_data))
+    # unmodified chunks are preserved from the current file
+    rebuild_r00(rom, arm9, "bmp/endsel.R00", TBL, cur_entries, cur_data,
+                modified)
 
 
 # endsel.R00 ending NARRATION banners (256t = 256x64, 4 sprites side-by-side): a purple
@@ -6120,20 +5740,8 @@ def patch_endsel_narration(rom, arm9, orig_rom):
         if uidx in labels:
             modified[i] = compress_with_header(dec[:8] + _render_endsel_narration(bytearray(td), labels[uidx]))
             print(f"  endsel narration chunk[{i}] (u{uidx}): {labels[uidx][:40]}")
-    new_data = bytearray(); new_off = {}
-    for i in range(N):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_off[i] = len(new_data)
-        if i in modified:
-            new_data.extend(modified[i])
-        else:
-            o, s = cur_entries[i]
-            new_data.extend(cur_data[o:o + s])
-    for i in range(N):
-        new_size = len(modified[i]) if i in modified else cur_entries[i][1]
-        write_chunk_entry(arm9, TBL, i, new_off[i], new_size)
-    rom.setFileByName("bmp/endsel.R00", bytes(new_data))
+    rebuild_r00(rom, arm9, "bmp/endsel.R00", TBL, cur_entries, cur_data,
+                modified)
 
 
 def patch_osyare_fashion_lr(rom, arm9, orig_rom):
@@ -6161,21 +5769,8 @@ def patch_osyare_fashion_lr(rom, arm9, orig_rom):
     new_ancg = ancg_header + bytes(tile_bytes)
     compressed = compress_with_header(new_ancg)
 
-    new_data = bytearray()
-    new_offsets = {}
-    for i, (o, s) in enumerate(entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        if i == OSYARE_FASHION_LR_CHUNK:
-            new_data.extend(compressed)
-        else:
-            new_data.extend(cur_data[o:o + s])
-    for i, (o, s) in enumerate(entries):
-        new_size = len(compressed) if i == OSYARE_FASHION_LR_CHUNK else s
-        write_chunk_entry(arm9, OSYARE_TABLE, i, new_offsets[i], new_size)
-
-    rom.setFileByName("bmp/osyare.R00", bytes(new_data))
+    rebuild_r00(rom, arm9, "bmp/osyare.R00", OSYARE_TABLE, entries, cur_data,
+                {OSYARE_FASHION_LR_CHUNK: compressed})
 
 
 def patch_osyare(rom, arm9, orig_rom):
@@ -6395,24 +5990,8 @@ def patch_osyare(rom, arm9, orig_rom):
     new_ancg = ancg_header + bytes(tile_bytes)
     compressed = compress_with_header(new_ancg)
 
-    new_data = bytearray()
-    new_offsets = {}
-    for i in range(OSYARE_ENTRIES):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        o, s = entries[i]
-        if i == 4:
-            new_data.extend(compressed)
-        else:
-            new_data.extend(orig_data[o : o + s])
-
-    for i in range(OSYARE_ENTRIES):
-        o, s = entries[i]
-        new_size = len(compressed) if i == 4 else s
-        write_chunk_entry(arm9, OSYARE_TABLE, i, new_offsets[i], new_size)
-
-    rom.setFileByName("bmp/osyare.R00", bytes(new_data))
+    new_data = rebuild_r00(rom, arm9, "bmp/osyare.R00", OSYARE_TABLE, entries,
+                           orig_data, {4: compressed})
     print(f"  osyare.R00: {len(orig_data):,} -> {len(new_data):,} bytes")
 
 
@@ -6831,24 +6410,8 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
             print(f"  {filepath}  ... ({len(translations)} labels total)")
 
     # Rebuild file with ARM9 table update
-    new_data = bytearray()
-    new_offsets = {}
-    for i in range(num_entries):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        o, s = entries[i]
-        if i in new_chunks:
-            new_data.extend(new_chunks[i])
-        else:
-            new_data.extend(orig_data[o : o + s])
-
-    for i in range(num_entries):
-        o, s = entries[i]
-        new_size = len(new_chunks[i]) if i in new_chunks else s
-        write_chunk_entry(arm9, table_addr, i, new_offsets[i], new_size)
-
-    rom.setFileByName(filepath, bytes(new_data))
+    new_data = rebuild_r00(rom, arm9, filepath, table_addr, entries,
+                           orig_data, new_chunks)
     print(f"  {filepath}: {len(orig_data):,} -> {len(new_data):,} bytes")
 
 
@@ -7118,33 +6681,104 @@ def patch_scenario_chr(rom, arm9, orig_rom):
                 printed += 1
 
     # ── Single rebuild of scenario_chr.R00 ──
-    new_data = bytearray()
-    new_offsets = {}
-    for i in range(SCENARIO_CHR_ENTRIES):
-        while len(new_data) % 4:
-            new_data.append(0)
-        new_offsets[i] = len(new_data)
-        o, s = entries[i]
-        if i == 1:
-            new_data.extend(new_c1)
-        elif i in new_label_compressed:
-            new_data.extend(new_label_compressed[i])
-        else:
-            new_data.extend(orig_data[o : o + s])
-
-    for i in range(SCENARIO_CHR_ENTRIES):
-        o, s = entries[i]
-        if i == 1:
-            new_size = len(new_c1)
-        elif i in new_label_compressed:
-            new_size = len(new_label_compressed[i])
-        else:
-            new_size = s
-        write_chunk_entry(arm9, SCENARIO_CHR_TABLE, i,
-                          new_offsets[i], new_size)
-
-    rom.setFileByName("bmp/scenario_chr.R00", bytes(new_data))
+    new_data = rebuild_r00(rom, arm9, "bmp/scenario_chr.R00",
+                           SCENARIO_CHR_TABLE, entries, orig_data,
+                           {**new_label_compressed, 1: new_c1})
     print(f"  scenario_chr.R00: {len(orig_data):,} -> {len(new_data):,} bytes")
+
+
+# ── Idempotency: start every patched file from the original ROM ─────
+
+# Every R00 file step 7 rewrites -> its ARM9 chunk table (address, entries).
+R00_CHUNK_TABLES = {
+    "bmp/title.R00":        (TITLE_TABLE, 4),
+    "bmp/st0.R00":          (ST0_TABLE, 26),
+    "bmp/st1.R00":          (ST1_TABLE, 3),
+    "bmp/st2.R00":          (ST2_TABLE, 5),
+    "bmp/st3.R00":          (ST3_TABLE, ST3_ENTRIES),
+    "bmp/schedule.R00":     (SCHEDULE_TABLE, 6),
+    "bmp/market.R00":       (MARKET_TABLE, 6),
+    "bmp/mg_sel.R00":       (MG_SEL_TABLE, 3),
+    "bmp/item_list.R00":    (ITEM_LIST_TABLE, 230),
+    "bmp/osyare.R00":       (OSYARE_TABLE, OSYARE_ENTRIES),
+    "bmp/scenario_chr.R00": (SCENARIO_CHR_TABLE, SCENARIO_CHR_ENTRIES),
+    "bmp/loc_com.R00":      (LOC_COM_TABLE, 111),
+    "bmp/shop.R00":         (0x020810DC, 231),
+    "bmp/job.R00":          (0x02081E40, 123),
+    "bmp/note.R00":         (0x0207E99C, 25),
+    "bmp/note_chr.R00":     (0x0207EAC8, 12),
+    "bmp/sound.R00":        (SOUND_TABLE, 32),
+    "bmp/map.R00":          (MAP_TABLE, 48),
+    "bmp/mg0.R00":          (MG0_TABLE, 19),
+    "bmp/mg1.R00":          (MG1_TABLE, 606),
+    "bmp/mg3.R00":          (MG3_TABLE, 251),
+    "bmp/mg4.R00":          (0x020EB244, 110),
+    "bmp/endsel.R00":       (0x020EBB9C, 69),
+    "bmp/mg_rslt.R00":      (0x020EAB50, 37),
+    "bmp/option.R00":       (OPTION_TABLE, OPTION_R00_N_ENTRIES),
+    "bmp/album.R00":        (ALBUM_TABLE, 63),
+    "bmp/sn_bg.R00":        (SNBG_TABLE, 126),
+}
+
+# main() op name (the --skip key) -> the R00 files that op rewrites.
+PATCH_OP_FILES = {
+    "title": ["bmp/title.R00"],
+    "st1": ["bmp/st1.R00"],
+    "st2": ["bmp/st2.R00"],
+    "st2_tabs": ["bmp/st2.R00"],
+    "st2_prompts": ["bmp/st2.R00"],
+    "mg3_banners": ["bmp/mg3.R00"],
+    "mg1_text": ["bmp/mg1.R00"],
+    "st3_sysmenu": ["bmp/st3.R00"],
+    "schedule": ["bmp/schedule.R00"],
+    "market": ["bmp/market.R00"],
+    "mg_sel": ["bmp/mg_sel.R00"],
+    "item_list": [],                  # no-op; shared_back owns item_list.R00
+    "st0": ["bmp/st0.R00"],
+    "osyare": ["bmp/osyare.R00"],
+    "scenario_chr": ["bmp/scenario_chr.R00"],
+    "loc_com": ["bmp/loc_com.R00"],
+    "shop": ["bmp/shop.R00"],
+    "job": ["bmp/job.R00"],
+    "note": ["bmp/note.R00"],
+    "sound": ["bmp/sound.R00"],
+    "map": ["bmp/map.R00"],
+    "mg0_64": ["bmp/mg0.R00"],
+    "mg0_128": ["bmp/mg0.R00"],
+    "mg0_sevens": ["bmp/mg0.R00"],
+    "mg1": ["bmp/mg1.R00"],
+    "mg1_48": ["bmp/mg1.R00"],
+    "mg4_256": ["bmp/mg4.R00"],
+    "endsel_256": ["bmp/endsel.R00"],
+    "endsel_128": ["bmp/endsel.R00"],
+    "mg_rslt_96": ["bmp/mg_rslt.R00"],
+    "mg_rslt_128": ["bmp/mg_rslt.R00"],
+    "mg_rslt_buttons": ["bmp/mg_rslt.R00"],
+    "shared_back": [c[0] for c in SHARED_BACK_CHUNKS],
+    "notechr_page": ["bmp/note_chr.R00"],
+    "notechr_bios": ["bmp/note_chr.R00"],
+    "snbg_photoshoot": ["bmp/sn_bg.R00"],
+    "shared_ok": [c[0] for c in SHARED_OK_CHUNKS],
+    "scene_a_buttons": [c[0] for c in SCENE_A_BUTTONS],
+    "schedule_tall": ["bmp/job.R00"],
+    "map_ui_buttons": ["bmp/map.R00"],
+    "yesno_dialog": ["bmp/st3.R00"],
+    "char_confirm": ["bmp/st3.R00"],
+    "option_buttons": ["bmp/option.R00"],
+    "album": ["bmp/album.R00"],
+    "title_back": ["bmp/title.R00"],
+    "sound_back": ["bmp/sound.R00"],
+}
+
+
+def reset_r00_from_orig(rom, arm9, orig_rom, fname):
+    """Restore an R00 file and its ARM9 chunk-table entries from the
+    original ROM (the tables sit below the step-6 ARM9 insertion point, so
+    their addresses are the same in both)."""
+    table_addr, n = R00_CHUNK_TABLES[fname]
+    off = table_addr - BASE
+    rom.setFileByName(fname, bytes(orig_rom.getFileByName(fname)))
+    arm9[off:off + n * 8] = orig_rom.arm9[off:off + n * 8]
 
 
 # ── Main ────────────────────────────────────────────────────────────
@@ -7155,8 +6789,9 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     # --rom-in reads the text-engine ROM from README step 6; --rom-out
     # overwrites it in place, so the finished patch is simply
-    # roms/YNAJA4_00_patched.nds with no version suffix.  A fresh step 6
-    # regenerates a clean base first, so re-running composes on a clean ROM.
+    # roms/YNAJA4_00_patched.nds with no version suffix.  Re-running on that
+    # output is a no-op: every file a run patches is first reset to the
+    # original ROM's copy (see the reset below).
     parser.add_argument("--rom-in", default="roms/YNAJA4_00_patched.nds")
     parser.add_argument("--rom-out", default="roms/YNAJA4_00_patched.nds")
     parser.add_argument("--skip", nargs="*", default=[],
@@ -7192,6 +6827,18 @@ def main() -> int:
     rom = ndspy.rom.NintendoDSRom.fromFile(args.rom_in)
     arm9 = bytearray(rom.arm9)
     orig_rom = ndspy.rom.NintendoDSRom.fromFile("roms/YNAJA4_00.nds")
+
+    # Every R00 file an enabled op rewrites starts from the original ROM's
+    # copy + chunk table, so compose-on-current patchers (mg3_banners, the
+    # shared Back/OK passes, notechr/snbg/option/album, ...) never stack on a
+    # previous run's output and running step 7 on its own output is
+    # byte-identical.  Files whose ops are all skipped pass through from
+    # --rom-in untouched.
+    fresh = sorted({f for op, files in PATCH_OP_FILES.items()
+                    if op not in skip for f in files})
+    input_files = list(rom.files)
+    for fname in fresh:
+        reset_r00_from_orig(rom, arm9, orig_rom, fname)
 
     if "title" not in skip:
         print("Patching title.R00 (title screen menu)...")
@@ -7464,6 +7111,16 @@ def main() -> int:
                 start = pos + 1
         if n_replaced:
             print(f"\nARM9 label replacements: {n_replaced} occurrences patched")
+
+    # Guard the reset above: a file patched without being reset would compose
+    # on --rom-in again and break idempotency.
+    unreset = sorted(rom.filenames.filenameOf(i)
+                     for i, (a, b) in enumerate(zip(input_files, rom.files))
+                     if a is not b and a != b
+                     and rom.filenames.filenameOf(i) not in fresh)
+    if unreset:
+        raise RuntimeError(f"patched without a from-orig reset: {unreset}; "
+                           "add the op to PATCH_OP_FILES")
 
     rom.arm9 = bytes(arm9)
     rb = rom.save()
