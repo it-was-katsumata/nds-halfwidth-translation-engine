@@ -29,7 +29,8 @@ pages 0x90/0x91) — no VWF injection or font modification is needed.
 The patch uses a **"JP control flow, EN text bank"** architecture: four
 runtime ARM9 hooks redirect text rendering to a packed English text bank
 via binary-search remap, while the original Japanese bytecode handles all
-control flow unchanged. Category B pointer patches cover compositor-rendered
+control flow unchanged; a fifth hook prints the player's name in half-width
+letters. Category B pointer patches cover compositor-rendered
 text (schedule grid, calendar events, job data). Real-hardware compatible.
 
 For technical details see:
@@ -154,7 +155,18 @@ python src/build_boot_hook.py
 ```
 
 **Input:** `translation_data/script_en.bin`, `script_msg_remap.bin`
-**Output:** `translation_data/boot_hook.bin`
+**Output:** `translation_data/boot_hook.bin`, plus the 4-byte `B hook` words
+(`*_replacement.bin`) that step 6 plants
+
+**Hook 5: half-width player name** (`0x023C0E00`). The player types their
+name in full-width letters (page `0x93`), which would print double-width in
+English text ("K a n a"). Hook 5 replaces the name copy loop in
+`Translate_Script_To_TileIndices`' CMD 01 handler (`B` planted at
+`0x02029DC8`) and writes full-width `A`-`Z` / `a`-`z` as the half-width
+page `0x90` cells; everything else is copied as before (NUL / 16-byte limit,
+pairs never split). Test offline with `python src/test_name_hook.py`
+(needs `keystone-engine` and `unicorn`). The speaker name tag above the
+dialog box uses a different renderer and is not covered.
 
 ### Step 6: Patch ROM
 

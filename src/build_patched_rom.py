@@ -66,6 +66,7 @@ REMAP_BIN       = ROOT / "translation_data" / "script_msg_remap.bin"
 HOOK_BIN        = ROOT / "translation_data" / "boot_hook.bin"
 PTR_PATCHES_BIN = ROOT / "translation_data" / "ptr_table_patches.bin"
 SL_REPLACE_BIN  = ROOT / "translation_data" / "script_launch_replacement.bin"
+NC_REPLACE_BIN  = ROOT / "translation_data" / "name_copy_replacement.bin"
 PATCHED_ROM     = ROOT / "roms" / "YNAJA4_00_patched.nds"
 
 # ARM9 layout — original
@@ -99,6 +100,12 @@ TEXT_RENDER_HOOK_ADDR   = 0x023C0800     # must match build_boot_hook.py
 CARD_GAME_FN            = 0x02022688
 CARD_GAME_FIRST_WORD    = 0xE92D4008     # `push {r3, lr}`
 CARD_GAME_HOOK_ADDR     = 0x023C0C00     # must match build_boot_hook.py
+
+# Player-name copy loop in Translate_Script_To_TileIndices' CMD 01 handler.
+# Its first word is replaced with `B` to Hook 5 (half-width player name).
+NAME_COPY_SITE          = 0x02029DC8
+NAME_COPY_ORIG_WORD     = 0xE3A02000     # `mov r2, #0`
+NAME_COPY_HOOK_ADDR     = 0x023C0E00     # must match build_boot_hook.py
 
 SCRIPT_DIR  = "sou"
 
@@ -138,6 +145,8 @@ def main() -> int:
             print(f"ERROR: {f} not found"); return 1
     if not SL_REPLACE_BIN.is_file():
         print(f"ERROR: {SL_REPLACE_BIN} not found - run build_boot_hook.py"); return 1
+    if not NC_REPLACE_BIN.is_file():
+        print(f"ERROR: {NC_REPLACE_BIN} not found - run build_boot_hook.py"); return 1
 
     print(f"Loading {args.rom} ...")
     rom = ndspy.rom.NintendoDSRom.fromFile(str(args.rom))
@@ -158,6 +167,12 @@ def main() -> int:
     print(f"Hook stub:   {len(hook_blob):>9,} bytes")
     print(f"Script blob: {len(script_blob):>9,} bytes")
     print(f"Remap table: {len(remap_blob):>9,} bytes")
+    # Hook 5 is the last stub in the blob; an older boot_hook.bin stops
+    # before it and the planted branch would jump into zeros.
+    if HOOK_DEST_RAM + len(hook_blob) <= NAME_COPY_HOOK_ADDR:
+        print(f"ERROR: {args.hook_bin} ends at 0x{HOOK_DEST_RAM+len(hook_blob):08x}, "
+              f"before Hook 5 at 0x{NAME_COPY_HOOK_ADDR:08x} - rerun build_boot_hook.py")
+        return 1
 
     # ── 1. Verify the autoload table is where we expect ──
     table_off = AUTOLOAD_TABLE_ADDR - ARM9_RAM_BASE
@@ -272,6 +287,27 @@ def main() -> int:
     struct.pack_into("<I", arm9, cg_off, branch_cg)
     print(f"  [5c] FUN_02022688[0] (ARM9+0x{cg_off:x}) "
           f"0x{cur_cg:08x} -> 0x{branch_cg:08x}  (B 0x{CARD_GAME_HOOK_ADDR:08x})")
+
+    # ── 5d. Patch the CMD 01 name copy loop (0x02029DC8) with B to hook 5 ──
+    nc_off = NAME_COPY_SITE - ARM9_RAM_BASE
+    cur_nc = struct.unpack_from("<I", arm9, nc_off)[0]
+    if cur_nc != NAME_COPY_ORIG_WORD:
+        print(f"ERROR: name copy loop 0x{NAME_COPY_SITE:08x} = 0x{cur_nc:08x}, "
+              f"expected 0x{NAME_COPY_ORIG_WORD:08x}")
+        return 1
+    pc_after_nc = NAME_COPY_SITE + 8
+    rel_nc = (NAME_COPY_HOOK_ADDR - pc_after_nc) >> 2
+    if rel_nc < -(1 << 23) or rel_nc >= (1 << 23):
+        print(f"ERROR: name copy hook too far for B (rel={rel_nc:+})"); return 1
+    branch_nc = 0xEA000000 | (rel_nc & 0x00FFFFFF)
+    built_nc = struct.unpack("<I", NC_REPLACE_BIN.read_bytes()[:4])[0]
+    if built_nc != branch_nc:
+        print(f"ERROR: {NC_REPLACE_BIN} holds 0x{built_nc:08x}, expected 0x{branch_nc:08x} "
+              f"- NAME_COPY_HOOK_ADDR differs from build_boot_hook.py")
+        return 1
+    struct.pack_into("<I", arm9, nc_off, branch_nc)
+    print(f"  [5d] Name copy loop (ARM9+0x{nc_off:x}) "
+          f"0x{cur_nc:08x} -> 0x{branch_nc:08x}  (B 0x{NAME_COPY_HOOK_ADDR:08x})")
 
     # ── 5b. Apply Category B pointer table patches ──
     if PTR_PATCHES_BIN.is_file():

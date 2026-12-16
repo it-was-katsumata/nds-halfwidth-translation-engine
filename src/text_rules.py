@@ -160,11 +160,12 @@ PLACEHOLDER_CMDS: dict[str, frozenset[int]] = {
 }
 
 # Columns a placeholder's value takes when rendered, for line wrapping.
-# [NAME] is usually the player's name, typed in full-width letters (2 columns
-# each, up to 5 letters); character names are shorter. Job names bound through
-# CMD 05 can be longer than this.
+# [NAME] is usually the player's name. It is typed in full-width letters, but
+# Hook 5 (build_boot_hook.py) prints it with the half-width cells, so it takes
+# at most 8 columns (the game copies at most 16 bytes = 8 letters); character
+# names are shorter. Job names bound through CMD 05 can be longer than this.
 PLACEHOLDER_WIDTH: dict[str, int] = {
-    "[NAME]": 10, "[STR]": 10,
+    "[NAME]": 8, "[STR]": 8,
     "[MONEY]": 6, "[PRICE]": 6, "[INCOME]": 6, "[PAYMENT]": 6, "[COST]": 6,
     "[TIME]": 3, "[DAYS]": 3, "[COUNT]": 3, "[HOUR]": 3, "[MIN]": 3, "[VAL]": 3,
 }

@@ -3,6 +3,8 @@
 Validates:
   - The boot-hook stub is installed at ARM9+0x73AC4 and matches boot_hook.bin
   - Script_Launch[0] is the expected `B hook` instruction
+  - Hooks 2-5 are planted (Hook 5: B at the CMD 01 name copy loop 0x02029DC8)
+    and Hook 5's bytes sit at 0x023C0E00 in the hook blob
   - /sou/script_en.bin and /sou/script_remap.bin both reachable in the FNT
   - Their contents match the local files (mod 4-byte padding)
   - The hook's literal pool embeds the expected addresses + sizes
@@ -211,6 +213,32 @@ def main() -> int:
     chk(f"FUN_02022688[0] = B 0x{CARD_GAME_HOOK_ADDR:08x}",
         cg_word == expected_cg,
         f"got 0x{cg_word:08x}, expected 0x{expected_cg:08x}")
+
+    # 5d. CMD 01 name copy loop (0x02029DC8) must branch to hook 5, and hook 5
+    # must be present at its offset in the hook blob.
+    NAME_COPY_SITE = 0x02029DC8
+    NAME_COPY_HOOK_ADDR = 0x023C0E00
+    nc_off = NAME_COPY_SITE - ARM9_RAM_BASE
+    nc_word = struct.unpack_from("<I", arm9, nc_off)[0]
+    rel_nc = (NAME_COPY_HOOK_ADDR - (NAME_COPY_SITE + 8)) >> 2
+    expected_nc = 0xEA000000 | (rel_nc & 0x00FFFFFF)
+    chk(f"Name copy loop 0x{NAME_COPY_SITE:08x} = B 0x{NAME_COPY_HOOK_ADDR:08x}",
+        nc_word == expected_nc,
+        f"got 0x{nc_word:08x}, expected 0x{expected_nc:08x}")
+    nc_blob_off = NAME_COPY_HOOK_ADDR - HOOK_RAM_ADDR
+    chk(f"Hook 5 fits inside the 3rd autoload entry (size 0x{e_size:x})",
+        e_size > nc_blob_off, f"hook 5 starts at blob +0x{nc_blob_off:x}")
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from build_boot_hook import assemble_name_copy_hook
+        hook5 = assemble_name_copy_hook()
+    except ImportError as e:   # keystone missing
+        chk("Hook 5 bytes present in ROM hook blob", False, f"cannot assemble: {e}")
+    else:
+        rom_hook5 = bytes(arm9[hook_init_off + nc_blob_off:
+                               hook_init_off + nc_blob_off + len(hook5)])
+        chk(f"Hook 5 bytes present at 0x{NAME_COPY_HOOK_ADDR:08x} ({len(hook5)} bytes)",
+            rom_hook5 == hook5)
 
     # 6. NDS header CRC
     raw = args.rom.read_bytes()

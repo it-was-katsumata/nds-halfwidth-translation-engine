@@ -20,6 +20,8 @@ Output
 - translation_data/boot_hook.bin                -- assembled hook bytes
 - translation_data/script_launch_replacement.bin -- 4-byte `B hook` to overwrite
                                              Script_Launch's first word
+- translation_data/name_copy_replacement.bin    -- 4-byte `B hook 5` for the
+                                             CMD 01 name copy loop (0x02029DC8)
 """
 from __future__ import annotations
 
@@ -114,6 +116,20 @@ CARD_GAME_FN            = 0x02022688
 CARD_GAME_NEXT          = 0x0202268C     # +4
 CARD_GAME_FIRST_INSTR   = 0xE92D4008     # push {r3, lr}
 CARD_GAME_HOOK_ADDR     = 0x023C0C00
+
+# Hook 5: player-name copy loop inside Translate_Script_To_TileIndices' CMD 01
+# handler. The loop copies the NUL-terminated name buffer (r1) to the output
+# stream (r7), at most 16 bytes. Every branch into it targets 0x02029DC8
+# (`mov r2, #0`), so that one word is replaced with `B NAME_COPY_HOOK_ADDR`.
+# The hook rewrites full-width Latin letters (page 0x93) to the half-width
+# ASCII cells on page 0x90 and returns to 0x02029DF0 (`strb r5, [r7], #1`).
+NAME_COPY_SITE          = 0x02029DC8
+NAME_COPY_ORIG_WORD     = 0xE3A02000     # mov r2, #0
+NAME_COPY_RETURN        = 0x02029DF0
+NAME_COPY_HOOK_ADDR     = 0x023C0E00
+# Everything in boot_hook.bin is copied to 0x023C0000 by the autoload entry,
+# so the blob must end below the trace buffer.
+HOOK_BLOB_LIMIT         = TRACE_BASE
 
 
 HOOK_TEMPLATE = """
@@ -559,6 +575,77 @@ bx      r12
 """
 
 
+# Hook 5. Entered by `B` from 0x02029DC8 with r1 = source name buffer,
+# r7 = output write pointer, r5 = current page byte (re-emitted at the return
+# address, never touched here). r0-r3 and r12 are dead after the original
+# loop; r4, r6, r8-r11, sp and lr are left alone.
+#
+# The original loop copies bytes until NUL, at most 16. This one does the same
+# but walks the text in pairs: a page byte (0x90..0x9F) and its cell are copied
+# together and count as 2 of the 16 bytes. A pair that does not fit in the
+# remaining room ends the copy (never splits a pair). Pairs 0x93 0x3B..0x54
+# (full-width A-Z) become 0x90 0x41..0x5A and 0x93 0x55..0x6E (full-width a-z)
+# become 0x90 0x61..0x7A. Every other byte is copied unchanged. A page byte
+# directly followed by NUL is copied on its own, as the original would.
+NAME_COPY_HOOK_TEMPLATE = """
+mov     r2, #0                      @ bytes written
+nc_loop:
+cmp     r2, #0x10
+bge     nc_done
+ldrb    r0, [r1]
+cmp     r0, #0
+beq     nc_done
+sub     r12, r0, #0x90
+cmp     r12, #0x10                  @ page byte 0x90..0x9F?
+bhs     nc_single
+ldrb    r3, [r1, #1]
+cmp     r3, #0
+beq     nc_single                   @ page byte right before NUL: copy it alone
+cmp     r2, #0x0F
+bge     nc_done                     @ only 1 byte of room left: never split a pair
+cmp     r0, #0x93
+bne     nc_pair
+sub     r12, r3, #0x3B
+cmp     r12, #0x1A                  @ full-width A..Z (0x3B..0x54)?
+movlo   r0, #0x90
+addlo   r3, r3, #0x06
+blo     nc_pair
+sub     r12, r3, #0x55
+cmp     r12, #0x1A                  @ full-width a..z (0x55..0x6E)?
+movlo   r0, #0x90
+addlo   r3, r3, #0x0C
+nc_pair:
+strb    r0, [r7], #1
+strb    r3, [r7], #1
+add     r1, r1, #2
+add     r2, r2, #2
+b       nc_loop
+nc_single:
+strb    r0, [r7], #1
+add     r1, r1, #1
+add     r2, r2, #1
+b       nc_loop
+nc_done:
+b       0x{nc_ret:08x}
+"""
+
+
+def assemble_name_copy_hook() -> bytes:
+    """Assemble Hook 5 at NAME_COPY_HOOK_ADDR (also used by test_name_hook.py)."""
+    k = ks.Ks(ks.KS_ARCH_ARM, ks.KS_MODE_ARM)
+    encoded, _ = k.asm(NAME_COPY_HOOK_TEMPLATE.format(nc_ret=NAME_COPY_RETURN),
+                       addr=NAME_COPY_HOOK_ADDR)
+    return bytes(encoded)
+
+
+def arm_branch(src: int, dst: int) -> int:
+    """Encode an ARM-mode `B dst` placed at address src."""
+    rel = (dst - (src + 8)) >> 2
+    if rel < -(1 << 23) or rel >= (1 << 23):
+        raise ValueError(f"B 0x{dst:08x} out of range from 0x{src:08x}")
+    return 0xEA000000 | (rel & 0x00FFFFFF)
+
+
 def round_up_to_4(n: int) -> int:
     return (n + 3) & ~3
 
@@ -670,8 +757,27 @@ def main() -> int:
     print(f"Hook 4 (CardGame):      {count4} statements -> {len(blob4)} bytes "
           f"(RAM 0x{CARD_GAME_HOOK_ADDR:08x}..0x{CARD_GAME_HOOK_ADDR+len(blob4):08x})")
 
+    # Pad blob4 up to NAME_COPY_HOOK_ADDR
+    if CARD_GAME_HOOK_ADDR + len(blob4) > NAME_COPY_HOOK_ADDR:
+        print(f"ERROR: hook 4 too large; bump NAME_COPY_HOOK_ADDR")
+        return 1
+    pad_len4 = NAME_COPY_HOOK_ADDR - (CARD_GAME_HOOK_ADDR + len(blob4))
+    blob4 = blob4 + b"\x00" * pad_len4
+
+    # Assemble Hook 5 (half-width player name, CMD 01 copy loop)
+    blob5 = assemble_name_copy_hook()
+    print(f"Hook 5 (NameCopy):      {len(blob5) // 4} instructions -> {len(blob5)} bytes "
+          f"(RAM 0x{NAME_COPY_HOOK_ADDR:08x}..0x{NAME_COPY_HOOK_ADDR+len(blob5):08x})")
+    if NAME_COPY_HOOK_ADDR + len(blob5) > HOOK_BLOB_LIMIT:
+        print(f"ERROR: hook 5 runs into the trace buffer at 0x{HOOK_BLOB_LIMIT:08x}")
+        return 1
+
     # Combined blob (autoload copies it as one block)
-    blob = blob1 + blob2 + blob3 + blob4
+    blob = blob1 + blob2 + blob3 + blob4 + blob5
+    if HOOK_ADDR + len(blob) > HOOK_BLOB_LIMIT:
+        print(f"ERROR: hook blob ends at 0x{HOOK_ADDR+len(blob):08x}, "
+              f"past 0x{HOOK_BLOB_LIMIT:08x}")
+        return 1
     args.out.write_bytes(blob)
     print(f"Wrote {args.out} (combined {len(blob)} bytes)")
 
@@ -713,6 +819,12 @@ def main() -> int:
     out_tr_replace = OUT_REPLACE_BIN.parent / "textrender_replacement.bin"
     out_tr_replace.write_bytes(struct.pack("<I", branch_instr_tr))
     print(f"Wrote {out_tr_replace}: B 0x{TEXT_RENDER_HOOK_ADDR:08x} (encoded 0x{branch_instr_tr:08x})")
+
+    # Replacement for the name copy loop at 0x02029DC8 (Hook 5):
+    branch_instr_nc = arm_branch(NAME_COPY_SITE, NAME_COPY_HOOK_ADDR)
+    out_nc_replace = OUT_REPLACE_BIN.parent / "name_copy_replacement.bin"
+    out_nc_replace.write_bytes(struct.pack("<I", branch_instr_nc))
+    print(f"Wrote {out_nc_replace}: B 0x{NAME_COPY_HOOK_ADDR:08x} (encoded 0x{branch_instr_nc:08x})")
     return 0
 
 
