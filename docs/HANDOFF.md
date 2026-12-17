@@ -138,7 +138,7 @@ Checked in game (test save): month 1 day 1 (Fr) with Today, days 23 Sa / 24 Su,
 month 2 days 1 Su / 11 We / 24 Tu, header "2 mo". Critic PASS on round 2.
 Screenshots: qa/schedule_labels_ingame.png, qa/schedule_labels_round2.png.
 
-### Next: own-number date labels (user decision 2026-12-16)
+### Own-number date labels (user decision 2026-12-16; all three done, see below)
 Mockups in qa/ (git-ignored): schedule_header_mockup_C.png, top_tab_mockup_wd_first.png,
 top_datebox_mockup_wd_first.png. The user liked all of them and left the choice to
 Claude. Chosen:
@@ -167,6 +167,25 @@ obj 4 (tens digit) stays hidden. Step 7 fills the data block (tile bases, centre
 gap, ink widths) by finding the "SCHEDTAB" magic in ARM9. Steps 5, 6 and 7 must
 all be rerun after changing it; the verifier checks the branch, the hook bytes and
 that the data block is filled (32 checks).
+**Date box line 1: DONE 2026-12-16** ("1st month  Fri 1st", user approved the look,
+critic skipped at the user's request). Hook 8 (`build_boot_hook.py`, 0x023C1300,
+data block 0x023C1600, 12.6 KB; RAM buffer 0x023C4800) replaces the last
+`strh r1, [r0, r2]` (0x02034414) of FUN_0203427C, the HUD update every scene
+calls on load and on time changes. It moves the month/day/weekday objects off
+screen (y = 0; clearing their visible bit does not stick), copies the clean top
+strip of the box frame to the buffer, blits the "1st month", weekday and "1st"
+pieces there centred on frame x 66, and copies it into the frame's tiles. The
+sheet base comes from the scene's digit-0 frame record (tile - 128); the VRAM is
+main OBJ when POWCNT1 bit 15 (LCD swap) is set, else sub (the Jobs > Find Work
+screen drives the top screen from engine B). It does nothing when the first
+HUD object is not alive (screens without the box still run the update with a
+stale frame base). Step 7 fills the data block (strip, pieces, widths; Arial
+Bold 12/8 because Verdana does not fit). Checked in game: main room, Notebook,
+map, Family Diner, Park, Jobs > Find Work, and after Kill Time (PM 07:00). The
+flea market (market.R00) was checked by the user: AKINDO (next to the Park) ->
+open the shop, list an item, choose the time; the box shows correctly. The black blocks on
+the status screen after Kill Time stay with the guard in place, so they are not
+Hook 8; the user has seen them before and puts them down to the edited test save.
 How the scene data works (same for the top screen):
 - Object table in ARM9 (Schedule at 0x0207FD9C main / 0x0207FE00.. sub): 8-byte
   records (4, frame, centre x, centre y), -1 ends. Objects live at

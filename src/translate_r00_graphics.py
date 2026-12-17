@@ -4231,11 +4231,7 @@ DATE_HUD_CHUNKS = [
 ]
 DATE_HUD_REF = ("bmp/scenario_chr.R00", 0x02067224, 5, 74)   # file, table, chunk, base tile
 DATE_HUD_WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]   # glyph slots 14..20
-DATE_HUD_LABEL_FONT = ("C:/Windows/Fonts/verdanab.ttf", 12)
 DATE_HUD_WEEKDAY_FONT = ("C:/Windows/Fonts/arialbd.ttf", 11)
-DATE_HUD_MONTH_LABEL = ("mo", 30)       # text, frame x (one gap after the month digit)
-DATE_HUD_DAY_LABEL = ("d", 85)          # close after the day digits (user, 2026-12-16)
-DATE_HUD_BASELINE = 14                  # frame row the labels' bottoms sit on (user pick, 2026-12-16)
 DATE_HUD_WEEKDAY_BASELINE = 12          # glyph row
 DATE_HUD_ERASE = ((28, 61), (82, 96), (96, 126))   # ヶ月目, 日, ( 金 ) incl. AA
 
@@ -4297,8 +4293,8 @@ def date_hud_edit(tiles, base):
             for x in range(x0, x1):
                 if 1 <= canvas[y][x] <= 9:              # ink / AA only, keep the border
                     canvas[y][x] = canvas[y % 2][x]
-    for text, x in (DATE_HUD_MONTH_LABEL, DATE_HUD_DAY_LABEL):
-        _hud_text(canvas, text, DATE_HUD_LABEL_FONT, x, DATE_HUD_BASELINE)
+    # Line 1 itself ("1st month  Fri 1st") is drawn at run time by Hook 8 into
+    # these frame tiles (see patch_date_box_data); the frame ships blank.
     _hud_put(tiles, base, 8, 8, [row[:64] for row in canvas])
     _hud_put(tiles, base + 64, 8, 8, [row[64:] for row in canvas])
     # Weekday glyphs (16x16, 2x2 tiles) at glyph slots 14..20.
@@ -4688,6 +4684,94 @@ def patch_schedule_labels(rom, arm9, orig_rom):
     })
     print(f"  schedule labels: tab, Today, header, weekday row: "
           f"{len(cur_data):,} -> {len(new_data):,} bytes")
+
+
+# ── Date box line 1: "1st month  Fri 1st" (Hook 8, build_boot_hook.py) ──
+# The game shows month, day and weekday as separate glyph sprites; Hook 8 hides
+# them and draws the whole line into the box frame's tiles, centred. Step 7
+# fills the hook's data block (found by its magic in ARM9): the clean top strip
+# of the frame and the pieces below. Layout (must match build_boot_hook.py):
+DATE_BOX_MAGIC = b"DATEHUD1"
+DATE_BOX_SIZE = 12608
+DATE_BOX_STRIP, DATE_BOX_MONTHS, DATE_BOX_WDAYS, DATE_BOX_DAYS = 64, 1088, 2624, 4416
+DATE_BOX_FONT = ("C:/Windows/Fonts/arialbd.ttf", 12)       # Verdana does not fit (136 px)
+DATE_BOX_SUP_FONT = ("C:/Windows/Fonts/arialbd.ttf", 8)
+DATE_BOX_WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")   # the HUD counts Mon = 0
+DATE_BOX_CX = 66            # line 1 centre in the 128-px frame (screen x 194)
+DATE_BOX_GAPS = (6, 4)      # px: month -> weekday, weekday -> day
+DATE_BOX_DARK = (1, 2, 3)   # HUD ink body indices (ramp 1 = ink .. 9 = palest)
+
+
+def _ordinal(n):
+    return "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+
+
+def _date_box_piece(width, parts, top, bottom):
+    """Render (text, font, kind, gap) parts into a width x 16 canvas, ink from
+    column 0: 'main' parts stand on `bottom`, 'sup' parts hang from `top`."""
+    cv = [[0] * width for _ in range(16)]
+    x = 0
+    for text, font, kind, gap in parts:
+        probe = [[0] * 96 for _ in range(16)]
+        _hud_text(probe, text, font, 8, 12)
+        t, b = _dark_rows(probe, DATE_BOX_DARK)
+        cols = [c for c in range(96) if any(row[c] for row in probe)]
+        dy = (top - t) if kind == "sup" else (bottom - b)
+        _hud_text(cv, text, font, x - (cols[0] - 8), 12 + dy)
+        x += cols[-1] - cols[0] + 1 + gap
+    cols = [c for c in range(width) if any(row[c] for row in cv)]
+    if cols[0] != 0 or cols[-1] >= width - 1:
+        raise RuntimeError(f"date box: {''.join(p[0] for p in parts)} does not fit {width} px")
+    return cv, cols[-1] + 1
+
+
+def _raster4(cv):
+    out = bytearray()
+    for row in cv:
+        for x in range(0, len(row), 2):
+            out.append((row[x] & 15) | ((row[x + 1] & 15) << 4))
+    return bytes(out)
+
+
+def patch_date_box_data(rom, arm9, orig_rom):
+    """Fill Hook 8's data block: clean frame strip, pieces and their widths."""
+    ref_file, ref_table, ref_chunk, ref_base = DATE_HUD_REF
+    o, s = read_chunk_entry(orig_rom.arm9, ref_table, ref_chunk)
+    tiles = bytearray(decode_lzss_blob(bytes(orig_rom.getFileByName(ref_file))[o:o + s])[0][8:])
+    date_hud_edit(tiles, ref_base)                      # the frame as every scene ships it
+    strip = b"".join(bytes(tiles[(ref_base + h * 64 + tr * 8) * 32:
+                                 (ref_base + h * 64 + tr * 8 + 8) * 32])
+                     for h in (0, 1) for tr in (0, 1))
+    # Text rows from the HUD's own digit "1" (sprite y=0, frame y=-1: +1 row).
+    top, bottom = (r + 1 for r in _dark_rows(_hud_get(tiles, ref_base + 128 + 4, 2, 2),
+                                             DATE_BOX_DARK))
+    F, SUP = DATE_BOX_FONT, DATE_BOX_SUP_FONT
+    months = [_date_box_piece(64, [(str(m), F, "main", 1), (_ordinal(m), SUP, "sup", 3),
+                                   ("month", F, "main", 0)], top, bottom) for m in (1, 2, 3)]
+    wdays = [_date_box_piece(32, [(w, F, "main", 0)], top, bottom) for w in DATE_BOX_WEEKDAYS]
+    days = [_date_box_piece(32, [(str(d), F, "main", 1), (_ordinal(d), SUP, "sup", 0)], top, bottom)
+            for d in range(1, 32)]
+    data = bytearray(DATE_BOX_SIZE)
+    data[:8] = DATE_BOX_MAGIC
+    struct.pack_into("<3H", data, 8, DATE_BOX_CX, *DATE_BOX_GAPS)
+    data[16:19] = bytes(w for _, w in months)
+    data[20:27] = bytes(w for _, w in wdays)
+    data[29:60] = bytes(w for _, w in days)
+    data[DATE_BOX_STRIP:DATE_BOX_STRIP + 1024] = strip
+    for i, (cv, _) in enumerate(months):
+        data[DATE_BOX_MONTHS + 512 * i:DATE_BOX_MONTHS + 512 * (i + 1)] = _raster4(cv)
+    for i, (cv, _) in enumerate(wdays):
+        data[DATE_BOX_WDAYS + 256 * i:DATE_BOX_WDAYS + 256 * (i + 1)] = _raster4(cv)
+    for d, (cv, _) in enumerate(days, start=1):
+        data[DATE_BOX_DAYS + 256 * d:DATE_BOX_DAYS + 256 * (d + 1)] = _raster4(cv)
+    pos = bytes(arm9).find(DATE_BOX_MAGIC)
+    if pos < 0 or bytes(arm9).find(DATE_BOX_MAGIC, pos + 1) >= 0:
+        raise RuntimeError("date box: Hook 8 data block not found once in ARM9 "
+                           "(rerun build_boot_hook.py and build_patched_rom.py)")
+    arm9[pos:pos + DATE_BOX_SIZE] = data
+    worst = max(m for _, m in months) + max(w for _, w in wdays) + max(w for _, w in days) + sum(DATE_BOX_GAPS)
+    print(f"  date box: line-1 pieces filled; widest line {worst} px "
+          f"(frame x {DATE_BOX_CX - worst // 2}-{DATE_BOX_CX + (worst + 1) // 2 - 1})")
 
 
 def patch_item_list(rom, arm9, orig_rom):
@@ -7578,8 +7662,9 @@ def main() -> int:
     # replacement works.  Found via Ghidra byte-pattern search 2026-05-24.
     # Date/time box labels: after every R00 op that rewrites these files.
     if "date_hud" not in skip:
-        print("\nPatching date/time box labels (1 mo 01 d Fr)...")
+        print("\nPatching date/time box frame (line 1 drawn by Hook 8)...")
         patch_date_hud(rom, arm9, orig_rom)
+        patch_date_box_data(rom, arm9, orig_rom)
 
     if "arm9_labels" not in skip:
         ARM9_LABEL_REPLACEMENTS = [

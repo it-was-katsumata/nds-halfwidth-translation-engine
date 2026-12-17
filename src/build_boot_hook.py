@@ -160,6 +160,34 @@ SCHED_TAB_DATA          = 0x023C1200     # 64 bytes, layout below
 SCHED_TAB_MAGIC         = b"SCHEDTAB"
 SCHED_OBJS              = 0x021B0B5C     # object n at + n * 0x84 (+8 frame, +0xE/+0x10 x/y * 16)
 SCHED_FRAMES            = 0x021AFED8     # frame record f at + f * 16 (+4 tile, +8/+0xA shape/size)
+# Hook 8: top-screen date box line 1 ("1st month  Fri 1st", own numbers,
+# centred). FUN_0203427C (every scene's HUD update, run on scene load and when
+# the time changes) sets the HUD objects' frames; its last `strh r1, [r0, r2]`
+# at 0x02034414 (the weekday frame) becomes `B hook8`. Hook 8 does that store,
+# moves the month, day-tens, day-ones and weekday objects (first HUD object
+# + 0/1/2/8) off screen (y = 0; clearing their visible bit does not stick,
+# the game sets it again), then draws the line itself into the box frame's own tiles: it
+# copies the clean top strip (frame rows 0-15, both 64x64 halves) from its data
+# block to a RAM buffer, blits the month, weekday and day pieces there at x
+# positions that centre the line, and copies the buffer to OBJ VRAM. The box
+# frame is the same art in all six HUD sheets; its tile is found from the
+# scene's digit-0 frame record (sheet base = that tile - 128). Screens without
+# the box (e.g. the status screen after Kill Time) still run this update with a
+# stale frame base, so Hook 8 does nothing unless the first HUD object is alive
+# (flags bit 0); drawing there corrupted other sprites. Step 7 fills the
+# data block (see DATE_BOX_* in translate_r00_graphics.py for the layout).
+DATE_BOX_SITE           = 0x02034414
+DATE_BOX_ORIG_WORD      = 0xE18010B2     # strh r1, [r0, r2]
+DATE_BOX_HOOK_ADDR      = 0x023C1300
+DATE_BOX_DATA           = 0x023C1600
+DATE_BOX_DATA_SIZE      = 12608
+DATE_BOX_MAGIC          = b"DATEHUD1"
+DATE_BOX_BUF            = 0x023C4800     # 1 KB composition buffer (outside the blob)
+DATE_BOX_DATE           = 0x021BC0B4 + 0xE00   # +0xFE month index, +0xFF day index
+DATE_BOX_OBJ_BASE_IDX   = 0x021BE0B6     # s16: first HUD object
+DATE_BOX_FRAME_BASE     = 0x021BE0B4     # s16: HUD frame base (digit d = base + 1 + d)
+OBJ_VRAM_MAIN           = 0x06400000     # the box is on the top screen: main engine when
+OBJ_VRAM_SUB            = 0x06600000     # POWCNT1 bit 15 (LCD swap) is set, else sub (Jobs)
 # Everything in boot_hook.bin is copied to 0x023C0000 by the autoload entry,
 # so the blob must end below the trace buffer.
 HOOK_BLOB_LIMIT         = TRACE_BASE
@@ -811,6 +839,179 @@ def assemble_sched_tab_hook() -> bytes:
     return bytes(encoded)
 
 
+# Hook 8 data block offsets (must match DATE_BOX_* in translate_r00_graphics.py):
+#   +0 magic, +8 u16 centre x, +10 gap month->weekday, +12 gap weekday->day,
+#   +16 u8 month widths[4], +20 u8 weekday widths[8] (Mon = 0), +28 u8 day
+#   widths[32] (by day), +64 clean strip (1024 B: half 0 rows 0-7, half 0 rows
+#   8-15, half 1 rows 0-7, half 1 rows 8-15; 8 tiles each), +1088 month pieces
+#   (3 x 64x16, 4bpp row-major, low nibble = left pixel), +2624 weekday pieces
+#   (7 x 32x16), +4416 day pieces (32 x 32x16, by day).
+DATE_BOX_TEMPLATE = """
+    strh    r1, [r0, r2]
+    mov     fp, r4
+    ldr     sl, =0x{data:08x}
+    ldr     r1, =0x{objidx:08x}
+    ldrsh   r1, [r1]
+    mov     r2, #0x84
+    mul     r3, r1, r2
+    ldr     r5, =0x{objs:08x}
+    add     r5, r5, r3
+    ldr     r6, [r5]
+    tst     r6, #1
+    beq     db_done
+    mov     r6, #0
+    strh    r6, [r5, #0x10]
+    add     r5, r5, #0x84
+    strh    r6, [r5, #0x10]
+    add     r5, r5, #0x84
+    strh    r6, [r5, #0x10]
+    add     r5, r5, #0x318
+    strh    r6, [r5, #0x10]
+    ldr     r0, =0x{date:08x}
+    ldrsb   r8, [r0, #0xfe]
+    ldrsb   r9, [r0, #0xff]
+    add     r9, r9, #1
+    ldr     r0, =0x{buf:08x}
+    add     r1, sl, #64
+    mov     r2, #1024
+db_copy1:
+    ldr     r3, [r1], #4
+    str     r3, [r0], #4
+    subs    r2, r2, #4
+    bne     db_copy1
+    add     r0, sl, #16
+    ldrb    r4, [r0, r8]
+    add     r0, sl, #20
+    ldrb    r5, [r0, fp]
+    add     r0, sl, #28
+    ldrb    r6, [r0, r9]
+    add     r2, r4, r5
+    add     r2, r2, r6
+    ldrh    r0, [sl, #10]
+    add     r2, r2, r0
+    ldrh    r0, [sl, #12]
+    add     r2, r2, r0
+    ldrh    r3, [sl, #8]
+    sub     r7, r3, r2, lsr #1
+    add     r0, sl, #0x440
+    add     r0, r0, r8, lsl #9
+    mov     r1, #64
+    mov     r2, r7
+    bl      db_blit
+    add     r0, sl, #16
+    ldrb    r4, [r0, r8]
+    ldrh    r1, [sl, #10]
+    add     r7, r7, r4
+    add     r7, r7, r1
+    ldr     r0, =0x{wdpieces:08x}
+    add     r0, r0, fp, lsl #8
+    mov     r1, #32
+    mov     r2, r7
+    bl      db_blit
+    add     r0, sl, #20
+    ldrb    r4, [r0, fp]
+    ldrh    r1, [sl, #12]
+    add     r7, r7, r4
+    add     r7, r7, r1
+    ldr     r0, =0x{daypieces:08x}
+    add     r0, r0, r9, lsl #8
+    mov     r1, #32
+    mov     r2, r7
+    bl      db_blit
+    ldr     r1, =0x{fbase:08x}
+    ldrsh   r1, [r1]
+    add     r1, r1, #1
+    ldr     r2, =0x{frames:08x}
+    add     r2, r2, r1, lsl #4
+    ldrh    r2, [r2, #4]
+    sub     r2, r2, #128
+    ldr     r3, =0x04000304
+    ldrh    r3, [r3]
+    tst     r3, #0x8000
+    ldrne   r3, =0x{vram:08x}
+    ldreq   r3, =0x{vram_sub:08x}
+    add     r3, r3, r2, lsl #5
+    ldr     r0, =0x{buf:08x}
+    mov     r4, #0
+db_blk:
+    and     r5, r4, #1
+    mov     r6, r4, lsr #1
+    mov     r6, r6, lsl #6
+    add     r6, r6, r5, lsl #3
+    add     r6, r3, r6, lsl #5
+    mov     r5, #256
+db_copy2:
+    ldr     ip, [r0], #4
+    str     ip, [r6], #4
+    subs    r5, r5, #4
+    bne     db_copy2
+    add     r4, r4, #1
+    cmp     r4, #4
+    blt     db_blk
+db_done:
+    pop     {{r4, r5, r6, r7, r8, sb, sl, pc}}
+
+@ db_blit(r0 = piece, r1 = width px, r2 = x in the 128-px frame): draws the
+@ piece's non-zero pixels into the buffer, rows 0-15.
+db_blit:
+    push    {{r4, r5, r6, r7, r8, r9, lr}}
+    ldr     r9, =0x{buf:08x}
+    mov     r3, #0
+db_y:
+    mov     r4, #0
+db_x:
+    mul     r5, r3, r1
+    add     r5, r5, r4
+    ldrb    r6, [r0, r5, lsr #1]
+    tst     r5, #1
+    lsrne   r6, r6, #4
+    ands    r6, r6, #0xf
+    beq     db_next
+    add     r5, r2, r4
+    cmp     r5, #128
+    bhs     db_next
+    mov     r7, r5, lsr #6
+    mov     r8, r3, lsr #3
+    add     r7, r8, r7, lsl #1
+    and     r8, r5, #63
+    mov     r8, r8, lsr #3
+    add     r7, r8, r7, lsl #3
+    mov     r7, r7, lsl #5
+    and     r8, r3, #7
+    add     r7, r7, r8, lsl #2
+    and     r8, r5, #7
+    add     r7, r7, r8, lsr #1
+    ldrb    r8, [r9, r7]
+    tst     r5, #1
+    biceq   r8, r8, #0x0f
+    orreq   r8, r8, r6
+    bicne   r8, r8, #0xf0
+    orrne   r8, r8, r6, lsl #4
+    strb    r8, [r9, r7]
+db_next:
+    add     r4, r4, #1
+    cmp     r4, r1
+    blt     db_x
+    add     r3, r3, #1
+    cmp     r3, #16
+    blt     db_y
+    pop     {{r4, r5, r6, r7, r8, r9, pc}}
+.ltorg
+"""
+
+
+def assemble_date_box_hook() -> bytes:
+    """Assemble Hook 8 at DATE_BOX_HOOK_ADDR (code only; the data block is separate)."""
+    k = ks.Ks(ks.KS_ARCH_ARM, ks.KS_MODE_ARM)
+    encoded, _ = k.asm(DATE_BOX_TEMPLATE.format(
+        data=DATE_BOX_DATA, objidx=DATE_BOX_OBJ_BASE_IDX, objs=SCHED_OBJS,
+        date=DATE_BOX_DATE, buf=DATE_BOX_BUF, fbase=DATE_BOX_FRAME_BASE,
+        frames=SCHED_FRAMES, vram=OBJ_VRAM_MAIN, vram_sub=OBJ_VRAM_SUB,
+        wdpieces=DATE_BOX_DATA + 2624, daypieces=DATE_BOX_DATA + 4416),
+        addr=DATE_BOX_HOOK_ADDR)
+    return bytes(encoded)
+
+
 def arm_bl(src: int, dst: int) -> int:
     """Encode an ARM-mode `BL dst` placed at address src."""
     return 0x0B000000 | arm_branch(src, dst)
@@ -983,6 +1184,21 @@ def main() -> int:
         return 1
     blob7 = blob7 + b"\x00" * (SCHED_TAB_DATA - (SCHED_TAB_HOOK_ADDR + len(blob7)))
     blob7 += SCHED_TAB_MAGIC + b"\x00" * (64 - len(SCHED_TAB_MAGIC))   # step 7 fills it
+    # Hook 8 (date box line 1), then its data block (filled by step 7).
+    blob7 = blob7 + b"\x00" * (DATE_BOX_HOOK_ADDR - (SCHED_TAB_DATA + 64))
+    blob8 = assemble_date_box_hook()
+    print(f"Hook 8 (DateBox):       {len(blob8) // 4} words -> {len(blob8)} bytes "
+          f"(RAM 0x{DATE_BOX_HOOK_ADDR:08x}..0x{DATE_BOX_HOOK_ADDR+len(blob8):08x}), "
+          f"data 0x{DATE_BOX_DATA:08x} ({DATE_BOX_DATA_SIZE} B), buffer 0x{DATE_BOX_BUF:08x}")
+    if DATE_BOX_HOOK_ADDR + len(blob8) > DATE_BOX_DATA:
+        print(f"ERROR: hook 8 runs into its data block at 0x{DATE_BOX_DATA:08x}")
+        return 1
+    if DATE_BOX_DATA + DATE_BOX_DATA_SIZE > DATE_BOX_BUF:
+        print(f"ERROR: hook 8 data runs into its buffer at 0x{DATE_BOX_BUF:08x}")
+        return 1
+    blob8 = blob8 + b"\x00" * (DATE_BOX_DATA - (DATE_BOX_HOOK_ADDR + len(blob8)))
+    blob8 += DATE_BOX_MAGIC + b"\x00" * (DATE_BOX_DATA_SIZE - len(DATE_BOX_MAGIC))
+    blob7 += blob8
 
     blob = blob1 + blob2 + blob3 + blob4 + blob5 + blob6 + blob7
     if HOOK_ADDR + len(blob) > HOOK_BLOB_LIMIT:
@@ -1048,6 +1264,12 @@ def main() -> int:
     out_st_replace = OUT_REPLACE_BIN.parent / "sched_tab_replacement.bin"
     out_st_replace.write_bytes(struct.pack("<I", b_instr_st))
     print(f"Wrote {out_st_replace}: B 0x{SCHED_TAB_HOOK_ADDR:08x} (encoded 0x{b_instr_st:08x})")
+
+    # Replacement for the HUD weekday frame store at 0x02034414 (Hook 8):
+    b_instr_db = arm_branch(DATE_BOX_SITE, DATE_BOX_HOOK_ADDR)
+    out_db_replace = OUT_REPLACE_BIN.parent / "date_box_replacement.bin"
+    out_db_replace.write_bytes(struct.pack("<I", b_instr_db))
+    print(f"Wrote {out_db_replace}: B 0x{DATE_BOX_HOOK_ADDR:08x} (encoded 0x{b_instr_db:08x})")
     return 0
 
 

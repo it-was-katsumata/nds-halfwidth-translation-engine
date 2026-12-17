@@ -69,6 +69,7 @@ SL_REPLACE_BIN  = ROOT / "translation_data" / "script_launch_replacement.bin"
 NC_REPLACE_BIN  = ROOT / "translation_data" / "name_copy_replacement.bin"
 NT_REPLACE_BIN  = ROOT / "translation_data" / "name_tag_replacement.bin"
 ST_REPLACE_BIN  = ROOT / "translation_data" / "sched_tab_replacement.bin"
+DB_REPLACE_BIN  = ROOT / "translation_data" / "date_box_replacement.bin"
 PATCHED_ROM     = ROOT / "roms" / "YNAJA4_00_patched.nds"
 
 # ARM9 layout — original
@@ -119,6 +120,11 @@ NAME_TAG_HOOK_ADDR      = 0x023C0F00     # must match build_boot_hook.py
 SCHED_TAB_SITE          = 0x020386BC
 SCHED_TAB_ORIG_WORD     = 0xE0451001     # `sub r1, r5, r1`
 SCHED_TAB_HOOK_ADDR     = 0x023C1100     # must match build_boot_hook.py
+# Date box HUD update: the weekday frame store at 0x02034414 becomes `B` to
+# Hook 8 (own-number "1st month  Fri 1st" on the top-screen date box).
+DATE_BOX_SITE           = 0x02034414
+DATE_BOX_ORIG_WORD      = 0xE18010B2     # `strh r1, [r0, r2]`
+DATE_BOX_HOOK_ADDR      = 0x023C1300     # must match build_boot_hook.py
 
 SCRIPT_DIR  = "sou"
 
@@ -184,6 +190,10 @@ def main() -> int:
     print(f"Remap table: {len(remap_blob):>9,} bytes")
     # Hook 5 is the last stub in the blob; an older boot_hook.bin stops
     # before it and the planted branch would jump into zeros.
+    if HOOK_DEST_RAM + len(hook_blob) <= DATE_BOX_HOOK_ADDR:
+        print(f"ERROR: {args.hook_bin} ends at 0x{HOOK_DEST_RAM+len(hook_blob):08x}, "
+              f"before Hook 8 at 0x{DATE_BOX_HOOK_ADDR:08x} - rerun build_boot_hook.py")
+        return 1
     if HOOK_DEST_RAM + len(hook_blob) <= SCHED_TAB_HOOK_ADDR:
         print(f"ERROR: {args.hook_bin} ends at 0x{HOOK_DEST_RAM+len(hook_blob):08x}, "
               f"before Hook 7 at 0x{SCHED_TAB_HOOK_ADDR:08x} - rerun build_boot_hook.py")
@@ -367,6 +377,26 @@ def main() -> int:
     struct.pack_into("<I", arm9, st_off, b_st)
     print(f"  [5f] Schedule tab update (ARM9+0x{st_off:x}) "
           f"0x{cur_st:08x} -> 0x{b_st:08x}  (B 0x{SCHED_TAB_HOOK_ADDR:08x})")
+
+    # ── 5g. Patch the date box HUD update (0x02034414) with B to hook 8 ──
+    db_off = DATE_BOX_SITE - ARM9_RAM_BASE
+    cur_db = struct.unpack_from("<I", arm9, db_off)[0]
+    if cur_db != DATE_BOX_ORIG_WORD:
+        print(f"ERROR: date box site 0x{DATE_BOX_SITE:08x} = 0x{cur_db:08x}, "
+              f"expected 0x{DATE_BOX_ORIG_WORD:08x}")
+        return 1
+    rel_db = (DATE_BOX_HOOK_ADDR - (DATE_BOX_SITE + 8)) >> 2
+    if rel_db < -(1 << 23) or rel_db >= (1 << 23):
+        print(f"ERROR: date box hook too far for B (rel={rel_db:+})"); return 1
+    b_db = 0xEA000000 | (rel_db & 0x00FFFFFF)
+    built_db = struct.unpack("<I", DB_REPLACE_BIN.read_bytes()[:4])[0]
+    if built_db != b_db:
+        print(f"ERROR: {DB_REPLACE_BIN} holds 0x{built_db:08x}, expected 0x{b_db:08x} "
+              f"- DATE_BOX_HOOK_ADDR differs from build_boot_hook.py")
+        return 1
+    struct.pack_into("<I", arm9, db_off, b_db)
+    print(f"  [5g] Date box HUD update (ARM9+0x{db_off:x}) "
+          f"0x{cur_db:08x} -> 0x{b_db:08x}  (B 0x{DATE_BOX_HOOK_ADDR:08x})")
 
     # ── 5b. Apply Category B pointer table patches ──
     if PTR_PATCHES_BIN.is_file():

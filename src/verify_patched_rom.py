@@ -99,6 +99,10 @@ def main() -> int:
             d0 = 0x023C1208 - HOOK_RAM_ADDR
             if len(rom_hook) >= d0 + 56:
                 rom_hook[d0:d0 + 56] = hook_bytes_padded[d0:d0 + 56]
+            # ...and Hook 8's data block after its magic (0x023C1608.., 12600 B).
+            d1 = 0x023C1608 - HOOK_RAM_ADDR
+            if len(rom_hook) >= d1 + 12600:
+                rom_hook[d1:d1 + 12600] = hook_bytes_padded[d1:d1 + 12600]
             chk(f"Hook init-data in ARM9 matches boot_hook.bin ({len(hook_bytes_padded)} bytes, "
                 f"Hook 7 data fields excepted)", bytes(rom_hook) == hook_bytes_padded)
         else:
@@ -297,6 +301,34 @@ def main() -> int:
             data[:8] == b"SCHEDTAB" and all(struct.unpack_from("<4H", data, 8))
             and all(data[17:48]) and all(data[48:55]),
             f"data {data[:24].hex()}...")
+
+    # 5g. Date box HUD update (0x02034414) must B to hook 8; hook 8 in the blob,
+    # its data block filled by step 7.
+    DATE_BOX_SITE = 0x02034414
+    DATE_BOX_HOOK_ADDR = 0x023C1300
+    DATE_BOX_DATA = 0x023C1600
+    db_word = struct.unpack_from("<I", arm9, DATE_BOX_SITE - ARM9_RAM_BASE)[0]
+    rel_db = (DATE_BOX_HOOK_ADDR - (DATE_BOX_SITE + 8)) >> 2
+    expected_db = 0xEA000000 | (rel_db & 0x00FFFFFF)
+    chk(f"Date box HUD update 0x{DATE_BOX_SITE:08x} = B 0x{DATE_BOX_HOOK_ADDR:08x}",
+        db_word == expected_db, f"got 0x{db_word:08x}, expected 0x{expected_db:08x}")
+    try:
+        from build_boot_hook import assemble_date_box_hook, DATE_BOX_DATA_SIZE
+        hook8 = assemble_date_box_hook()
+    except ImportError as e:   # keystone missing
+        chk("Hook 8 bytes present in ROM hook blob", False, f"cannot assemble: {e}")
+    else:
+        h8 = DATE_BOX_HOOK_ADDR - HOOK_RAM_ADDR
+        d8 = DATE_BOX_DATA - HOOK_RAM_ADDR
+        chk(f"Hook 8 and its data fit inside the 3rd autoload entry (size 0x{e_size:x})",
+            e_size >= d8 + DATE_BOX_DATA_SIZE, f"data ends at blob +0x{d8 + DATE_BOX_DATA_SIZE:x}")
+        chk(f"Hook 8 bytes present at 0x{DATE_BOX_HOOK_ADDR:08x} ({len(hook8)} bytes)",
+            bytes(arm9[hook_init_off + h8:hook_init_off + h8 + len(hook8)]) == hook8)
+        data = bytes(arm9[hook_init_off + d8:hook_init_off + d8 + DATE_BOX_DATA_SIZE])
+        chk("Hook 8 data filled by step 7 (magic, centre, 3 month + 7 weekday + 31 day widths, strip)",
+            data[:8] == b"DATEHUD1" and struct.unpack_from("<H", data, 8)[0] > 0
+            and all(data[16:19]) and all(data[20:27]) and all(data[29:60]) and any(data[64:1088]),
+            f"data {data[:32].hex()}...")
 
     # 6. NDS header CRC
     raw = args.rom.read_bytes()
