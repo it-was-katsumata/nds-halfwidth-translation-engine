@@ -228,13 +228,29 @@ Findings that led there, Schedule header:
 - Also still JP: the flea market and shop "ヶ月目" counters (market ch2, shop ch1).
 Disassembly: capstone is not in the venv; a scratch copy was used (pip --target).
 
-## Next session (2026-12-17)
-The user assigns the next main tasks. Open list as of 2026-12-16: Family Diner
-order line "< チャーハン・・・・・1000円 >"; Schedule mood stamps
-(ハッピー/ノーマル/ワルイ, deferred); interview / memo-hint lines (not reachable
-on the test save); the location survey (below); the review findings below (heap
-guard at 0x0201C0A4 is the cheapest and protects the now 18 KB hook area);
-stale CLAUDE.md / NAVIGATION_GUIDE.md. Stretch: the two text items above.
+## Next session (2026-12-17): task order set by the user
+1. **Heap guard.** In `build_patched_rom.py` change the word at 0x0201C0A4 from
+   `E3C0201F` (BIC R2,R0,#0x1F) to `E3A02623` (MOV R2,#0x02300000) with an
+   original-word check, plus a matching check in `verify_patched_rom.py`. Caps the
+   game's heap below the patch RAM (text bank 0x02300000, remap, hooks at
+   0x023C0000-0x023C4740 incl. Hook 8's data, Hook 8 buffer 0x023C4800, trace
+   0x023D0000). Re-measure heap use in game afterwards (memory note
+   project_patch_ram_in_game_heap: peak use was ~0x02212414).
+2. **Family Diner order line** "< チャーハン・・・・・1000円 >" still JP.
+3. **Location survey:** visit every map location and record its contents (menus,
+   shop items/prices, lessons, characters, leftover JP) in `docs/SCREEN_RECIPES.md`.
+4. Then the review findings below, in this order: stale hook sizes (relocate
+   without build_boot_hook), Hooks 2/4 not loading + double load + trace buffer
+   in release, text bank space, step 7 Wage/Money/Min Day/MinHrs global search ->
+   exact addresses, step 7 portability (font paths, cwd paths, non-atomic ROM
+   write), stale docs (CLAUDE.md, NAVIGATION_GUIDE.md, remap address given as
+   0x02350000 / 0x0234C000 / 0x023B0000).
+- The user will explain how to reach the **interview screen** (interview
+  appointment lines are still unchecked in game); add the route to
+  `docs/SCREEN_RECIPES.md` when given.
+- Stretch: the listing line "...for 700 for 1 hours!" and the AKINDO card's
+  "★Vendor / s" wrap. Deferred: Schedule mood stamps (ハッピー/ノーマル/ワルイ),
+  memo hints (not reachable on the test save yet).
 
 ## Other review findings not yet addressed
 - Hook sizes for `script_en.bin` / `script_remap.bin` are baked into the hook at
