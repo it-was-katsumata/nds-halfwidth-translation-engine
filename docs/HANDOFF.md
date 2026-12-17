@@ -150,8 +150,22 @@ Claude. Chosen:
   the ~112 px line: 136 px worst case). "PM 06:00" stays as is.
 - Heights: align each piece by measuring dark ink rows against the game's own digit
   glyph (never by a font's "0" bbox: Verdana's 0 overshoots 1 px, which put "d" 1 px high).
-All three need the game's sprite layout changed (fixed sprite positions/sizes,
-digits and weekdays are separate 16x16 sprites). Findings so far, Schedule header:
+**Schedule header: DONE 2026-12-16** ("1st/2nd/3rd month", critic PASS, in game).
+Pure data edit in `_sched_header` (step 7): frames 22-24 -> one 64x32 sprite each,
+frame 25 -> 64x32 + 32x32 parts, objects 70/71 re-centred (label centres 129.5 /
+126.5 / 128), 144 tiles appended to schedule.R00 chunk 4 (the game loads them:
+VRAM matched tile for tile). The ARM9 records are restored from the original ROM
+first, so step 7 stays idempotent (checked: two runs give identical ROMs).
+How the scene data works (same for the top screen):
+- Object table in ARM9 (Schedule at 0x0207FD9C main / 0x0207FE00.. sub): 8-byte
+  records (4, frame, centre x, centre y), -1 ends. Objects live at
+  0x021B0B5C + n*0x84; obj+0x08 = current frame, obj+0x0E/+0x10 = x/y * 16.
+- Frame list in ARM9 (Schedule frames 3-50 around 0x0207FF00-0x02080100): kind 0 =
+  (0, tile, shape<<4|size); kind 1 = inline parts (tile, ss, x, y) .. -1. Built at
+  scene load (0x020192AC) into 16-byte RAM records at 0x021AFED8 + 16*frame
+  (+4 tile, +8/+0xA shape/size bits, +0xC part-list pointer).
+- Renderer 0x0201A2E0: sprite left = centre - half size (bounding box for parts).
+Findings that led there, Schedule header:
 - Sub OAM shadow buffer at 0x021B8F90 (entry n at +8n); header = entries 12-14.
 - OAM is built every frame by a cell renderer at 0x0201ACxx-0x0201AEAC (writes attr2
   at 0x0201AEA4): r7 = cell OBJ entry (attrs at +4/+6/+8/+0xA), r9 = sprite object,

@@ -4363,10 +4363,31 @@ SCHED_WEEKDAY_TILE = 88
 SCHED_TODAY = (116, ("Today", "C:/Windows/Fonts/ARIALNB.TTF", 11), 22, 52, 22)  # 1px fill to the rim each side
 SCHED_TODAY_RAMP = (1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)   # main OBJ pal 1 (3 = grey shadow)
 SCHED_TODAY_KEEP = (0, 3, 14, 15)                      # transparent, shadow, body, rim
-SCHED_HEADER = (24, 40)                                # ヶ月 (4x4) and 目 (2x4) sprite tiles
-SCHED_HEADER_LABEL = ("mo", ("C:/Windows/Fonts/verdanaz.ttf", 22), 4, 24)  # text, font, x, baseline;
-# "1 mo" then spans screen x 99-154 (centre 126.5; 1ヶ月目 was 99-158). The digit sprite is fixed.
 SCHED_HEADER_INK = (3, 15, 1)                          # sub OBJ pal 0: blue core, white rim, dark outline
+# Header "1st month" / "2nd month" / "3rd month", drawn with our own numbers
+# and centred (user pick, 2026-12-16: big number, small raised ordinal).
+# The bottom screen's sprites come from ARM9 data, no code involved:
+# * object table (8-byte records: 4, frame, centre x, centre y): object 70
+#   shows the month number (frames 22-24, one per month), object 71 = frame 25.
+# * frame list: kind 0 = one sprite (0, tile, shape<<4 | size); kind 1 = an
+#   inline part list of (tile, shape<<4 | size, x, y) ended by -1. Frames
+#   22-24 were 16x32 digits, frame 25 was ヶ月 (32x32) + 目 (16x32).
+# Each month frame becomes one 64x32 sprite with "Nst" right-aligned in it, and
+# frame 25 "month" as a 64x32 + a 32x32 part (record sizes unchanged). Every tile
+# of chunk 4 is in use, so the 144 new tiles are appended to the chunk (VRAM bank
+# D is 128 KB; no frame of this screen uses tiles past 339).
+SCHED_HDR_OBJS = (0x0207FE60, 0x0207FE68)      # object records for frames 22 and 25
+SCHED_HDR_OBJ_ORIG = (bytes.fromhex("0400160068001b00"), bytes.fromhex("0400190089001b00"))
+SCHED_HDR_FRAMES = 0x0208002C                  # frames 22, 23, 24 (6 bytes each), then 25
+SCHED_HDR_FRAMES_ORIG = bytes.fromhex(
+    "000000002200" "000008002200" "000010002200"                 # kind 0: tile, 16x32
+    "0100" "1800020000000000" "2800220020000000" "ffff")       # kind 1: ヶ月, 目, end
+SCHED_HDR_NUM_FONT = ("C:/Windows/Fonts/verdanaz.ttf", 22)
+SCHED_HDR_SUP = (("C:/Windows/Fonts/verdanaz.ttf", 13), 7, 2)   # font, raise, advance gap
+SCHED_HDR_WORD = ("month", ("C:/Windows/Fonts/verdanaz.ttf", 19))
+SCHED_HDR_BASELINE = 24                        # sprite row (sprites sit at y=-5, like the JP)
+SCHED_HDR_GAP = 2                              # px between the ordinal's outline and "month"'s
+SCHED_HDR_Y = 27                               # object centre y (unchanged)
 SCHED_BG_TILE_OFS = 220
 SCHED_ROW_TILES = (                                    # map rows 3-5, cols 4-27 (entry & 0x3FF, hflip bit 0x400)
     [0x16, 0x17, 0x17, 0x18, 0x17, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x17,
@@ -4460,6 +4481,100 @@ def _sched_outlined_text(canvas, text, font_spec, x0, baseline, ink):
                 canvas[y][x] = idx
 
 
+def _ink_cols(cv):
+    cols = [x for x in range(len(cv[0])) if any(row[x] for row in cv)]
+    return cols[0], cols[-1]
+
+
+def _sched_header(arm9, orig_arm9, c4):
+    """Draw "1st/2nd/3rd" + "month" into new chunk-4 tiles and re-point the
+    header's frames and objects at them. Returns the new chunk 4."""
+    A = lambda addr: addr - 0x02000000
+    f0 = A(SCHED_HDR_FRAMES)
+    # Step 7 runs on its own output: start these ARM9 records from the original
+    # ROM (they sit below the step-6 insertion point, at the same addresses).
+    n = len(SCHED_HDR_FRAMES_ORIG)
+    arm9[f0:f0 + n] = orig_arm9[f0:f0 + n]
+    for addr in SCHED_HDR_OBJS:
+        arm9[A(addr):A(addr) + 8] = orig_arm9[A(addr):A(addr) + 8]
+    if bytes(arm9[f0:f0 + len(SCHED_HDR_FRAMES_ORIG)]) != SCHED_HDR_FRAMES_ORIG:
+        raise RuntimeError("schedule header: frame list is not the original")
+    for addr, orig in zip(SCHED_HDR_OBJS, SCHED_HDR_OBJ_ORIG):
+        if bytes(arm9[A(addr):A(addr) + 8]) != orig:
+            raise RuntimeError(f"schedule header: object record 0x{addr:08X} is not the original")
+    tiles = bytearray(c4[8:])
+    if struct.unpack_from("<I", c4, 4)[0] != len(tiles) or len(tiles) % 32:
+        raise RuntimeError("schedule header: unexpected ANCG header")
+    base = len(tiles) // 32                       # 340: first new tile
+    ink = SCHED_HEADER_INK
+
+    def blank():
+        return [[0] * 64 for _ in range(32)]
+
+    # "month": left-aligned in a 96x32 canvas (frame 25 = 64x32 + 32x32 parts).
+    word, wfont = SCHED_HDR_WORD
+    mcv = [[0] * 96 for _ in range(32)]
+    _sched_outlined_text(mcv, word, wfont, 4, SCHED_HDR_BASELINE, ink)
+    ma, mb = _ink_cols(mcv)
+    if ma == 0 or mb >= 95:
+        raise RuntimeError("schedule header: 'month' does not fit its canvas")
+    mcv = [row[ma:] + [0] * ma for row in mcv]
+    m_w = mb - ma + 1
+    # "1st" / "2nd" / "3rd": number then raised ordinal, right-aligned.
+    sfont, rise, gap = SCHED_HDR_SUP
+    nums = []
+    def ink_after(text, font, x, base):
+        probe = [[0] * 96 for _ in range(32)]
+        _sched_outlined_text(probe, text, font, x, base, ink)
+        return _ink_cols(probe)
+
+    # Ordinal spacing is set by ink, not by font advance (the italic "1" carries
+    # extra side bearing, so advance-based spacing left "1 st" 1 px wider). The
+    # ink gap is the one "2nd" gets from the font: number advance + `gap`.
+    f = ImageFont.truetype(*SCHED_HDR_NUM_FONT)
+    bb = f.getbbox("2")
+    ink_gap = (ink_after("nd", sfont, 4 + bb[2] - bb[0] + gap, SCHED_HDR_BASELINE - rise)[0]
+               - ink_after("2", SCHED_HDR_NUM_FONT, 4, SCHED_HDR_BASELINE)[1])
+    for n, suf in ((1, "st"), (2, "nd"), (3, "rd")):
+        cv = [[0] * 96 for _ in range(32)]
+        _sched_outlined_text(cv, str(n), SCHED_HDR_NUM_FONT, 4, SCHED_HDR_BASELINE, ink)
+        num_right = _ink_cols(cv)[1]
+        suf_left = ink_after(suf, sfont, 0, SCHED_HDR_BASELINE - rise)[0]
+        _sched_outlined_text(cv, suf, sfont, num_right + ink_gap - suf_left,
+                             SCHED_HDR_BASELINE - rise, ink)
+        a, b = _ink_cols(cv)
+        if a == 0 or b >= 95 or b - a + 1 > 64:
+            raise RuntimeError(f"schedule header: {n}{suf} is wider than 64 px")
+        nums.append(([([0] * 64 + row)[b + 1:b + 65] for row in cv], b - a + 1))
+    # Layout: number sprite at [L, L+64), "month" sprite at L+64+GAP; choose L
+    # so the label's centre averages x=128 over the three months.
+    avg_nw = sum(w for _, w in nums) / len(nums)
+    # label spans [left+64-w, left+64+GAP+m_w-1] -> centre left+64+(GAP+m_w-1-w)/2
+    left = round(128 - 64 - (SCHED_HDR_GAP + m_w - 1 - avg_nw) / 2)
+    mleft = left + 64 + SCHED_HDR_GAP
+    for i, (cv, _) in enumerate(nums):
+        tiles.extend(bytes(32 * 32))
+        _hud_put(tiles, base + 32 * i, 8, 4, cv)
+    tiles.extend(bytes(48 * 32))
+    mtile = base + 96
+    _hud_put(tiles, mtile, 8, 4, [row[:64] for row in mcv])
+    _hud_put(tiles, mtile + 32, 4, 4, [row[64:] for row in mcv])
+    # ARM9: frames 22-24 -> one 64x32 sprite each (shape 1, size 3), frame 25 ->
+    # a 64x32 part at x 0 and a 32x32 part at x 64; objects re-centred.
+    fl = b"".join(struct.pack("<HHH", 0, base + 32 * i, 0x13) for i in range(3))
+    fl += struct.pack("<H", 1) + struct.pack("<hhhh", mtile, 0x13, 0, 0) \
+        + struct.pack("<hhhh", mtile + 32, 0x02, 64, 0) + struct.pack("<h", -1)
+    assert len(fl) == len(SCHED_HDR_FRAMES_ORIG)
+    arm9[f0:f0 + len(fl)] = fl
+    for addr, frame, cx in ((SCHED_HDR_OBJS[0], 22, left + 32),
+                            (SCHED_HDR_OBJS[1], 25, mleft + 48)):
+        arm9[A(addr):A(addr) + 8] = struct.pack("<hhhh", 4, frame, cx, SCHED_HDR_Y)
+    for (cv, w), n in zip(nums, (1, 2, 3)):
+        print(f"  schedule header: month {n} label x {left + 64 - w}-{mleft + m_w - 1} "
+              f"(centre {(left + 64 - w + mleft + m_w - 1) / 2})")
+    return c4[:4] + struct.pack("<I", len(tiles)) + bytes(tiles)
+
+
 def patch_schedule_labels(rom, arm9, orig_rom):
     """Translate the Schedule screen's tab, Today button, header and weekday row."""
     fname = "bmp/schedule.R00"
@@ -4515,16 +4630,8 @@ def patch_schedule_labels(rom, arm9, orig_rom):
     _hud_put(tiles, t0, 8, 4, px)
     new_c1 = c1[:8] + bytes(tiles)
 
-    # Chunk 4: header ヶ月目 -> "mo".
-    c4 = load(4)
-    tiles = bytearray(c4[8:])
-    ta, tb = SCHED_HEADER
-    canvas = [[0] * 48 for _ in range(32)]
-    text, font_spec, x, base = SCHED_HEADER_LABEL
-    _sched_outlined_text(canvas, text, font_spec, x, base, SCHED_HEADER_INK)
-    _hud_put(tiles, ta, 4, 4, [row[:32] for row in canvas])
-    _hud_put(tiles, tb, 2, 4, [row[32:] for row in canvas])
-    new_c4 = c4[:8] + bytes(tiles)
+    # Chunk 4 + ARM9 layout: header "1st month" etc.
+    new_c4 = _sched_header(arm9, orig_rom.arm9, load(4))
 
     # Chunk 3: weekday row.
     c3 = bytearray(load(3))
