@@ -113,23 +113,55 @@ in `src/translate_r00_graphics.py` finds the sheet by content, erases label ink
 from the dithered gradient (same-parity template rows), draws "mo"/"d" in
 Verdana Bold 12 and the weekdays in Arial Bold 11 (two letters don't fit
 16px at digit size; brackets removed). Checked in game by the user across
-several dates, and by the critic. Still JP: the Schedule screen's "1 ヶ月目"
-header, its 日月火水木金土 weekday row and the `今日` (Today) button.
+several dates, and by the critic. The Schedule screen now matches it (below).
 
-### Next: Schedule screen (findings 2026-12-16, not started)
-Reach it: main room -> R (Notebook) -> A (Schedule). Use the same labels as the
-date box ("mo", "d", Mo-Su). Where each Japanese piece lives:
-- Top tab "4日(月)": the digit and the weekday are main-engine sprites (weekday
-  = OAM tile 44 -> real tile 88, found in `bmp/schedule.R00` chunk 1 at tile 88).
-  `日(` and `)` plus the `今日` (Today) button are baked into main BG2, one image
-  (map 0x0600F000, tiles 0x01-0x90, palette 15); the earlier audit listed `日(`
-  as schedule.R00 chunk 1 tile 16 (translation_data/schedule_embedded_labels.tsv).
-- Bottom "1 ヶ月目" header: sub-engine sprites at y=-5: idx 12 = the digit
-  (16x32, OAM tile 0), idx 13 = ヶ月 (32x32, OAM tile 12 -> real 24),
-  idx 14 = 目 (16x32, OAM tile 20 -> real 40). Source chunk not found yet (the
-  search crashed on console encoding; rerun with PYTHONIOENCODING=utf-8).
-- Bottom weekday row 日月火水木金土: sub BG0 rows 3-5, cols 4-27 (tiles
-  0x16-0x56), found in `bmp/schedule.R00` chunk 3.
+### Schedule screen (2026-12-16, done, awaiting user approval)
+Reach it: main room -> R (Notebook) -> A (Schedule). Op `schedule_labels` in
+`src/translate_r00_graphics.py` (runs after `schedule`, edits the current file so
+the Back/OK patch in chunk 4 survives). Same labels and fonts as the date box:
+- Top tab "1日(金)" -> "1d Fr": the tab is two OBJ sprites at y=-8 (OAM y=248
+  wraps), NOT main BG2 as noted earlier: chunk 1 tiles 0 (64x32, holds 日( )
+  and 32 (32x32, holds ")"). Ink erased to the per-column body pink, "d" drawn in
+  Verdana Bold 12. Digits are untouched sprites at x=41 (+x=31 for tens).
+  Weekday glyphs: chunk 1 tiles 88+4i, Mon-first, Arial Bold 11 like the date box.
+- `今日` -> "Today": chunk 1 tiles 116 (64x32, palette 1), Arial Narrow Bold 11
+  (Arial Bold 10 touched the rim; critic fail, fixed).
+- Header "1ヶ月目" -> "1 mo": chunk 4 tiles 24 (ヶ月) + 40 (目), drawn as one 48x32
+  canvas, Verdana Bold Italic 22, solid blue glyph + white rim + dark outline.
+  The digit sprite (x=96) is fixed by code, so the group centres at x=126.5
+  (JP was 128.5).
+- Weekday row -> "Su Mo Tu We Th Fr Sa": sub BG2 (not BG0), 8bpp; chunk 3 tile
+  data starts at byte 220 (= VRAM 0x06210000). Map rows 3-5 tile IDs are
+  hard-coded from the live map; ink ramps are palette indices (palette and map
+  are not stored raw in the chunk). A tile used twice must come out identical.
+Checked in game (test save): month 1 day 1 (Fr) with Today, days 23 Sa / 24 Su,
+month 2 days 1 Su / 11 We / 24 Tu, header "2 mo". Critic PASS on round 2.
+Screenshots: qa/schedule_labels_ingame.png, qa/schedule_labels_round2.png.
+
+### Next: own-number date labels (user decision 2026-12-16)
+Mockups in qa/ (git-ignored): schedule_header_mockup_C.png, top_tab_mockup_wd_first.png,
+top_datebox_mockup_wd_first.png. The user liked all of them and left the choice to
+Claude. Chosen:
+- Schedule header: Option C, "1st month" (big number, small raised ordinal, then
+  "month"), our own blue/white/outline lettering (Verdana Bold Italic 22/13/19), centred
+  on x=128. The game only has 3 month glyphs (chunk 4 tiles 0/8/16), so 3 labels.
+- Schedule tab: "Fri 1st" (Verdana Bold 12, ordinal 8, raised).
+- Date box top line: "1st month  Fri 1st" in Arial Bold 12 / 8 (Verdana does not fit
+  the ~112 px line: 136 px worst case). "PM 06:00" stays as is.
+- Heights: align each piece by measuring dark ink rows against the game's own digit
+  glyph (never by a font's "0" bbox: Verdana's 0 overshoots 1 px, which put "d" 1 px high).
+All three need the game's sprite layout changed (fixed sprite positions/sizes,
+digits and weekdays are separate 16x16 sprites). Findings so far, Schedule header:
+- Sub OAM shadow buffer at 0x021B8F90 (entry n at +8n); header = entries 12-14.
+- OAM is built every frame by a cell renderer at 0x0201ACxx-0x0201AEAC (writes attr2
+  at 0x0201AEA4): r7 = cell OBJ entry (attrs at +4/+6/+8/+0xA), r9 = sprite object,
+  final x/y on the stack (sp+0x4C/0x4E). Month change only switches the digit
+  sprite's tile (OAM tile 0 -> 4 -> 8), so the layout comes from a cell bank loaded
+  at runtime, not from code immediates (no MOV #0x60/#0x71/#0x91 in ARM9; no overlays).
+- Next step: find which file/chunk the cell bank comes from (break on writes to the
+  cell entries at scene load) and whether giving the header wider sprites is a data edit.
+- Also still JP: the flea market and shop "ヶ月目" counters (market ch2, shop ch1).
+Disassembly: capstone is not in the venv; a scratch copy was used (pip --target).
 
 ## Other review findings not yet addressed
 - Hook sizes for `script_en.bin` / `script_remap.bin` are baked into the hook at

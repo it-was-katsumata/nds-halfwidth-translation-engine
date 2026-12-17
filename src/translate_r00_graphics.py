@@ -4263,8 +4263,10 @@ def _hud_put(tiles, t0, wt, ht, px):
                     tiles[base + y * 4 + x // 2] = (lo & 15) | ((hi & 15) << 4)
 
 
-def _hud_text(canvas, text, font_spec, x0, baseline, centre_width=None):
-    """Draw text with a TrueType font, coverage mapped to palette 1 (ink)..9 (edge).
+def _hud_text(canvas, text, font_spec, x0, baseline, centre_width=None,
+              ramp=tuple(range(1, 10))):
+    """Draw text with a TrueType font, coverage mapped onto `ramp` (ink first,
+    palest edge last; default palette 1..9).
 
     The bottom of the font's digits lands on `baseline`. With centre_width, the
     text is centred in columns [x0, x0 + centre_width).
@@ -4282,7 +4284,7 @@ def _hud_text(canvas, text, font_spec, x0, baseline, centre_width=None):
             c = im.getpixel((x, y)) / 255
             Y, X = top + y, x0 + x
             if c > 0.15 and 0 <= Y < len(canvas) and 0 <= X < len(canvas[0]):
-                canvas[Y][X] = max(1, min(9, round(9 - c * 8)))
+                canvas[Y][X] = ramp[round((1 - c) * (len(ramp) - 1))]
 
 
 def date_hud_edit(tiles, base):
@@ -4328,6 +4330,213 @@ def patch_date_hud(rom, arm9, orig_rom):
                                {chunk_idx: compress_with_header(ancg[:8] + bytes(tiles))})
         print(f"  date HUD: {fname}[{chunk_idx}] base tile {base}: "
               f"{len(cur_data):,} -> {len(new_data):,} bytes")
+
+
+# ── Schedule screen: 4日(月) tab, 今日 button, 1ヶ月目 header, weekday row ─
+# Same wording and fonts as the date box ("d", "mo", two-letter weekdays).
+# Found live on the Schedule screen (main room -> R -> A), 2026-12-16:
+# * Chunk 1 = main OBJ sheet, palette 0 (pink tab) / 1 (yellow Today pill).
+#   The tab is two sprites at y=-8: tiles 0 (64x32, x=16, holds 日( ) and
+#   32 (32x32, x=80, holds ")"). The day digits are 16x16 sprites at x=41
+#   (and x=31 for the tens); the weekday is a 16x16 sprite at x=73 from the
+#   glyphs at tile 88 + 4*i, Mon-first (月火水木金土日). 今日 = tiles 116
+#   (64x32, palette 1, x=113, y=-8).
+# * Chunk 4 = sub OBJ sheet, palette 0: the header is three sprites at y=-5:
+#   tile 0 the month digit (x=96), 24 = ヶ月 (32x32, x=113), 40 = 目 (16x32,
+#   x=145). "mo" is drawn across the last two as one 48x32 canvas.
+# * Chunk 3 = sub BG2, 8bpp; tile data starts at byte 220 and is a straight
+#   copy of VRAM 0x06210000. The weekday row is map rows 4-5, cols 4-27
+#   (tiles 0x27-0x3E and 0x3F-0x56, each used once in the map); the kanji ink
+#   lies only in those rows except the tip of 月, which reaches into row 3
+#   (tile 0x19, also used once). Neither the 8bpp palette nor the tilemap is
+#   stored raw in the chunk, so the ink ramps below are palette indices read
+#   off the live palette (RGB in the comments).
+SCHED_TABLE_ENTRIES = 6
+SCHED_TAB_RAMP = (1, 2, 3, 4, 6, 7, 8, 9, 10, 11)     # main OBJ pal 0, dark->pale (5 is the grey shadow)
+SCHED_TAB_BODY = (12, 13, 14)                          # pink body shades
+SCHED_TAB_SPRITES = ((0, 8, 36, 60), (32, 4, 6, 16))   # (tile, width in tiles, erase x0, x1)
+SCHED_TAB_ROWS = (13, 26)                              # rows between the two white stripes
+SCHED_TAB_DAY_LABEL = ("d", 38)                        # text, x in the 64x32 tab sprite
+SCHED_TAB_DIGIT = (52, 12)    # digit "1" glyph tile, sprite y (+8 for the tab's y=-8)
+SCHED_TAB_DARK = (1, 2, 3, 4)  # ink indices that count as the glyph body when aligning
+SCHED_WEEKDAY_TILE = 88
+SCHED_TODAY = (116, ("Today", "C:/Windows/Fonts/ARIALNB.TTF", 11), 22, 52, 22)  # 1px fill to the rim each side
+SCHED_TODAY_RAMP = (1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)   # main OBJ pal 1 (3 = grey shadow)
+SCHED_TODAY_KEEP = (0, 3, 14, 15)                      # transparent, shadow, body, rim
+SCHED_HEADER = (24, 40)                                # ヶ月 (4x4) and 目 (2x4) sprite tiles
+SCHED_HEADER_LABEL = ("mo", ("C:/Windows/Fonts/verdanaz.ttf", 22), 4, 24)  # text, font, x, baseline;
+# "1 mo" then spans screen x 99-154 (centre 126.5; 1ヶ月目 was 99-158). The digit sprite is fixed.
+SCHED_HEADER_INK = (3, 15, 1)                          # sub OBJ pal 0: blue core, white rim, dark outline
+SCHED_BG_TILE_OFS = 220
+SCHED_ROW_TILES = (                                    # map rows 3-5, cols 4-27 (entry & 0x3FF, hflip bit 0x400)
+    [0x16, 0x17, 0x17, 0x18, 0x17, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x17,
+     0x17, 0x1F, 0x41D, 0x20, 0x21, 0x22, 0x23, 0x23, 0x24, 0x17, 0x25, 0x26],
+    list(range(0x27, 0x3F)),
+    list(range(0x3F, 0x57)),
+)
+SCHED_ROW_BG = 39                                      # (136,176,72) cell fill
+SCHED_ROW_CELLS = [                                    # label, ink ramp (dark -> pale)
+    ("Su", (9, 14, 18, 21, 29, 36)),                   # red   (128,64,48) .. (128,168,72)
+    ("Mo", (7, 11, 13, 16, 19, 24, 28, 36)),           # green (64,96,16)  .. (128,168,72)
+    ("Tu", (7, 11, 13, 16, 19, 24, 28, 36)),
+    ("We", (7, 11, 13, 16, 19, 24, 28, 36)),
+    ("Th", (7, 11, 13, 16, 19, 24, 28, 36)),
+    ("Fr", (7, 11, 13, 16, 19, 24, 28, 36)),
+    ("Sa", (10, 15, 20, 27, 36)),                      # blue  (80,72,128) .. (128,168,72)
+]
+SCHED_ROW_BASELINE = 18                                # canvas row (map row 3 = rows 0-7)
+
+
+def _sched_weekday_row(c3):
+    """Erase 日月火水木金土 from the sub BG2 cells and draw Su..Sa (in place)."""
+    def tile_px(t):
+        b = SCHED_BG_TILE_OFS + t * 64
+        return [list(c3[b + y * 8:b + y * 8 + 8]) for y in range(8)]
+
+    canvas = [[0] * 192 for _ in range(24)]
+    for r, row in enumerate(SCHED_ROW_TILES):
+        for c, e in enumerate(row):
+            px = tile_px(e & 0x3FF)
+            for y in range(8):
+                for x in range(8):
+                    canvas[r * 8 + y][c * 8 + x] = px[y][7 - x if e & 0x400 else x]
+    # Cell interiors = runs of the fill colour on a clean row (canvas row 21).
+    runs, x = [], 0
+    while x < 192:
+        if canvas[21][x] == SCHED_ROW_BG:
+            x0 = x
+            while x < 192 and canvas[21][x] == SCHED_ROW_BG:
+                x += 1
+            runs.append((x0, x))
+        x += 1
+    if len(runs) != 7 or any(b - a != 22 for a, b in runs):
+        raise RuntimeError(f"schedule weekday row: unexpected cells {runs}")
+    for (x0, x1), (label, ramp) in zip(runs, SCHED_ROW_CELLS):
+        for y in range(6, 22):              # rows 5 and 22 hold the corner pixels
+            for x in range(x0, x1):
+                canvas[y][x] = SCHED_ROW_BG
+        _hud_text(canvas, label, DATE_HUD_WEEKDAY_FONT, x0, SCHED_ROW_BASELINE,
+                  centre_width=x1 - x0, ramp=ramp)
+    # Write back. No tile of rows 3-5 is used anywhere else in the map; the
+    # ones used twice here (0x17, 0x23, 0x1D and its mirror) must come out the
+    # same at every use (0x23 carries faint AA of 金's top in both copies).
+    done = {}
+    for r, row in enumerate(SCHED_ROW_TILES):
+        for c, e in enumerate(row):
+            t, flip = e & 0x3FF, e & 0x400
+            px = [[canvas[r * 8 + y][c * 8 + (7 - x if flip else x)] for x in range(8)]
+                  for y in range(8)]
+            if t in done:
+                if done[t] != px:
+                    raise RuntimeError(f"schedule weekday row: tile 0x{t:X} differs between its uses")
+                continue
+            done[t] = px
+            b = SCHED_BG_TILE_OFS + t * 64
+            for y in range(8):
+                c3[b + y * 8:b + y * 8 + 8] = bytes(px[y])
+
+
+def _sched_outlined_text(canvas, text, font_spec, x0, baseline, ink):
+    """Header style: solid blue glyph, 1px white rim and 1px dark outline
+    around it (the month digit's look; a rim inside the glyph left the thin
+    strokes hollow)."""
+    core, rim, outline = ink
+    f = ImageFont.truetype(*font_spec)
+    bb = f.getbbox(text)
+    im = Image.new("L", (bb[2] - bb[0] + 8, 40), 0)
+    ImageDraw.Draw(im).text((4 - bb[0], 4), text, font=f, fill=255)
+    H, W = len(canvas), len(canvas[0])
+    top = baseline - (4 + f.getbbox("0")[3] - 1)
+    glyph = {(x0 - 4 + x, top + y) for y in range(im.height) for x in range(im.width)
+             if im.getpixel((x, y)) >= 128}
+
+    def grow(s):
+        return s | {(x + dx, y + dy) for x, y in s for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+
+    rimmed = grow(glyph)
+    for layer, idx in ((grow(rimmed), outline), (rimmed, rim), (glyph, core)):
+        for x, y in layer:
+            if 0 <= x < W and 0 <= y < H:
+                canvas[y][x] = idx
+
+
+def patch_schedule_labels(rom, arm9, orig_rom):
+    """Translate the Schedule screen's tab, Today button, header and weekday row."""
+    fname = "bmp/schedule.R00"
+    cur_data = bytes(rom.getFileByName(fname))
+    entries = [read_chunk_entry(arm9, SCHEDULE_TABLE, i) for i in range(SCHED_TABLE_ENTRIES)]
+
+    def load(i):
+        o, s = entries[i]
+        dec, _ = decode_lzss_blob(cur_data[o:o + s])
+        return dec
+
+    # Chunk 1: tab, weekday glyphs, Today.
+    c1 = load(1)
+    tiles = bytearray(c1[8:])
+    y0, y1 = SCHED_TAB_ROWS
+    for t0, wt, ex0, ex1 in SCHED_TAB_SPRITES:
+        px = _hud_get(tiles, t0, wt, 4)
+        for x in range(ex0, ex1):
+            body = [px[y][x] for y in range(y0, y1) if px[y][x] in SCHED_TAB_BODY]
+            fill = max(set(body), key=body.count)
+            for y in range(y0, y1):
+                if px[y][x] not in SCHED_TAB_BODY:
+                    px[y][x] = fill
+        if t0 == SCHED_TAB_SPRITES[0][0]:
+            # Stand "d" on the same row as the game's digits: measure the dark
+            # ink bottom of the digit glyph and of the rendered "d" (aligning the
+            # font's "0" left it 1 px high: Verdana's round 0 overshoots the line).
+            text, x = SCHED_TAB_DAY_LABEL
+            dt, dy = SCHED_TAB_DIGIT
+            digit = _hud_get(tiles, dt, 2, 2)
+            target = dy + max(y for y in range(16)
+                              if any(v in SCHED_TAB_DARK for v in digit[y]))
+            probe = [[0] * len(px[0]) for _ in range(len(px))]
+            _hud_text(probe, text, DATE_HUD_LABEL_FONT, x, target, ramp=SCHED_TAB_RAMP)
+            bottom = max(y for y in range(len(probe))
+                         if any(v in SCHED_TAB_DARK for v in probe[y]))
+            _hud_text(px, text, DATE_HUD_LABEL_FONT, x, 2 * target - bottom,
+                      ramp=SCHED_TAB_RAMP)
+        _hud_put(tiles, t0, wt, 4, px)
+    for i, label in enumerate(DATE_HUD_WEEKDAYS):
+        g = [[0] * 16 for _ in range(16)]
+        _hud_text(g, label, DATE_HUD_WEEKDAY_FONT, 0, DATE_HUD_WEEKDAY_BASELINE,
+                  centre_width=16, ramp=SCHED_TAB_RAMP)
+        _hud_put(tiles, SCHED_WEEKDAY_TILE + 4 * i, 2, 2, g)
+    t0, (text, font, size), tx0, tx1, base = SCHED_TODAY
+    px = _hud_get(tiles, t0, 8, 4)
+    for y in range(y0, y1):
+        for x in range(tx0, tx1):
+            if px[y][x] not in SCHED_TODAY_KEEP:
+                px[y][x] = 14
+    _hud_text(px, text, (font, size), tx0, base, centre_width=tx1 - tx0,
+              ramp=SCHED_TODAY_RAMP)
+    _hud_put(tiles, t0, 8, 4, px)
+    new_c1 = c1[:8] + bytes(tiles)
+
+    # Chunk 4: header ヶ月目 -> "mo".
+    c4 = load(4)
+    tiles = bytearray(c4[8:])
+    ta, tb = SCHED_HEADER
+    canvas = [[0] * 48 for _ in range(32)]
+    text, font_spec, x, base = SCHED_HEADER_LABEL
+    _sched_outlined_text(canvas, text, font_spec, x, base, SCHED_HEADER_INK)
+    _hud_put(tiles, ta, 4, 4, [row[:32] for row in canvas])
+    _hud_put(tiles, tb, 2, 4, [row[32:] for row in canvas])
+    new_c4 = c4[:8] + bytes(tiles)
+
+    # Chunk 3: weekday row.
+    c3 = bytearray(load(3))
+    _sched_weekday_row(c3)
+
+    new_data = rebuild_r00(rom, arm9, fname, SCHEDULE_TABLE, entries, cur_data, {
+        1: compress_with_header(new_c1),
+        3: compress_with_header(bytes(c3)),
+        4: compress_with_header(new_c4),
+    })
+    print(f"  schedule labels: tab, Today, header, weekday row: "
+          f"{len(cur_data):,} -> {len(new_data):,} bytes")
 
 
 def patch_item_list(rom, arm9, orig_rom):
@@ -6891,6 +7100,7 @@ PATCH_OP_FILES = {
     "title_back": ["bmp/title.R00"],
     "sound_back": ["bmp/sound.R00"],
     "date_hud": [c[0] for c in DATE_HUD_CHUNKS],
+    "schedule_labels": ["bmp/schedule.R00"],
 }
 
 
@@ -6998,6 +7208,10 @@ def main() -> int:
     if "schedule" not in skip:
         print("\nPatching schedule.R00 (calendar buttons)...")
         patch_schedule(rom, arm9, orig_rom)
+
+    if "schedule_labels" not in skip:
+        print("\nPatching schedule.R00 (tab, Today, header, weekday row)...")
+        patch_schedule_labels(rom, arm9, orig_rom)
 
     if "market" not in skip:
         print("\nPatching market.R00 (flea market buttons)...")
