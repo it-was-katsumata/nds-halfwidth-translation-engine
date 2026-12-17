@@ -70,6 +70,7 @@ NC_REPLACE_BIN  = ROOT / "translation_data" / "name_copy_replacement.bin"
 NT_REPLACE_BIN  = ROOT / "translation_data" / "name_tag_replacement.bin"
 ST_REPLACE_BIN  = ROOT / "translation_data" / "sched_tab_replacement.bin"
 DB_REPLACE_BIN  = ROOT / "translation_data" / "date_box_replacement.bin"
+PY_REPLACE_BIN  = ROOT / "translation_data" / "price_yen_replacement.bin"
 PATCHED_ROM     = ROOT / "roms" / "YNAJA4_00_patched.nds"
 
 # ARM9 layout — original
@@ -125,6 +126,25 @@ SCHED_TAB_HOOK_ADDR     = 0x023C1100     # must match build_boot_hook.py
 DATE_BOX_SITE           = 0x02034414
 DATE_BOX_ORIG_WORD      = 0xE18010B2     # `strh r1, [r0, r2]`
 DATE_BOX_HOOK_ADDR      = 0x023C1300     # must match build_boot_hook.py
+# Item price in the shop / flea-market bubble: "１０００円" -> "1000 yen".
+# The price routine (0x02035600) copies 2-byte digits from the table at
+# 0x0207CA98 (full-width ０-９, then 円); English text has no full-width digits
+# (the encoder turns CMD 0x02 into the ASCII CMD 0x03), so the table gets the
+# half-width codes (0x90 page + ASCII cell). Its only other user is that CMD
+# 0x02. Hook 9 replaces the 円 store with " yen"; the routine's own width
+# sums for centring change from 12 px per digit / 12 for 円 to 6 / 24.
+PRICE_YEN_SITE          = 0x020356E4
+PRICE_YEN_ORIG_WORD     = 0xE5C84000     # `strb r4, [r8]`
+PRICE_YEN_HOOK_ADDR     = 0x023C15A0     # must match build_boot_hook.py
+DIGIT_TABLE_ADDR        = 0x0207CA98
+DIGIT_TABLE_ORIG        = bytes.fromhex("9371937293739374937593769377937893799" "37a")
+DIGIT_TABLE_NEW         = bytes(b for d in range(10) for b in (0x90, 0x30 + d))
+PRICE_WORD_EDITS = [    # (address, original word, new word, what)
+    (0x020356AC, 0xE287700C, 0xE2877006, "add r7, r7, #12 -> #6 (digit width)"),
+    (0x020356F4, 0xE287100C, 0xE2871018, "add r1, r7, #12 -> #24 (' yen' width)"),
+    (0x0203570C, 0xE5C82001, 0xE1A00000, "strb r2, [r8, #1] -> nop (2nd byte of 円)"),
+    (0x02035720, 0xE5C87002, 0xE1A00000, "strb r7, [r8, #2] -> nop (NUL; Hook 9 writes it)"),
+]
 
 SCRIPT_DIR  = "sou"
 
@@ -190,6 +210,10 @@ def main() -> int:
     print(f"Remap table: {len(remap_blob):>9,} bytes")
     # Hook 5 is the last stub in the blob; an older boot_hook.bin stops
     # before it and the planted branch would jump into zeros.
+    if HOOK_DEST_RAM + len(hook_blob) <= PRICE_YEN_HOOK_ADDR:
+        print(f"ERROR: {args.hook_bin} ends at 0x{HOOK_DEST_RAM+len(hook_blob):08x}, "
+              f"before Hook 9 at 0x{PRICE_YEN_HOOK_ADDR:08x} - rerun build_boot_hook.py")
+        return 1
     if HOOK_DEST_RAM + len(hook_blob) <= DATE_BOX_HOOK_ADDR:
         print(f"ERROR: {args.hook_bin} ends at 0x{HOOK_DEST_RAM+len(hook_blob):08x}, "
               f"before Hook 8 at 0x{DATE_BOX_HOOK_ADDR:08x} - rerun build_boot_hook.py")
@@ -397,6 +421,33 @@ def main() -> int:
     struct.pack_into("<I", arm9, db_off, b_db)
     print(f"  [5g] Date box HUD update (ARM9+0x{db_off:x}) "
           f"0x{cur_db:08x} -> 0x{b_db:08x}  (B 0x{DATE_BOX_HOOK_ADDR:08x})")
+
+    # ── 5h. Item price "1000 yen": B to hook 9, half-width digit table, widths ──
+    py_off = PRICE_YEN_SITE - ARM9_RAM_BASE
+    cur_py = struct.unpack_from("<I", arm9, py_off)[0]
+    if cur_py != PRICE_YEN_ORIG_WORD:
+        print(f"ERROR: price yen site 0x{PRICE_YEN_SITE:08x} = 0x{cur_py:08x}, "
+              f"expected 0x{PRICE_YEN_ORIG_WORD:08x}")
+        return 1
+    b_py = 0xEA000000 | (((PRICE_YEN_HOOK_ADDR - (PRICE_YEN_SITE + 8)) >> 2) & 0x00FFFFFF)
+    built_py = struct.unpack("<I", PY_REPLACE_BIN.read_bytes()[:4])[0]
+    if built_py != b_py:
+        print(f"ERROR: {PY_REPLACE_BIN} holds 0x{built_py:08x}, expected 0x{b_py:08x} "
+              f"- PRICE_YEN_HOOK_ADDR differs from build_boot_hook.py")
+        return 1
+    struct.pack_into("<I", arm9, py_off, b_py)
+    t_off = DIGIT_TABLE_ADDR - ARM9_RAM_BASE
+    if bytes(arm9[t_off:t_off + 20]) != DIGIT_TABLE_ORIG:
+        print(f"ERROR: digit table 0x{DIGIT_TABLE_ADDR:08x} is not the original"); return 1
+    arm9[t_off:t_off + 20] = DIGIT_TABLE_NEW
+    for addr, orig, new, what in PRICE_WORD_EDITS:
+        off = addr - ARM9_RAM_BASE
+        cur = struct.unpack_from("<I", arm9, off)[0]
+        if cur != orig:
+            print(f"ERROR: 0x{addr:08x} = 0x{cur:08x}, expected 0x{orig:08x} ({what})"); return 1
+        struct.pack_into("<I", arm9, off, new)
+    print(f"  [5h] Item price: B 0x{PRICE_YEN_HOOK_ADDR:08x} at 0x{PRICE_YEN_SITE:08x}, "
+          f"half-width digit table, {len(PRICE_WORD_EDITS)} word edits")
 
     # ── 5b. Apply Category B pointer table patches ──
     if PTR_PATCHES_BIN.is_file():

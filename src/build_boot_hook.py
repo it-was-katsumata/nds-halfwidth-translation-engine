@@ -186,6 +186,17 @@ DATE_BOX_BUF            = 0x023C4800     # 1 KB composition buffer (outside the 
 DATE_BOX_DATE           = 0x021BC0B4 + 0xE00   # +0xFE month index, +0xFF day index
 DATE_BOX_OBJ_BASE_IDX   = 0x021BE0B6     # s16: first HUD object
 DATE_BOX_FRAME_BASE     = 0x021BE0B4     # s16: HUD frame base (digit d = base + 1 + d)
+# Hook 9: shop / flea-market price in the item bubble ("1000 yen"). The price
+# routine at 0x02035600 builds "<digits>円" on the stack from the digit table
+# at 0x0207CA98 (made half-width by build_patched_rom.py) and stores the two
+# bytes of 円 plus a NUL. Its first store, `strb r4, [r8]` at 0x020356E4,
+# becomes `B hook9`, which writes " yen" + NUL (ASCII cells; the digits leave
+# page 0x90 selected); the two later stores are NOPed by build_patched_rom.py.
+PRICE_YEN_SITE          = 0x020356E4
+PRICE_YEN_ORIG_WORD     = 0xE5C84000     # strb r4, [r8]
+PRICE_YEN_RETURN        = 0x020356E8
+PRICE_YEN_HOOK_ADDR     = 0x023C15A0     # between Hook 8's code and its data
+PRICE_YEN_TEXT          = b" yen"
 OBJ_VRAM_MAIN           = 0x06400000     # the box is on the top screen: main engine when
 OBJ_VRAM_SUB            = 0x06600000     # POWCNT1 bit 15 (LCD swap) is set, else sub (Jobs)
 # Everything in boot_hook.bin is copied to 0x023C0000 by the autoload entry,
@@ -1012,6 +1023,17 @@ def assemble_date_box_hook() -> bytes:
     return bytes(encoded)
 
 
+def assemble_price_yen_hook() -> bytes:
+    """Assemble Hook 9 at PRICE_YEN_HOOK_ADDR: write " yen" + NUL at [r8]."""
+    lines = []
+    for i, ch in enumerate(PRICE_YEN_TEXT + b"\x00"):
+        lines += [f"mov ip, #0x{ch:02x}", f"strb ip, [r8, #{i}]"]
+    lines.append(f"b 0x{PRICE_YEN_RETURN:08x}")
+    k = ks.Ks(ks.KS_ARCH_ARM, ks.KS_MODE_ARM)
+    encoded, _ = k.asm("\n".join(lines), addr=PRICE_YEN_HOOK_ADDR)
+    return bytes(encoded)
+
+
 def arm_bl(src: int, dst: int) -> int:
     """Encode an ARM-mode `BL dst` placed at address src."""
     return 0x0B000000 | arm_branch(src, dst)
@@ -1196,7 +1218,17 @@ def main() -> int:
     if DATE_BOX_DATA + DATE_BOX_DATA_SIZE > DATE_BOX_BUF:
         print(f"ERROR: hook 8 data runs into its buffer at 0x{DATE_BOX_BUF:08x}")
         return 1
-    blob8 = blob8 + b"\x00" * (DATE_BOX_DATA - (DATE_BOX_HOOK_ADDR + len(blob8)))
+    if DATE_BOX_HOOK_ADDR + len(blob8) > PRICE_YEN_HOOK_ADDR:
+        print(f"ERROR: hook 8 runs into Hook 9 at 0x{PRICE_YEN_HOOK_ADDR:08x}")
+        return 1
+    blob8 = blob8 + b"\x00" * (PRICE_YEN_HOOK_ADDR - (DATE_BOX_HOOK_ADDR + len(blob8)))
+    blob9 = assemble_price_yen_hook()
+    print(f"Hook 9 (PriceYen):      {len(blob9) // 4} words -> {len(blob9)} bytes "
+          f"(RAM 0x{PRICE_YEN_HOOK_ADDR:08x}..0x{PRICE_YEN_HOOK_ADDR+len(blob9):08x})")
+    if PRICE_YEN_HOOK_ADDR + len(blob9) > DATE_BOX_DATA:
+        print(f"ERROR: hook 9 runs into Hook 8's data at 0x{DATE_BOX_DATA:08x}")
+        return 1
+    blob8 = blob8 + blob9 + b"\x00" * (DATE_BOX_DATA - (PRICE_YEN_HOOK_ADDR + len(blob9)))
     blob8 += DATE_BOX_MAGIC + b"\x00" * (DATE_BOX_DATA_SIZE - len(DATE_BOX_MAGIC))
     blob7 += blob8
 
@@ -1270,6 +1302,12 @@ def main() -> int:
     out_db_replace = OUT_REPLACE_BIN.parent / "date_box_replacement.bin"
     out_db_replace.write_bytes(struct.pack("<I", b_instr_db))
     print(f"Wrote {out_db_replace}: B 0x{DATE_BOX_HOOK_ADDR:08x} (encoded 0x{b_instr_db:08x})")
+
+    # Replacement for the price routine's 円 store at 0x020356E4 (Hook 9):
+    b_instr_py = arm_branch(PRICE_YEN_SITE, PRICE_YEN_HOOK_ADDR)
+    out_py_replace = OUT_REPLACE_BIN.parent / "price_yen_replacement.bin"
+    out_py_replace.write_bytes(struct.pack("<I", b_instr_py))
+    print(f"Wrote {out_py_replace}: B 0x{PRICE_YEN_HOOK_ADDR:08x} (encoded 0x{b_instr_py:08x})")
     return 0
 
 

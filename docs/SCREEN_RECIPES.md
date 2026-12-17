@@ -99,6 +99,7 @@ LOOK! Editorial, Event Planning Co., Gatten Ginpei.
 | Gallery | bottom-right, tap (220, 36) |
 | COOKIE MUSIC | bottom-right, tap (28, 60); or default view, tap (145, 158) |
 | Junko's Room | bottom-right, tap (172, 156) |
+| AKINDO (flea market) | top-left, tap (190, 148), just above the Move button. **Event: open Sat & Sun 09:00-15:00 only**; on other days or hours it is not there. Found by the user 2026-12-16 (test save, month 1 Sat 2nd, 11:00 AM). Save states (`tmp_lint_review/*.State`) are only safe with the build they were made on: loading one after a rebuild crashed the game in Try Open Shop. To get there on a fresh boot: Sleep (tap (66, 61); 4 Hours = Down x3, A) four times from Fri 6 PM to Sat 10 AM, dismissing "Time to get up" with A before each Sleep tap. Inside: open the shop / buy screen shows 所持金 and 99000 円, the item title card and the price in the bubble. |
 
 Scripts: `tmp_lint_review/map_scan.py` (finds locations),
 `tmp_lint_review/map_verify.py` (replays and checks every route).

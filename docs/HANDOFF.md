@@ -186,6 +186,27 @@ flea market (market.R00) was checked by the user: AKINDO (next to the Park) ->
 open the shop, list an item, choose the time; the box shows correctly. The black blocks on
 the status screen after Kill Time stay with the guard in place, so they are not
 Hook 8; the user has seen them before and puts them down to the edited test save.
+**Shop / flea-market money box and price: DONE 2026-12-16** (checked in game at
+AKINDO buy + listing screens and the Convenience Store).
+- 所持金 -> "Money", 円 -> "yen": baked into one 128x64 OBJ frame (palette 2, the
+  digits are separate sprites) at tiles 212-339 of market.R00 chunk 2 AND shop.R00
+  chunk 1. Op `money_box` (step 7) erases both labels and draws them, placed by
+  measured ink ("yen" 3 px after the last digit; 2 px read as "99000yen").
+- Bubble price "１０００円" -> "1000 yen": built by the routine at 0x02035600 from
+  the digit table 0x0207CA98 (full-width 0-9, then 円). Step 6 makes the table
+  half-width (0x90 + ASCII; its only other user is the JP-only CMD 0x02), Hook 9
+  (0x023C15A0) writes " yen" in place of 円, two stores are NOPed and the centring
+  widths become 6 px per digit / 24 for " yen". Verifier: 43 checks.
+- The item title card (e.g. "THE左脳力！Vol.1", "リップパレットA") is still JP;
+  out of scope for now (user).
+- Findings for the user (not changed): the listing line reads "Let's try listing
+  this item for 700 for 1 hours!" (no "yen", "1 hours"); the AKINDO map card wraps
+  "★Vendors" as "★Vendor / s"; the map location cards also carry JP fee strings
+  ("入場料 1000円" etc.) at 0x02066DA0-0x02066F1B in ARM9, not checked in game.
+- Testing lesson: loading a save state made on an earlier build after swapping the
+  ROM crashed the game in Try Open Shop (heap free-list corruption in the 0x320
+  file-table block, CPU exception handler at 0x02005C68). The same flow from a
+  fresh boot works. Use save states only within the same build.
 How the scene data works (same for the top screen):
 - Object table in ARM9 (Schedule at 0x0207FD9C main / 0x0207FE00.. sub): 8-byte
   records (4, frame, centre x, centre y), -1 ends. Objects live at

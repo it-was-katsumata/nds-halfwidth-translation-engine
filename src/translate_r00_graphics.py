@@ -4774,6 +4774,76 @@ def patch_date_box_data(rom, arm9, orig_rom):
           f"(frame x {DATE_BOX_CX - worst // 2}-{DATE_BOX_CX + (worst + 1) // 2 - 1})")
 
 
+# ── Money box: 所持金 -> "Money", 円 -> "yen" (shops and AKINDO's flea market) ──
+# A 128x64 OBJ frame (two 64x64 sprites at x=128/192, y=-1, palette 2) with the
+# label baked in; the amount is separate 16x16 digit sprites right-aligned
+# before 円 (their ink ends at frame x 103, rows 19-27). The same frame is in
+# both files below at tiles 212-339; it is found by content. Wording: "Money"
+# like the ARM9 label replacement, "yen" like "Cash: 99000 yen" (user,
+# 2026-12-16).
+MONEY_BOX_CHUNKS = [
+    ("bmp/market.R00", MARKET_TABLE, 6, 2),
+    ("bmp/shop.R00",   0x020810DC, 231, 1),
+]
+MONEY_BOX_BASE = 212                          # left half; right half = +64
+MONEY_LABEL = ("Money", ("C:/Windows/Fonts/arialbd.ttf", 11), "Mone",
+               (80, 122), 2, 16, 5, 12,       # erase x0..x1, rows y0..y1, background, baseline row
+               (14, 13, 12, 10, 9, 7, 6))     # white ink -> green (index 5)
+MONEY_YEN = ("yen", ("C:/Windows/Fonts/ARIALNB.TTF", 10), "en",
+             (107, 122), 17, 30, 11, 27,      # 円's box, panel colour b, digits' bottom row
+             (2, 4, 6, 7))                    # dark teal ink -> panel green
+MONEY_YEN_LEFT = 107                          # 3 px after the last digit's ink (frame x 103); 2 px read as one word
+MONEY_KEEP = (0, 3)                           # transparent, shadow
+
+
+def _money_box_edit(canvas):
+    for text, font, ref, (x0, x1), y0, y1, bg, base, ramp in (MONEY_LABEL, MONEY_YEN):
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                if canvas[y][x] not in MONEY_KEEP:
+                    canvas[y][x] = bg
+        # Stand the letters without descenders (ref) on `base`, measured by ink.
+        probe = [[0] * 128 for _ in range(64)]
+        _hud_text(probe, ref, font, 8, 40, ramp=ramp)
+        bottom = max(y for y in range(64) if any(v == ramp[0] for v in probe[y]))
+        probe = [[0] * 128 for _ in range(64)]
+        _hud_text(probe, text, font, 8, 40, ramp=ramp)
+        cols = [c for c in range(128) if any(row[c] for row in probe)]
+        w = cols[-1] - cols[0] + 1
+        if text == MONEY_LABEL[0]:
+            left = (x0 + x1 - w) // 2
+        else:
+            left = MONEY_YEN_LEFT
+            if left + w > x1:
+                raise RuntimeError(f"money box: '{text}' is {w} px, ends past x {x1}")
+        _hud_text(canvas, text, font, left - (cols[0] - 8), 40 + base - bottom, ramp=ramp)
+
+
+def patch_money_box(rom, arm9, orig_rom):
+    """Translate the money box label in every file that carries it."""
+    for fname, table_addr, n_entries, chunk_idx in MONEY_BOX_CHUNKS:
+        cur_data = bytes(rom.getFileByName(fname))
+        entries = [read_chunk_entry(arm9, table_addr, i) for i in range(n_entries)]
+        c_o, c_s = entries[chunk_idx]
+        ancg, _ = decode_lzss_blob(cur_data[c_o:c_o + c_s])
+        tiles = bytearray(ancg[8:])
+        o, s = read_chunk_entry(orig_rom.arm9, MONEY_BOX_CHUNKS[0][1], MONEY_BOX_CHUNKS[0][3])
+        ref = decode_lzss_blob(bytes(orig_rom.getFileByName(MONEY_BOX_CHUNKS[0][0]))[o:o + s])[0][8:]
+        key = ref[(MONEY_BOX_BASE + 64) * 32:(MONEY_BOX_BASE + 80) * 32]
+        b = MONEY_BOX_BASE
+        if bytes(tiles[(b + 64) * 32:(b + 80) * 32]) != key:
+            raise RuntimeError(f"money box: frame not at tile {b} in {fname}[{chunk_idx}]")
+        left = _hud_get(tiles, b, 8, 8); right = _hud_get(tiles, b + 64, 8, 8)
+        canvas = [left[y] + right[y] for y in range(64)]
+        _money_box_edit(canvas)
+        _hud_put(tiles, b, 8, 8, [row[:64] for row in canvas])
+        _hud_put(tiles, b + 64, 8, 8, [row[64:] for row in canvas])
+        new_data = rebuild_r00(rom, arm9, fname, table_addr, entries, cur_data,
+                               {chunk_idx: compress_with_header(ancg[:8] + bytes(tiles))})
+        print(f"  money box: {fname}[{chunk_idx}] tiles {b}-{b + 127}: "
+              f"{len(cur_data):,} -> {len(new_data):,} bytes")
+
+
 def patch_item_list(rom, arm9, orig_rom):
     # The item_list.R00[3] Back button is fully rendered by the shared
     # 戻る → Back patch (SHARED_BACK_CHUNKS, tiles 128/160/176, the live
@@ -7336,6 +7406,7 @@ PATCH_OP_FILES = {
     "sound_back": ["bmp/sound.R00"],
     "date_hud": [c[0] for c in DATE_HUD_CHUNKS],
     "schedule_labels": ["bmp/schedule.R00"],
+    "money_box": [c[0] for c in MONEY_BOX_CHUNKS],
 }
 
 
@@ -7665,6 +7736,10 @@ def main() -> int:
         print("\nPatching date/time box frame (line 1 drawn by Hook 8)...")
         patch_date_hud(rom, arm9, orig_rom)
         patch_date_box_data(rom, arm9, orig_rom)
+
+    if "money_box" not in skip:
+        print("\nPatching the money box label (Money / yen)...")
+        patch_money_box(rom, arm9, orig_rom)
 
     if "arm9_labels" not in skip:
         ARM9_LABEL_REPLACEMENTS = [

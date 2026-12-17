@@ -330,6 +330,29 @@ def main() -> int:
             and all(data[16:19]) and all(data[20:27]) and all(data[29:60]) and any(data[64:1088]),
             f"data {data[:32].hex()}...")
 
+    # 5h. Item price "1000 yen": branch to hook 9, hook bytes, digit table, words.
+    PRICE_YEN_SITE, PRICE_YEN_HOOK_ADDR = 0x020356E4, 0x023C15A0
+    py_word = struct.unpack_from("<I", arm9, PRICE_YEN_SITE - ARM9_RAM_BASE)[0]
+    expected_py = 0xEA000000 | (((PRICE_YEN_HOOK_ADDR - (PRICE_YEN_SITE + 8)) >> 2) & 0x00FFFFFF)
+    chk(f"Item price 0x{PRICE_YEN_SITE:08x} = B 0x{PRICE_YEN_HOOK_ADDR:08x}",
+        py_word == expected_py, f"got 0x{py_word:08x}, expected 0x{expected_py:08x}")
+    try:
+        from build_boot_hook import assemble_price_yen_hook
+        hook9 = assemble_price_yen_hook()
+    except ImportError as e:   # keystone missing
+        chk("Hook 9 bytes present in ROM hook blob", False, f"cannot assemble: {e}")
+    else:
+        h9 = PRICE_YEN_HOOK_ADDR - HOOK_RAM_ADDR
+        chk(f"Hook 9 bytes present at 0x{PRICE_YEN_HOOK_ADDR:08x} ({len(hook9)} bytes)",
+            bytes(arm9[hook_init_off + h9:hook_init_off + h9 + len(hook9)]) == hook9)
+    t_off = 0x0207CA98 - ARM9_RAM_BASE
+    chk("Digit table 0x0207CA98 is half-width (0x90 + ASCII)",
+        bytes(arm9[t_off:t_off + 20]) == bytes(b for d in range(10) for b in (0x90, 0x30 + d)))
+    for addr, word in ((0x020356AC, 0xE2877006), (0x020356F4, 0xE2871018),
+                       (0x0203570C, 0xE1A00000), (0x02035720, 0xE1A00000)):
+        got = struct.unpack_from("<I", arm9, addr - ARM9_RAM_BASE)[0]
+        chk(f"Price routine word 0x{addr:08x} = 0x{word:08x}", got == word, f"got 0x{got:08x}")
+
     # 6. NDS header CRC
     raw = args.rom.read_bytes()
     expected_crc = struct.unpack_from("<H", raw, 0x15E)[0]
