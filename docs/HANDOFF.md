@@ -197,12 +197,12 @@ AKINDO buy + listing screens and the Convenience Store).
   half-width (0x90 + ASCII; its only other user is the JP-only CMD 0x02), Hook 9
   (0x023C15A0) writes " yen" in place of 円, two stores are NOPed and the centring
   widths become 6 px per digit / 24 for " yen". Verifier: 43 checks.
-- The item title card (e.g. "THE左脳力！Vol.1", "リップパレットA") is still JP;
-  out of scope for now (user).
-- Findings for the user (not changed): the listing line reads "Let's try listing
-  this item for 700 for 1 hours!" (no "yen", "1 hours"); the AKINDO map card wraps
-  "★Vendors" as "★Vendor / s"; the map location cards also carry JP fee strings
-  ("入場料 1000円" etc.) at 0x02066DA0-0x02066F1B in ARM9, not checked in game.
+- Not issues (user, 2026-12-16): the item title cards (e.g. "THE左脳力！Vol.1",
+  "リップパレットA") and the JP fee strings in the map card data at
+  0x02066DA0-0x02066F1B.
+- Stretch (user, 2026-12-16): the listing line "Let's try listing this item for
+  700 for 1 hours!" (no "yen", "1 hours"), and the AKINDO map card wrapping
+  "★Vendors" as "★Vendor / s".
 - Testing lesson: loading a save state made on an earlier build after swapping the
   ROM crashed the game in Try Open Shop (heap free-list corruption in the 0x320
   file-table block, CPU exception handler at 0x02005C68). The same flow from a
@@ -227,6 +227,14 @@ Findings that led there, Schedule header:
   cell entries at scene load) and whether giving the header wider sprites is a data edit.
 - Also still JP: the flea market and shop "ヶ月目" counters (market ch2, shop ch1).
 Disassembly: capstone is not in the venv; a scratch copy was used (pip --target).
+
+## Next session (2026-12-17)
+The user assigns the next main tasks. Open list as of 2026-12-16: Family Diner
+order line "< チャーハン・・・・・1000円 >"; Schedule mood stamps
+(ハッピー/ノーマル/ワルイ, deferred); interview / memo-hint lines (not reachable
+on the test save); the location survey (below); the review findings below (heap
+guard at 0x0201C0A4 is the cheapest and protects the now 18 KB hook area);
+stale CLAUDE.md / NAVIGATION_GUIDE.md. Stretch: the two text items above.
 
 ## Other review findings not yet addressed
 - Hook sizes for `script_en.bin` / `script_remap.bin` are baked into the hook at
