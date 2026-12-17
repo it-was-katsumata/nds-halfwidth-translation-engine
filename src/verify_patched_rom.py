@@ -93,9 +93,14 @@ def main() -> int:
         pad = (4 - len(hook_bytes) % 4) % 4
         hook_bytes_padded = hook_bytes + b"\x00" * pad
         if hook_init_off + len(hook_bytes_padded) <= len(arm9):
-            rom_hook = bytes(arm9[hook_init_off:hook_init_off + len(hook_bytes_padded)])
-            chk(f"Hook init-data in ARM9 matches boot_hook.bin ({len(hook_bytes_padded)} bytes)",
-                rom_hook == hook_bytes_padded)
+            rom_hook = bytearray(arm9[hook_init_off:hook_init_off + len(hook_bytes_padded)])
+            # Step 7 fills Hook 7's data block after the magic (0x023C1208..+0x38);
+            # compare everything else.
+            d0 = 0x023C1208 - HOOK_RAM_ADDR
+            if len(rom_hook) >= d0 + 56:
+                rom_hook[d0:d0 + 56] = hook_bytes_padded[d0:d0 + 56]
+            chk(f"Hook init-data in ARM9 matches boot_hook.bin ({len(hook_bytes_padded)} bytes, "
+                f"Hook 7 data fields excepted)", bytes(rom_hook) == hook_bytes_padded)
         else:
             chk(f"Hook init-data fits in ARM9", False,
                 f"need {len(hook_bytes_padded)}b at +0x{hook_init_off:x}, "
@@ -262,6 +267,36 @@ def main() -> int:
                                hook_init_off + nt_blob_off + len(hook6)])
         chk(f"Hook 6 bytes present at 0x{NAME_TAG_HOOK_ADDR:08x} ({len(hook6)} bytes)",
             rom_hook6 == hook6)
+
+    # 5f. Schedule tab update (0x020386BC) must B to hook 7; hook 7 must be in
+    # the blob, and its data block filled by step 7 (magic + non-zero widths).
+    SCHED_TAB_SITE = 0x020386BC
+    SCHED_TAB_HOOK_ADDR = 0x023C1100
+    SCHED_TAB_DATA = 0x023C1200
+    st_word = struct.unpack_from("<I", arm9, SCHED_TAB_SITE - ARM9_RAM_BASE)[0]
+    rel_st = (SCHED_TAB_HOOK_ADDR - (SCHED_TAB_SITE + 8)) >> 2
+    expected_st = 0xEA000000 | (rel_st & 0x00FFFFFF)
+    chk(f"Schedule tab update 0x{SCHED_TAB_SITE:08x} = B 0x{SCHED_TAB_HOOK_ADDR:08x}",
+        st_word == expected_st, f"got 0x{st_word:08x}, expected 0x{expected_st:08x}")
+    st_blob_off = SCHED_TAB_HOOK_ADDR - HOOK_RAM_ADDR
+    data_off = SCHED_TAB_DATA - HOOK_RAM_ADDR
+    try:
+        from build_boot_hook import assemble_sched_tab_hook
+        hook7 = assemble_sched_tab_hook()
+    except ImportError as e:   # keystone missing
+        chk("Hook 7 bytes present in ROM hook blob", False, f"cannot assemble: {e}")
+    else:
+        chk(f"Hook 7 and its data fit inside the 3rd autoload entry (size 0x{e_size:x})",
+            e_size >= data_off + 64, f"data ends at blob +0x{data_off + 64:x}")
+        rom_hook7 = bytes(arm9[hook_init_off + st_blob_off:
+                               hook_init_off + st_blob_off + len(hook7)])
+        chk(f"Hook 7 bytes present at 0x{SCHED_TAB_HOOK_ADDR:08x} ({len(hook7)} bytes)",
+            rom_hook7 == hook7)
+        data = bytes(arm9[hook_init_off + data_off:hook_init_off + data_off + 64])
+        chk("Hook 7 data filled by step 7 (magic, tile bases, 31 day + 7 weekday widths)",
+            data[:8] == b"SCHEDTAB" and all(struct.unpack_from("<4H", data, 8))
+            and all(data[17:48]) and all(data[48:55]),
+            f"data {data[:24].hex()}...")
 
     # 6. NDS header CRC
     raw = args.rom.read_bytes()

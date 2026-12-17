@@ -142,6 +142,24 @@ NAME_TAG_TARGET         = 0x0202603C     # FUN_0202603c (itself hooked by Hook 3
 NAME_TAG_HOOK_ADDR      = 0x023C0F00
 NAME_TAG_SCRATCH        = 0x023C1000     # 32 bytes after Hook 6: converted name + NUL
 NAME_TAG_BUFFERS        = (0x021BC0DC, 0x021BC0ED, 0x021BC0FE, 0x0206A244)
+# Hook 7: Schedule screen date tab ("Fri 1st", own numbers, centred).
+# FUN_02038668 updates the tab: it hides the tens-digit object (obj 4), sets
+# obj 4/5 to digit frames 4+digit and obj 6 to weekday frame 13+wd (Sun = 20).
+# The `sub r1, r5, r1` at 0x020386BC (r1 = weekday, 0 = Sun; r0 = day 1..31)
+# becomes `B hook7`. Hook 7 points obj 5 at frame 13 and obj 6 at frame 20,
+# rewrites those two frames' RAM records to 32x16 sprites showing our "Nst"
+# and weekday art, and places both objects so the pair is centred. It returns
+# to 0x0203872C with r0 as the code there expects. The art's tile bases and
+# ink widths are filled into SCHED_TAB_DATA by step 7 (translate_r00_graphics).
+SCHED_TAB_SITE          = 0x020386BC
+SCHED_TAB_ORIG_WORD     = 0xE0451001     # sub r1, r5, r1
+SCHED_TAB_RETURN        = 0x0203872C
+SCHED_TAB_R0_LITERAL    = 0x021BC0B4     # word at 0x02038794; r0 = it + 0xE00
+SCHED_TAB_HOOK_ADDR     = 0x023C1100
+SCHED_TAB_DATA          = 0x023C1200     # 64 bytes, layout below
+SCHED_TAB_MAGIC         = b"SCHEDTAB"
+SCHED_OBJS              = 0x021B0B5C     # object n at + n * 0x84 (+8 frame, +0xE/+0x10 x/y * 16)
+SCHED_FRAMES            = 0x021AFED8     # frame record f at + f * 16 (+4 tile, +8/+0xA shape/size)
 # Everything in boot_hook.bin is copied to 0x023C0000 by the autoload entry,
 # so the blob must end below the trace buffer.
 HOOK_BLOB_LIMIT         = TRACE_BASE
@@ -724,6 +742,75 @@ def assemble_name_tag_hook() -> bytes:
     return bytes(encoded)
 
 
+# Hook 7 data block (SCHED_TAB_DATA), filled by step 7:
+#   +0  magic "SCHEDTAB"   +8 u16 day-art tile   +10 u16 weekday-art tile
+#   +12 u16 centre x       +14 u16 gap (px)      +16 u8 width[32] by day (1..31)
+#   +48 u8 width[8] by weekday (0 = Sun)
+# Each label is a 32x16 sprite (8 tiles), ink starting at column 0.
+SCHED_TAB_TEMPLATE = """
+    sub     r1, r5, r1
+    push    {{r2, r6, r7}}
+    ldr     r3, =0x{data:08x}
+    ldr     ip, =0x{frames:08x}
+    mov     r6, #0x4000
+    mov     r7, #0x8000
+    ldrh    r4, [r3, #8]
+    sub     r5, r0, #1
+    add     r4, r4, r5, lsl #3
+    strh    r4, [ip, #(13*16+4)]
+    strh    r6, [ip, #(13*16+8)]
+    strh    r7, [ip, #(13*16+10)]
+    ldrh    r4, [r3, #10]
+    add     r4, r4, r1, lsl #3
+    add     ip, ip, #(20*16)
+    strh    r4, [ip, #4]
+    strh    r6, [ip, #8]
+    strh    r7, [ip, #10]
+    add     r4, r3, #16
+    ldrb    r6, [r4, r0]
+    add     r4, r3, #48
+    ldrb    r7, [r4, r1]
+    ldrh    r2, [r3, #14]
+    add     r4, r6, r7
+    add     r4, r4, r2
+    ldrh    r5, [r3, #12]
+    sub     r5, r5, r4, lsr #1
+    ldr     ip, =0x{obj6:08x}
+    add     r4, r5, #16
+    lsl     r4, r4, #4
+    strh    r4, [ip, #0xe]
+    mov     r4, #(20*16)
+    strh    r4, [ip, #0x10]
+    mov     r4, #20
+    strh    r4, [ip, #8]
+    ldr     ip, =0x{obj5:08x}
+    add     r4, r5, r7
+    add     r4, r4, r2
+    add     r4, r4, #16
+    lsl     r4, r4, #4
+    strh    r4, [ip, #0xe]
+    mov     r4, #(20*16)
+    strh    r4, [ip, #0x10]
+    mov     r4, #13
+    strh    r4, [ip, #8]
+    pop     {{r2, r6, r7}}
+    ldr     r0, =0x{r0lit:08x}
+    add     r0, r0, #0xe00
+    b       0x{ret:08x}
+.ltorg
+"""
+
+
+def assemble_sched_tab_hook() -> bytes:
+    """Assemble Hook 7 at SCHED_TAB_HOOK_ADDR (code only; the data block is separate)."""
+    k = ks.Ks(ks.KS_ARCH_ARM, ks.KS_MODE_ARM)
+    encoded, _ = k.asm(SCHED_TAB_TEMPLATE.format(
+        data=SCHED_TAB_DATA, frames=SCHED_FRAMES,
+        obj5=SCHED_OBJS + 5 * 0x84, obj6=SCHED_OBJS + 6 * 0x84,
+        r0lit=SCHED_TAB_R0_LITERAL, ret=SCHED_TAB_RETURN), addr=SCHED_TAB_HOOK_ADDR)
+    return bytes(encoded)
+
+
 def arm_bl(src: int, dst: int) -> int:
     """Encode an ARM-mode `BL dst` placed at address src."""
     return 0x0B000000 | arm_branch(src, dst)
@@ -885,7 +972,19 @@ def main() -> int:
         print(f"ERROR: hook 6 runs into its scratch buffer at 0x{NAME_TAG_SCRATCH:08x}")
         return 1
 
-    blob = blob1 + blob2 + blob3 + blob4 + blob5 + blob6
+    # Pad past Hook 6's scratch to Hook 7 (Schedule tab), then its data block.
+    blob6 = blob6 + b"\x00" * (SCHED_TAB_HOOK_ADDR - (NAME_TAG_HOOK_ADDR + len(blob6)))
+    blob7 = assemble_sched_tab_hook()
+    print(f"Hook 7 (SchedTab):      {len(blob7) // 4} words -> {len(blob7)} bytes "
+          f"(RAM 0x{SCHED_TAB_HOOK_ADDR:08x}..0x{SCHED_TAB_HOOK_ADDR+len(blob7):08x}), "
+          f"data 0x{SCHED_TAB_DATA:08x}")
+    if SCHED_TAB_HOOK_ADDR + len(blob7) > SCHED_TAB_DATA:
+        print(f"ERROR: hook 7 runs into its data block at 0x{SCHED_TAB_DATA:08x}")
+        return 1
+    blob7 = blob7 + b"\x00" * (SCHED_TAB_DATA - (SCHED_TAB_HOOK_ADDR + len(blob7)))
+    blob7 += SCHED_TAB_MAGIC + b"\x00" * (64 - len(SCHED_TAB_MAGIC))   # step 7 fills it
+
+    blob = blob1 + blob2 + blob3 + blob4 + blob5 + blob6 + blob7
     if HOOK_ADDR + len(blob) > HOOK_BLOB_LIMIT:
         print(f"ERROR: hook blob ends at 0x{HOOK_ADDR+len(blob):08x}, "
               f"past 0x{HOOK_BLOB_LIMIT:08x}")
@@ -943,6 +1042,12 @@ def main() -> int:
     out_nt_replace = OUT_REPLACE_BIN.parent / "name_tag_replacement.bin"
     out_nt_replace.write_bytes(struct.pack("<I", bl_instr_nt))
     print(f"Wrote {out_nt_replace}: BL 0x{NAME_TAG_HOOK_ADDR:08x} (encoded 0x{bl_instr_nt:08x})")
+
+    # Replacement for the Schedule tab weekday computation at 0x020386BC (Hook 7):
+    b_instr_st = arm_branch(SCHED_TAB_SITE, SCHED_TAB_HOOK_ADDR)
+    out_st_replace = OUT_REPLACE_BIN.parent / "sched_tab_replacement.bin"
+    out_st_replace.write_bytes(struct.pack("<I", b_instr_st))
+    print(f"Wrote {out_st_replace}: B 0x{SCHED_TAB_HOOK_ADDR:08x} (encoded 0x{b_instr_st:08x})")
     return 0
 
 

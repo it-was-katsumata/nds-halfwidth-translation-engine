@@ -68,6 +68,7 @@ PTR_PATCHES_BIN = ROOT / "translation_data" / "ptr_table_patches.bin"
 SL_REPLACE_BIN  = ROOT / "translation_data" / "script_launch_replacement.bin"
 NC_REPLACE_BIN  = ROOT / "translation_data" / "name_copy_replacement.bin"
 NT_REPLACE_BIN  = ROOT / "translation_data" / "name_tag_replacement.bin"
+ST_REPLACE_BIN  = ROOT / "translation_data" / "sched_tab_replacement.bin"
 PATCHED_ROM     = ROOT / "roms" / "YNAJA4_00_patched.nds"
 
 # ARM9 layout — original
@@ -113,6 +114,11 @@ NAME_COPY_HOOK_ADDR     = 0x023C0E00     # must match build_boot_hook.py
 NAME_TAG_SITE           = 0x02029B64
 NAME_TAG_ORIG_WORD      = 0xEBFFF134     # `bl 0x0202603C`
 NAME_TAG_HOOK_ADDR      = 0x023C0F00     # must match build_boot_hook.py
+# Schedule tab update: `sub r1, r5, r1` at 0x020386BC becomes `B` to Hook 7
+# (own-number "Fri 1st" date tab).
+SCHED_TAB_SITE          = 0x020386BC
+SCHED_TAB_ORIG_WORD     = 0xE0451001     # `sub r1, r5, r1`
+SCHED_TAB_HOOK_ADDR     = 0x023C1100     # must match build_boot_hook.py
 
 SCRIPT_DIR  = "sou"
 
@@ -178,6 +184,10 @@ def main() -> int:
     print(f"Remap table: {len(remap_blob):>9,} bytes")
     # Hook 5 is the last stub in the blob; an older boot_hook.bin stops
     # before it and the planted branch would jump into zeros.
+    if HOOK_DEST_RAM + len(hook_blob) <= SCHED_TAB_HOOK_ADDR:
+        print(f"ERROR: {args.hook_bin} ends at 0x{HOOK_DEST_RAM+len(hook_blob):08x}, "
+              f"before Hook 7 at 0x{SCHED_TAB_HOOK_ADDR:08x} - rerun build_boot_hook.py")
+        return 1
     if HOOK_DEST_RAM + len(hook_blob) <= NAME_TAG_HOOK_ADDR:
         print(f"ERROR: {args.hook_bin} ends at 0x{HOOK_DEST_RAM+len(hook_blob):08x}, "
               f"before Hook 6 at 0x{NAME_TAG_HOOK_ADDR:08x} - rerun build_boot_hook.py")
@@ -337,6 +347,26 @@ def main() -> int:
     struct.pack_into("<I", arm9, nt_off, bl_nt)
     print(f"  [5e] Name tag call (ARM9+0x{nt_off:x}) "
           f"0x{cur_nt:08x} -> 0x{bl_nt:08x}  (BL 0x{NAME_TAG_HOOK_ADDR:08x})")
+
+    # ── 5f. Patch the Schedule tab update (0x020386BC) with B to hook 7 ──
+    st_off = SCHED_TAB_SITE - ARM9_RAM_BASE
+    cur_st = struct.unpack_from("<I", arm9, st_off)[0]
+    if cur_st != SCHED_TAB_ORIG_WORD:
+        print(f"ERROR: Schedule tab site 0x{SCHED_TAB_SITE:08x} = 0x{cur_st:08x}, "
+              f"expected 0x{SCHED_TAB_ORIG_WORD:08x}")
+        return 1
+    rel_st = (SCHED_TAB_HOOK_ADDR - (SCHED_TAB_SITE + 8)) >> 2
+    if rel_st < -(1 << 23) or rel_st >= (1 << 23):
+        print(f"ERROR: Schedule tab hook too far for B (rel={rel_st:+})"); return 1
+    b_st = 0xEA000000 | (rel_st & 0x00FFFFFF)
+    built_st = struct.unpack("<I", ST_REPLACE_BIN.read_bytes()[:4])[0]
+    if built_st != b_st:
+        print(f"ERROR: {ST_REPLACE_BIN} holds 0x{built_st:08x}, expected 0x{b_st:08x} "
+              f"- SCHED_TAB_HOOK_ADDR differs from build_boot_hook.py")
+        return 1
+    struct.pack_into("<I", arm9, st_off, b_st)
+    print(f"  [5f] Schedule tab update (ARM9+0x{st_off:x}) "
+          f"0x{cur_st:08x} -> 0x{b_st:08x}  (B 0x{SCHED_TAB_HOOK_ADDR:08x})")
 
     # ── 5b. Apply Category B pointer table patches ──
     if PTR_PATCHES_BIN.is_file():

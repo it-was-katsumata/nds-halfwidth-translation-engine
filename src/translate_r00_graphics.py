@@ -4356,10 +4356,18 @@ SCHED_TAB_RAMP = (1, 2, 3, 4, 6, 7, 8, 9, 10, 11)     # main OBJ pal 0, dark->pa
 SCHED_TAB_BODY = (12, 13, 14)                          # pink body shades
 SCHED_TAB_SPRITES = ((0, 8, 36, 60), (32, 4, 6, 16))   # (tile, width in tiles, erase x0, x1)
 SCHED_TAB_ROWS = (13, 26)                              # rows between the two white stripes
-SCHED_TAB_DAY_LABEL = ("d", 38)                        # text, x in the 64x32 tab sprite
-SCHED_TAB_DIGIT = (52, 12)    # digit "1" glyph tile, sprite y (+8 for the tab's y=-8)
-SCHED_TAB_DARK = (1, 2, 3, 4)  # ink indices that count as the glyph body when aligning
-SCHED_WEEKDAY_TILE = 88
+SCHED_TAB_DIGIT = 52            # game digit "1" glyph (16x16), used to set the text rows
+SCHED_TAB_DARK = (1, 2, 3, 4)   # ink indices that count as the glyph body when aligning
+# Tab "Fri 1st" (user pick 2026-12-16): drawn by Hook 7 (build_boot_hook.py) from
+# 32x16 sprites appended to chunk 1: "1st".."31st", then "Sun".."Sat". Each
+# label's ink starts at column 0; Hook 7 centres weekday + GAP + day on CX
+# using the widths step 7 writes into its data block.
+SCHED_TAB_FONT = ("C:/Windows/Fonts/verdanab.ttf", 12)
+SCHED_TAB_SUP_FONT = ("C:/Windows/Fonts/verdanab.ttf", 8)
+SCHED_TAB_WEEKDAYS = ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")   # 0 = Sun, as the game counts
+SCHED_TAB_CX = 62               # tab body centre (tab sprite spans x 16-111)
+SCHED_TAB_GAP = 4
+SCHED_TAB_DATA_MAGIC = b"SCHEDTAB"
 SCHED_TODAY = (116, ("Today", "C:/Windows/Fonts/ARIALNB.TTF", 11), 22, 52, 22)  # 1px fill to the rim each side
 SCHED_TODAY_RAMP = (1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)   # main OBJ pal 1 (3 = grey shadow)
 SCHED_TODAY_KEEP = (0, 3, 14, 15)                      # transparent, shadow, body, rim
@@ -4575,6 +4583,62 @@ def _sched_header(arm9, orig_arm9, c4):
     return c4[:4] + struct.pack("<I", len(tiles)) + bytes(tiles)
 
 
+def _dark_rows(cv, dark):
+    rows = [y for y in range(len(cv)) if any(v in dark for v in cv[y])]
+    return rows[0], rows[-1]
+
+
+def _sched_tab_labels(arm9, header, tiles):
+    """Append the 32x16 "1st".."31st" and "Sun".."Sat" sprites to chunk 1 and
+    fill Hook 7's data block (tile bases, centre, gap, ink widths)."""
+    if struct.unpack_from("<I", header, 4)[0] != len(tiles) or len(tiles) % 32:
+        raise RuntimeError("schedule tab: unexpected ANCG header")
+    # Text rows from the game's own digit (sprite top y=4 for both): numbers and
+    # weekdays stand on its bottom row, ordinals hang from its top row.
+    top, bottom = _dark_rows(_hud_get(tiles, SCHED_TAB_DIGIT, 2, 2), SCHED_TAB_DARK)
+
+    def piece(cv, text, font, x, edge, at_top):
+        probe = [[0] * 64 for _ in range(16)]
+        _hud_text(probe, text, font, 8, 12, ramp=SCHED_TAB_RAMP)
+        t, b = _dark_rows(probe, SCHED_TAB_DARK)
+        cols = [c for c in range(64) if any(row[c] for row in probe)]
+        dy = (edge - t) if at_top else (edge - b)
+        _hud_text(cv, text, font, x - (cols[0] - 8), 12 + dy, ramp=SCHED_TAB_RAMP)
+        return x + cols[-1] - cols[0] + 1
+
+    labels = []
+    for n in range(1, 32):
+        suf = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+        cv = [[0] * 32 for _ in range(16)]
+        x = piece(cv, str(n), SCHED_TAB_FONT, 0, bottom, False)
+        piece(cv, suf, SCHED_TAB_SUP_FONT, x + 1, top, True)
+        labels.append(cv)
+    for wd in SCHED_TAB_WEEKDAYS:
+        cv = [[0] * 32 for _ in range(16)]
+        piece(cv, wd, SCHED_TAB_FONT, 0, bottom, False)
+        labels.append(cv)
+    widths = []
+    base = len(tiles) // 32
+    for cv in labels:
+        cols = [c for c in range(32) if any(row[c] for row in cv)]
+        if cols[0] != 0 or cols[-1] >= 31:
+            raise RuntimeError("schedule tab: a label does not fit its 32x16 sprite")
+        widths.append(cols[-1] + 1)
+        start = len(tiles) // 32
+        tiles.extend(bytes(8 * 32))
+        _hud_put(tiles, start, 4, 2, cv)
+    pos = bytes(arm9).find(SCHED_TAB_DATA_MAGIC)
+    if pos < 0 or bytes(arm9).find(SCHED_TAB_DATA_MAGIC, pos + 1) >= 0:
+        raise RuntimeError("schedule tab: Hook 7 data block not found once in ARM9 "
+                           "(rerun build_boot_hook.py and build_patched_rom.py)")
+    data = struct.pack("<4H", base, base + 31 * 8, SCHED_TAB_CX, SCHED_TAB_GAP)
+    data += bytes([0] + widths[:31]) + bytes(widths[31:] + [0])
+    arm9[pos + 8:pos + 8 + len(data)] = data
+    print(f"  schedule tab: {len(labels)} labels at tiles {base}-{len(tiles) // 32 - 1}, "
+          f"day widths {min(widths[:31])}-{max(widths[:31])}, weekday {min(widths[31:])}-{max(widths[31:])}")
+    return header[:4] + struct.pack("<I", len(tiles)) + bytes(tiles)
+
+
 def patch_schedule_labels(rom, arm9, orig_rom):
     """Translate the Schedule screen's tab, Today button, header and weekday row."""
     fname = "bmp/schedule.R00"
@@ -4598,27 +4662,7 @@ def patch_schedule_labels(rom, arm9, orig_rom):
             for y in range(y0, y1):
                 if px[y][x] not in SCHED_TAB_BODY:
                     px[y][x] = fill
-        if t0 == SCHED_TAB_SPRITES[0][0]:
-            # Stand "d" on the same row as the game's digits: measure the dark
-            # ink bottom of the digit glyph and of the rendered "d" (aligning the
-            # font's "0" left it 1 px high: Verdana's round 0 overshoots the line).
-            text, x = SCHED_TAB_DAY_LABEL
-            dt, dy = SCHED_TAB_DIGIT
-            digit = _hud_get(tiles, dt, 2, 2)
-            target = dy + max(y for y in range(16)
-                              if any(v in SCHED_TAB_DARK for v in digit[y]))
-            probe = [[0] * len(px[0]) for _ in range(len(px))]
-            _hud_text(probe, text, DATE_HUD_LABEL_FONT, x, target, ramp=SCHED_TAB_RAMP)
-            bottom = max(y for y in range(len(probe))
-                         if any(v in SCHED_TAB_DARK for v in probe[y]))
-            _hud_text(px, text, DATE_HUD_LABEL_FONT, x, 2 * target - bottom,
-                      ramp=SCHED_TAB_RAMP)
         _hud_put(tiles, t0, wt, 4, px)
-    for i, label in enumerate(DATE_HUD_WEEKDAYS):
-        g = [[0] * 16 for _ in range(16)]
-        _hud_text(g, label, DATE_HUD_WEEKDAY_FONT, 0, DATE_HUD_WEEKDAY_BASELINE,
-                  centre_width=16, ramp=SCHED_TAB_RAMP)
-        _hud_put(tiles, SCHED_WEEKDAY_TILE + 4 * i, 2, 2, g)
     t0, (text, font, size), tx0, tx1, base = SCHED_TODAY
     px = _hud_get(tiles, t0, 8, 4)
     for y in range(y0, y1):
@@ -4628,7 +4672,7 @@ def patch_schedule_labels(rom, arm9, orig_rom):
     _hud_text(px, text, (font, size), tx0, base, centre_width=tx1 - tx0,
               ramp=SCHED_TODAY_RAMP)
     _hud_put(tiles, t0, 8, 4, px)
-    new_c1 = c1[:8] + bytes(tiles)
+    new_c1 = _sched_tab_labels(arm9, c1[:8], tiles)
 
     # Chunk 4 + ARM9 layout: header "1st month" etc.
     new_c4 = _sched_header(arm9, orig_rom.arm9, load(4))

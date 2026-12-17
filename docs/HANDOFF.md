@@ -156,6 +156,17 @@ frame 25 -> 64x32 + 32x32 parts, objects 70/71 re-centred (label centres 129.5 /
 126.5 / 128), 144 tiles appended to schedule.R00 chunk 4 (the game loads them:
 VRAM matched tile for tile). The ARM9 records are restored from the original ROM
 first, so step 7 stays idempotent (checked: two runs give identical ROMs).
+**Schedule tab: DONE 2026-12-16** ("Fri 1st", critic PASS, in game; every label
+measured at x=61.0-62.5, target 62). Needs code because the ordinal depends on the
+whole number: Hook 7 (`build_boot_hook.py`, 0x023C1100, data block 0x023C1200)
+replaces `sub r1, r5, r1` at 0x020386BC in the tab update FUN_02038668 (r0 = day,
+r1 = weekday 0 = Sun). It points obj 5 at frame 13 and obj 6 at frame 20, rewrites
+those frames' RAM records as 32x16 sprites (our art, appended to schedule.R00
+chunk 1 at tiles 148-451: "1st".."31st", then "Sun".."Sat") and centres the pair;
+obj 4 (tens digit) stays hidden. Step 7 fills the data block (tile bases, centre,
+gap, ink widths) by finding the "SCHEDTAB" magic in ARM9. Steps 5, 6 and 7 must
+all be rerun after changing it; the verifier checks the branch, the hook bytes and
+that the data block is filled (32 checks).
 How the scene data works (same for the top screen):
 - Object table in ARM9 (Schedule at 0x0207FD9C main / 0x0207FE00.. sub): 8-byte
   records (4, frame, centre x, centre y), -1 ends. Objects live at
