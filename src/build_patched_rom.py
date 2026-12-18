@@ -146,6 +146,14 @@ PRICE_WORD_EDITS = [    # (address, original word, new word, what)
     (0x02035720, 0xE5C87002, 0xE1A00000, "strb r7, [r8, #2] -> nop (NUL; Hook 9 writes it)"),
 ]
 
+# Heap guard. The game's only heap is created at boot (0x0201C088) over the
+# whole main arena, up to 0x023E0000, which includes our text bank, remap,
+# hooks and buffers. `bic r2, r0, #0x1f` (r2 = aligned arena end) becomes
+# `mov r2, #0x02300000`, so the heap ends where the text bank starts.
+HEAP_END_SITE           = 0x0201C0A4
+HEAP_END_ORIG_WORD      = 0xE3C0201F     # `bic r2, r0, #0x1f`
+HEAP_END_NEW_WORD       = 0xE3A02623     # `mov r2, #0x02300000`
+
 SCRIPT_DIR  = "sou"
 
 
@@ -448,6 +456,17 @@ def main() -> int:
         struct.pack_into("<I", arm9, off, new)
     print(f"  [5h] Item price: B 0x{PRICE_YEN_HOOK_ADDR:08x} at 0x{PRICE_YEN_SITE:08x}, "
           f"half-width digit table, {len(PRICE_WORD_EDITS)} word edits")
+
+    # ── 5i. Heap guard: end the game's heap at the text bank ──
+    hg_off = HEAP_END_SITE - ARM9_RAM_BASE
+    cur_hg = struct.unpack_from("<I", arm9, hg_off)[0]
+    if cur_hg != HEAP_END_ORIG_WORD:
+        print(f"ERROR: heap end site 0x{HEAP_END_SITE:08x} = 0x{cur_hg:08x}, "
+              f"expected 0x{HEAP_END_ORIG_WORD:08x}")
+        return 1
+    struct.pack_into("<I", arm9, hg_off, HEAP_END_NEW_WORD)
+    print(f"  [5i] Heap guard (ARM9+0x{hg_off:x}) "
+          f"0x{cur_hg:08x} -> 0x{HEAP_END_NEW_WORD:08x}  (heap ends at 0x02300000)")
 
     # ── 5b. Apply Category B pointer table patches ──
     if PTR_PATCHES_BIN.is_file():

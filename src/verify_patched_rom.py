@@ -353,6 +353,12 @@ def main() -> int:
         got = struct.unpack_from("<I", arm9, addr - ARM9_RAM_BASE)[0]
         chk(f"Price routine word 0x{addr:08x} = 0x{word:08x}", got == word, f"got 0x{got:08x}")
 
+    # 5i. Heap guard: the game's heap must end where the text bank starts.
+    hg_word = struct.unpack_from("<I", arm9, 0x0201C0A4 - ARM9_RAM_BASE)[0]
+    expected_hg = 0xE3A02600 | (SCRIPT_REGION_BASE >> 20)   # mov r2, #SCRIPT_REGION_BASE
+    chk(f"Heap guard 0x0201c0a4 = mov r2, #0x{SCRIPT_REGION_BASE:08x}",
+        hg_word == expected_hg, f"got 0x{hg_word:08x}, expected 0x{expected_hg:08x}")
+
     # 6. NDS header CRC
     raw = args.rom.read_bytes()
     expected_crc = struct.unpack_from("<H", raw, 0x15E)[0]
