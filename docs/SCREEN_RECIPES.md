@@ -101,6 +101,48 @@ LOOK! Editorial, Event Planning Co., Gatten Ginpei.
 | Junko's Room | bottom-right, tap (172, 156) |
 | AKINDO (flea market) | top-left, tap (190, 148), just above the Move button. **Event: open Sat & Sun 09:00-15:00 only**; on other days or hours it is not there. Found by the user 2026-12-16 (test save, month 1 Sat 2nd, 11:00 AM). Save states (`tmp_lint_review/*.State`) are only safe with the build they were made on: loading one after a rebuild crashed the game in Try Open Shop. To get there on a fresh boot: Sleep (tap (66, 61); 4 Hours = Down x3, A) four times from Fri 6 PM to Sat 10 AM, dismissing "Time to get up" with A before each Sleep tap. Inside: open the shop / buy screen shows 所持金 and 99000 円, the item title card and the price in the bubble. |
 
+### What each location contains
+
+Surveyed 2026-12-17 on the test save: each location entered once, any
+conversation played through, its menu recorded. Fri 1st 6 PM unless noted.
+"Standard" = Kill Time, Cell Phone, Makeup, Leave Store. No Japanese text was
+left on any of these screens apart from signs in the background art.
+
+| Location | Menu | Notes |
+|---|---|---|
+| Family Diner | Place Order + standard | Gyoza 300, Ramen 500, Chashu Ramen 1000, Fried Rice 1000, Pasta Set 1000, Grilled Meat Set 1000, Garlic Soy Sauce Pickles 1500, Hamburger Set 1500, Steak Set 2000 |
+| Gyudon Machiya | Place Order + standard | Ren is there at 6 PM; the talk takes an hour |
+| Dept. Store | Go Shopping + standard | Naoki at 6 PM; takes an hour |
+| Terminal Records | Go Shopping + standard | Nobu at 6 PM; takes an hour |
+| studio NOIZE | Practice + standard | Usage fee 3000; Nana at 6 PM; takes an hour |
+| Discount Shop | Go Shopping + standard | |
+| Convenience Store | Go Shopping + standard | Lip Palette A 3000, Blush Palette A 3000, Eye Shadow A 3000, Job Listings #1 1000, Monthly Manga 500, Stylist Course Kit 5000 (unlocks Fashion Study under Hobby) |
+| Park | Take a Walk, Cell Phone, Makeup, Go Elsewhere | |
+| Yazawa Music Shop | Go Shopping + standard | |
+| Right-On Unique | Go Shopping + standard | |
+| PARADISE | Go Shopping + standard | |
+| Formalwear | Go Shopping + standard | |
+| Happy Berry | Go Shopping + standard | |
+| Ando Real Estate | Find Property, Leave Store | Open 09:00-18:00; seen Sat 2 PM |
+| Beauty Salon | Get Haircut + standard | |
+| Yazawa Art Academy | Take Lesson, Go Elsewhere | Open 09:00-17:00, closed Sat/Sun; tuition 3000; seen Mon 2 PM |
+| Drugstore | Go Shopping + standard | |
+| Karaoke Box | Do Karaoke + standard | Usage fee 1000 |
+| Cinema Seventh | Watch Movie + standard | Admission 1700 |
+| the club NOIZE | Watch Live + standard | Admission 3000 |
+| Photo Studio Kurata | Take Photo + standard | Open 09:00-17:00; photo fee 2000; seen Sat 2 PM |
+| Gallery | Appreciate, Leave Store | Open 12:00-17:00; admission 1000; seen Sat 2 PM |
+| COOKIE MUSIC | Take Lesson, Go Elsewhere | Tuition 3000 |
+| Junko's Room | Place Order, Talk, Sevens + standard | |
+
+Shelves were only listed for the Family Diner and the Convenience Store.
+An email arrives on the first stop after a night's sleep.
+
+**Advancing the clock:** Sleep (80, 75) offers 1-12 hours; Up from "1 Hour"
+wraps to "12 Hours". Presses made before the list is ready are lost, so check
+that the labels scrolled before pressing A. The clock can be read at
+`0x021BCFB2`: month - 1, day - 1, hour (one byte each).
+
 Scripts: `tmp_lint_review/map_scan.py` (finds locations),
 `tmp_lint_review/map_verify.py` (replays and checks every route).
 
