@@ -54,22 +54,25 @@ close/rebuild/open to reload). Game state autosaves only through the game, but
 BizHawk flushes SaveRAM on close: test on a copied ROM name with a copied save.
 Bridge (`C:\BizHawk-mcp`) fixes are on its branch `fix-write-verify`.
 
-## To do
-1. Optional guard (user has not decided): the patch's RAM (text bank
-   0x02300000, remap 0x02350000, hooks 0x023C0000, trace 0x023D0000) lies inside
-   the game's only heap (0x021C21B8-0x023E0000). Measured live: game buffers
-   never got within ~1 MB, bank never touched. Guard = in `build_patched_rom.py`
-   change the word at 0x0201C0A4 from `E3C0201F` to `E3A02623`
-   (MOV R2,#0x02300000) with an original-word check, plus a check in
-   `verify_patched_rom.py`. Nothing else allocates from that arena.
-2. In-game checks still open: emails ([NAME]/[DAYS]/[TIME]), interview lines,
-   memo hints.
-3. Location survey (user request): enter every map location and record what
-   it contains (menu options, shop items/prices, lessons, characters seen, any
-   untranslated text) in `docs/SCREEN_RECIPES.md`. Routes to all 24 current
-   locations are in that file. On this save 10 of the 34 `map_labels.tsv`
-   entries are not on the map yet (about 6 placeholder buildings may become
-   locations later); Junko's Room (Day)/(Night) is one location.
+## Open items
+1. **Job ad cards are still Japanese** (found 2026-12-17): the top screen of
+   Jobs > Find Work shows one full-screen card per job, `bmp/job.R00` chunks 6-63
+   (58 cards; table `0x02081E40`). Needs a translated text per card, approved by
+   the user, then a step 7 op.
+   **Work-trial intro is still Japanese too** (found 2026-12-17): before the club
+   NOIZE interview's mini game, a title card (舞台設計) and a how-to-play page
+   (上画面に舞台設計書が...). The file is not identified yet; other jobs' trials
+   probably have the same pair.
+2. Wording to propose to the user (do not change unasked): diner prices mix
+   "1,000 yen" and "1000 yen"; item names differ between the button and the order
+   line ("Pork Ramen" / "Chashu Ramen", "Fried Rice" / "Fried rice", "Garlic Soy" /
+   "Garlic soy sauce pickle"); map cards say "Yen", everything else "yen".
+3. Not checked in game: memo hints (not reachable on the test save yet).
+4. Stretch: the AKINDO listing line "...for 700 for 1 hours!" and the AKINDO
+   card's "★Vendor / s" wrap. Deferred: Schedule mood stamps
+   (ハッピー/ノーマル/ワルイ), status-screen ratings (なかなか/だめだめ).
+5. `.claude/skills/translate-button/SKILL.md` still names the old patcher path
+   and the `_v4` ROM (not changed: `.claude/` is never staged).
 
 ## In-game review of the Ren conversation + email (2026-12-15)
 Route: `docs/SCREEN_RECIPES.md` -> "Ren conversation".
@@ -228,44 +231,37 @@ Findings that led there, Schedule header:
 - Also still JP: the flea market and shop "ヶ月目" counters (market ch2, shop ch1).
 Disassembly: capstone is not in the venv; a scratch copy was used (pip --target).
 
-## Next session (2026-12-17): task order set by the user
-1. **Heap guard.** In `build_patched_rom.py` change the word at 0x0201C0A4 from
-   `E3C0201F` (BIC R2,R0,#0x1F) to `E3A02623` (MOV R2,#0x02300000) with an
-   original-word check, plus a matching check in `verify_patched_rom.py`. Caps the
-   game's heap below the patch RAM (text bank 0x02300000, remap, hooks at
-   0x023C0000-0x023C4740 incl. Hook 8's data, Hook 8 buffer 0x023C4800, trace
-   0x023D0000). Re-measure heap use in game afterwards (memory note
-   project_patch_ram_in_game_heap: peak use was ~0x02212414).
-2. **Family Diner order line** "< チャーハン・・・・・1000円 >" still JP.
-3. **Location survey:** visit every map location and record its contents (menus,
-   shop items/prices, lessons, characters, leftover JP) in `docs/SCREEN_RECIPES.md`.
-4. Then the review findings below, in this order: stale hook sizes (relocate
-   without build_boot_hook), Hooks 2/4 not loading + double load + trace buffer
-   in release, text bank space, step 7 Wage/Money/Min Day/MinHrs global search ->
-   exact addresses, step 7 portability (font paths, cwd paths, non-atomic ROM
-   write), stale docs (CLAUDE.md, NAVIGATION_GUIDE.md, remap address given as
-   0x02350000 / 0x0234C000 / 0x023B0000).
-- The user will explain how to reach the **interview screen** (interview
-  appointment lines are still unchecked in game); add the route to
-  `docs/SCREEN_RECIPES.md` when given.
-- Stretch: the listing line "...for 700 for 1 hours!" and the AKINDO card's
-  "★Vendor / s" wrap. Deferred: Schedule mood stamps (ハッピー/ノーマル/ワルイ),
-  memo hints (not reachable on the test save yet).
-
-## Other review findings not yet addressed
-- Hook sizes for `script_en.bin` / `script_remap.bin` are baked into the hook at
-  assembly time, and `verify_patched_rom.py` does not check them. Rerunning
-  `relocate_script.py` without `build_boot_hook.py` ships a wrong-size copy.
-- Hooks 2 and 4 never load the files themselves. Hooks 1 and 3 use separate
-  "loaded" flags, so the ~390 KB load can happen twice. Debug trace buffer
-  ships in release.
-- Text bank has only ~4.4 KB left before it reaches the remap area (build fails
-  loudly when it does).
-- Global ARM9 find/replace for Wage/Money/Min Day/MinHrs in step 7 should be
-  pinned to exact addresses with original-byte checks (20 of 46 hits are the
-  real targets in a 0x020DExxx table). It also writes "Money" into the JP shop
-  order messages; harmless now that those are remapped, but it shows the risk.
-- Hard-coded `C:/Windows/Fonts/arial.ttf` / `arialbd.ttf` (non-portable,
-  output depends on font version). Step 7 uses CWD-relative paths and writes
-  the ROM in place non-atomically.
-- Docs drift: remap address appears as 0x02350000, 0x0234C000 and 0x023B0000.
+## Done 2026-12-17
+- **Heap guard.** The game's heap now ends at `0x02300000` (word at `0x0201C0A4`).
+  Measured live: heap end `0x02300000`, 1.3 MB free in one block, and sentinel
+  words at `0x02240000`..`0x022FFFF8` untouched after menus, shopping, sleeping
+  two days, location visits and job applications.
+- **Family Diner order line.** Already English in this build: all nine dishes,
+  and ordering Fried Rice through to "Paid 1000 yen.". The line exists once in the
+  ROM, with one pointer, and that address is remapped. If Japanese shows up there
+  again, note the build and whether a save state was loaded.
+- **Location survey.** All 24 locations: `docs/SCREEN_RECIPES.md`.
+- **Review findings**, all fixed:
+  - Hooks 1-4 share one loader/lookup routine (`xlat`, `0x023C0610`): any of them
+    loads the files, once. Offline test: `src/test_text_hooks.py`.
+  - The trace buffer is only in `build_boot_hook.py --trace` builds.
+  - The hook records the file sizes it was built for; steps 6 and 8 refuse a
+    stale one.
+  - The remap moved to `0x023A0000`: the text bank has 640 KB (was 320 KB with
+    1.5 KB left). All addresses are in `src/patch_layout.py`.
+  - Step 7: nine ARM9 labels pinned by address (the 37 shop-order hits are
+    dropped; those lines go through the remap), fonts found by `src/fonts.py`
+    (`NANA_FONT_DIR`, warns on another font version), paths independent of the
+    current folder, ROM written to a temp file and swapped in.
+  - CLAUDE.md, NAVIGATION_GUIDE, ram_map and README match the code again.
+- **Interview lines checked in game**: appointment ("Please come on day 3 at
+  17:00."), the Schedule entry, "Ah! It's time for my Live House Management
+  interview." and the start of the interview. Route in `docs/SCREEN_RECIPES.md`.
+  The mini game was not played, so hired / not hired lines are unchecked.
+- The verifier now runs 48 checks.
+- Keystone pitfall: it encodes a conditional call to a label defined later
+  (`bleq label`) as a branch to itself, without an error. Branch around a plain
+  `bl` instead, and run `src/test_text_hooks.py`.
+- BizHawk pitfall: every screenshot stalls the emulator. Polling screenshots in a
+  tight loop slows the game several times over and looks like a hang; put
+  `wait 25` (frames) between them.

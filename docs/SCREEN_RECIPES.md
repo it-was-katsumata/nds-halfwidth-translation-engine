@@ -167,6 +167,21 @@ while...)" → Ren's question "Kana, what flavor miso soup do you like?" with
 Gyudon Machiya, the email screen is exactly the 10th A press (A, sleep 2.3 s
 each). It can't be reopened from the phone (Email there only sends mail).
 
+### Finding a job and the interview appointment
+Setup: test save. Jobs > Find Work is empty until you own a job magazine.
+1. Go Out → Convenience Store (top-left, tap (124, 132)) → A → Go Shopping (A) →
+   A past "Welcome." → Down x3 to **Job Listings #1** (1000 yen) → A (Buy) → B.
+2. A past the clerk's lines → Leave Store → B on the map → main room.
+3. Jobs (190, 155) → Find Work (A): the job list. The card on the top screen is
+   still Japanese. A (Apply) → "First, let's get in touch!" → "Hello?" → the
+   **appointment line**: "Please come on day 3 at 17:00."
+4. Notebook (R) → Schedule (A) → day 3: "17:00 ~ / Operations staff interview at
+   the club NOIZE".
+5. Be at the club before the hour: Sleep 12, 12, 12 and 8 hours from Fri 8 PM to
+   Sun 4 PM (A also closes the status screen after each sleep), Go Out → the club
+   NOIZE. Refuse Reira's phone call. Kill Time → 1 Hour. At 17:00: "Ah! It's time
+   for my Live House Management interview." → Kasai → the work trial (mini game).
+
 ### Schedule: rent line
 Setup: real or test save. Main room → R (Notebook) → A (Schedule) → R (next
 month) → move the cursor to month 2, day 30: "Expenses: Month-end bills /
