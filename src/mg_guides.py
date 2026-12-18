@@ -5,10 +5,14 @@ the minigame, dimmed, with Japanese lettering on top. The lettering covers much
 of each picture, so the clean picture is rebuilt first:
   * rules pages share three backdrops (answer buttons, 3x3 grid, shelves). Each
     is put together from the parts of its pages that no text covers;
+    The small pictures (dishes, tickets, notes...) are the minigames' own item
+    sprites, put back where the uncovered pixels show they were;
   * title cards share one blue band, recovered as the median of all 20 cards.
 Text comes from mg_guide_labels.tsv and is drawn in each picture's own palette.
 """
 from __future__ import annotations
+
+import struct
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -26,6 +30,34 @@ CELLS = [(cx, cy) for cx in (25, 79, 133) for cy in (15, 51, 87)]
 PLAID_OFFSET = (57, 31)             # best fit of the 64x64 plaid on these pages
 SCENES = {52: 89, 53: 85, 54: 99, 55: 105}          # card -> the shop background it shows
 SCENE_BOX = (13, 12, 182, 136)                      # where and how large, inside the card
+# Items on the rules pages: (sprite chunk, x, y). Found by matching every sprite of
+# that minigame against the pixels the Japanese lettering leaves visible.
+SHELF_ITEMS = {                     # sprites of mg4.R00; the palette is the next chunk
+    44: [(11, 24, 26), (15, 103, 21), (17, 59, 67), (19, 136, 65)],
+    45: [(31, 91, 21), (37, 40, 65), (35, 108, 63), (35, 165, 63)],
+    46: [(65, 25, 23), (81, 78, 23), (73, 109, 67), (71, 172, 65), (67, 39, 108),
+         (79, 113, 108)],           # 73 is a best guess: only a few pixels show
+    47: [(83, 21, 24), (85, 77, 24), (89, 148, 24), (91, 41, 66), (93, 126, 66),
+         (89, 27, 109), (99, 167, 109)],
+    48: [(51, 55, 26), (47, 107, 24), (51, 31, 65), (59, 127, 64), (61, 31, 106),
+         (59, 93, 107), (57, 167, 111)],    # (51, 31, 65): best guess, under a hit ring
+}
+GRID_ITEMS = {                      # sprites of mg3.R00
+    39: [(21, 38, 17), (19, 143, 22), (7, 96, 55), (13, 144, 90)],
+    40: [(23, 139, 19), (35, 30, 60), (33, 84, 95)],
+    41: [(57, 31, 18), (63, 149, 18), (73, 43, 90)],
+    42: [(89, 31, 19), (95, 135, 57), (103, 142, 91)],
+    49: [(183, 143, 18), (185, 145, 92)],
+    50: [(197, 34, 19), (213, 88, 55), (205, 142, 55), (209, 34, 91)],
+}
+# Timing frames on the shelves: (warm colour?, shift from page 44's, shelf 0-2)
+FRAMES = {44: [(True, -11, 0)], 45: [(False, -11, 0)], 46: [(False, -11, 0), (True, -11, 2)],
+          47: [(False, -11, 0), (True, -11, 2)], 48: [(False, -11, 0), (False, -11, 2)]}
+# The cell with the red "selected" border on each grid page
+SELECTED = {39: (79, 51), 40: (79, 87), 41: (25, 15), 42: (133, 51), 43: (25, 51),
+            49: (133, 87), 50: (25, 87)}
+WORDS = {(133, 51): "belief."}      # page 43; its other words are behind the rules
+DIM = ((.71, -3.7), (.69, -.9), (.69, 1.5))         # how the pages darken an item, per channel
 PROMPT_LEFT = {52: 10, 53: 8, 54: 5, 55: 2}         # "N questions left" in the picture
 
 
@@ -118,8 +150,8 @@ def _label_ink(c):                  # red letters with a white rim
 
 
 class _Guides:
-    def __init__(self, decs, plaid, scenes):
-        self.dec, self.scenes = decs, scenes
+    def __init__(self, decs, plaid, scenes, items):
+        self.dec, self.scenes, self.items = decs, scenes, items
         self.pal, self.idx, self.src = {}, {}, {}
         for k, d in decs.items():
             pal, w, h, cv = decode_blob(d)
@@ -221,6 +253,9 @@ class _Guides:
                     px[y][x0 + 2:x1 - 2] = px[28][x0 + 2:x1 - 2]
             return px
         fam = "pill" if k in PILL else "grid" if k in GRID else "shelf"
+        base = [list(r) for r in self.base[fam]]
+        if fam == "grid":
+            self._select(base, *SELECTED[k])
         low = {"pill": 122, "grid": 123, "shelf": 103}[fam]
         for y in range(13, 147):
             for x in range(14, 195):
@@ -230,13 +265,57 @@ class _Guides:
                         continue
                     if fam != "shelf":
                         continue
-                    own = k in (44, 45) or k in (47, 48) and x >= 150
-                    if own and (x, y) not in text:
+                    if k in (44, 45) and (x, y) not in text:
                         continue
                 if x in (14, 193, 194) and (x, y) not in text:
                     continue                        # edge of the frame
-                px[y][x] = self.base[fam][y][x]
+                px[y][x] = base[y][x]
+        if fam == "grid":
+            px = self._put_items(px, "mg3", GRID_ITEMS.get(k, ()))
+        elif fam == "shelf":
+            px = self._put_items(px, "mg4", SHELF_ITEMS[k])
+            for warm, dx, shelf in FRAMES[k]:
+                for y in range(103, 142):
+                    for x in range(36, 79):
+                        c, b = self.src[44][y][x], self.base["shelf"][y][x]
+                        if ((x, y) not in self.text[44]
+                                and sum(abs(p - q) for p, q in zip(c, b)) > 30):
+                            px[y + 42 * (shelf - 2)][x + dx] = c[::-1] if warm else c
         return px
+
+    @staticmethod
+    def _select(px, cx, cy):
+        """Turn a cell's blue border red."""
+        for b in range(-1, 35):
+            for a in range(-1, 52):
+                if 3 <= a <= 47 and 3 <= b <= 30:
+                    continue
+                r, g, bl = px[cy + b][cx + a]
+                if bl > r + 12:
+                    px[cy + b][cx + a] = (min(255, bl + 20), g * 2 // 3, r * 2 // 3)
+
+    def _put_items(self, px, name, places):
+        img = _image(px)
+        for k, x, y in places:
+            tiles, pal = self.items[name, k]
+            col = [tuple((v >> s & 31) * 255 // 31 for s in (0, 5, 10))
+                   for v in struct.unpack_from("<16H", pal, 8)]
+            art = Image.new("RGBA", (64, 64))
+            q = art.load()
+            for i in range(64 * 64):
+                v = tiles[8 + i // 2] >> 4 * (i & 1) & 15
+                if v:
+                    t, r = divmod(i, 64)
+                    q[t % 8 * 8 + r % 8, t // 8 * 8 + r // 8] = (*(
+                        max(0, min(255, round(m * c + n)))
+                        for c, (m, n) in zip(col[v], DIM)), 255)
+            art = art.crop(art.getbbox())
+            size = [max(1, round(v * 182 / 256)) for v in art.size]
+            art = art.convert("RGBa").resize(size, Image.BILINEAR).convert("RGBA")
+            art = art.crop((0, 0, min(size[0], 193 - x), size[1]))      # ends at the frame
+            img.paste(art, (x, y), art)
+        data = list(img.getdata())
+        return [data[y * W:(y + 1) * W] for y in range(H)]
 
     def _scene(self, k, px, region):
         """Restore `region` of a title card from the full-size background it shows.
@@ -291,6 +370,10 @@ class _Guides:
                            fill=_median([img.getpixel((x, y)) for x in range(112, 124)]))
                 d.text(((x0 + x1) // 2, 138), t, font=_font("arialbd.ttf", size),
                        anchor="ms", fill=(24, 56, 8))
+        if k == 43:
+            for (cx, cy), t in WORDS.items():
+                d.text((cx + 25, cy + 17), t, font=_font("arialbd.ttf", 10), anchor="mm",
+                       fill=(16, 16, 16))
         halo = min(self.pal[k][1:], key=lambda c: sum(
             (a - b) ** 2 for a, b in zip(c, (88, 112, 248))))
         for size in (12, 11, 10):
@@ -399,8 +482,14 @@ class _Guides:
         return self._finish(k, img)
 
 
-def render_guides(decs, plaid, scenes, rows):
-    """Original blobs of the pages, the plaid and SCENES, and the TSV rows by chunk
-    -> {chunk: new blob}."""
-    g = _Guides(decs, plaid, scenes)
+def item_chunks():
+    """(file, chunk) of every item sprite; its palette is the next chunk."""
+    return sorted({("mg4", i[0]) for v in SHELF_ITEMS.values() for i in v}
+                  | {("mg3", i[0]) for v in GRID_ITEMS.values() for i in v})
+
+
+def render_guides(decs, plaid, scenes, items, rows):
+    """Original blobs of the pages, the plaid and SCENES, the item sprites as
+    {(file, chunk): (tiles, palette)}, and the TSV rows by chunk -> {chunk: new blob}."""
+    g = _Guides(decs, plaid, scenes, items)
     return {k: (g.rules if k in RULES else g.title)(k, rows[k]) for k in GUIDE_CHUNKS}

@@ -27,7 +27,7 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="repla
 from lzss import decode_lzss_blob
 from lzss_compress import compress_with_header
 from fonts import find_font
-from mg_guides import GUIDE_CHUNKS, SCENES, render_guides
+from mg_guides import GUIDE_CHUNKS, SCENES, item_chunks, render_guides
 from rom_io import is_writable, write_rom_atomic
 from section_blob import decode_blob, encode_blob
 
@@ -1634,6 +1634,7 @@ def patch_notechr_bios(rom, arm9, orig_rom):
 # ── sn_bg.R00 ch31-70: minigame rules pages and title cards ───────────
 SNBG_TABLE = 0x0207419C
 SNBG_ENTRIES = 126
+MG4_TABLE = 0x020EB244
 
 
 def patch_mg_guides(rom, arm9, orig_rom):
@@ -1649,11 +1650,17 @@ def patch_mg_guides(rom, arm9, orig_rom):
         decs[ci] = decode_lzss_blob(bytes(orig[o:o + sz]))[0]
     o, sz = read_chunk_entry(orig_rom.arm9, MG1_TABLE, 0)
     plaid = decode_lzss_blob(bytes(orig_rom.getFileByName("bmp/mg1.R00")[o:o + sz]))[0]
+    items = {}
+    for name, ci in item_chunks():
+        data = orig_rom.getFileByName(f"bmp/{name}.R00")
+        table = {"mg3": MG3_TABLE, "mg4": MG4_TABLE}[name]
+        spans = [read_chunk_entry(orig_rom.arm9, table, ci + i) for i in (0, 1)]
+        items[name, ci] = tuple(decode_lzss_blob(bytes(data[o:o + n]))[0] for o, n in spans)
     with open(DATA_DIR / "mg_guide_labels.tsv", encoding="utf-8") as fh:
         rows = {int(r["chunk"]): r
                 for r in csv.DictReader(fh, delimiter="\t", quoting=csv.QUOTE_NONE)}
     pages = {ci: decs.pop(ci) for ci in GUIDE_CHUNKS}
-    blobs = render_guides(pages, plaid, decs, rows)
+    blobs = render_guides(pages, plaid, decs, items, rows)
     new = rebuild_r00(rom, arm9, fname, SNBG_TABLE, entries, cur,
                       {ci: compress_with_header(b) for ci, b in blobs.items()})
     print(f"  {len(blobs)} minigame pages: {len(cur):,} -> {len(new):,} bytes")

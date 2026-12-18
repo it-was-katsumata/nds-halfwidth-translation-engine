@@ -54,13 +54,66 @@ close/rebuild/open to reload). Game state autosaves only through the game, but
 BizHawk flushes SaveRAM on close: test on a copied ROM name with a copied save.
 Bridge (`C:\BizHawk-mcp`) fixes are on its branch `fix-write-verify`.
 
+## Next session: mismatched names (agreed with the user 2026-12-18)
+The same Japanese name has different English names in different places. All of it is in
+`translation_data/translated_script.tsv` (untracked: copy it first, as
+`translated_script.pre_<what>_<date>.tsv`). The user does not read Japanese: have a
+reviewer agent check the readings before applying them, as was done for the job cards.
+
+1. **Speaker names.** Eight rows of the name table carry a neighbour's name:
+
+   | Row | Japanese | Now | Proposed (to be reviewed) |
+   |---|---|---|---|
+   | 0x0206a0fc | 美加 | Kudo | Mika |
+   | 0x0206a108 | 章司 | Kurata | Shoji |
+   | 0x0206a118 | 先輩 | Shin | a word for "senior", e.g. Senior |
+   | 0x0206a128 | 京助 | Hachi | Kyosuke |
+   | 0x0206a130 | 受付 | Ginpei | Receptionist |
+   | 0x0206a140 | 幸子 | Ginpei | Sachiko |
+   | 0x0206a180 | 上原 | Seiji | Uehara |
+   | 0x0206a1e0 | 百合 | Miu | Yuri |
+
+   Not confirmed in game. First find out whether this table feeds the name tag above the
+   dialogue box (FUN_02029B38, see Hook 6): if so, the wrong person seems to be speaking.
+   Check the width of the tag for the longer names.
+2. **星次 is Seiji** (his own row, 0x0206a178). Wrong in 0x020956f1, 0x02096d98,
+   0x02096d9a, 0x02096e81, 0x02096fde ("Hoshiji") and 0x020965cc ("Shinji"). 0x02096e3b
+   leaves his name out on purpose or by accident: look at it.
+3. **Places: use the map's names** (`map_labels.tsv`), since that is where players look.
+
+   | Map | Also found in the script |
+   |---|---|
+   | Happy Berry | Hatsubee Berry (7 rows, some are emails) |
+   | Right-On Unique | Light On Unique (6) |
+   | Yazawa Art Academy | Yazawa Art School (1), Yazawa Academy (4) |
+   | Yazawa Music Shop | Yazawa Music Store, Yazawa Music |
+   | Ando Shipping | Ando Transport (2) |
+   | Cinema Seventh | Cinema Sevens (3) |
+   | Photo Studio Kurata | Studio Kurata (6) |
+   | Formalwear | Formal Wear (4) |
+   | Gyudon Machiya | Gyudon Machinoya (1) |
+   | Dept. Store / Discount Shop | Department Store / Discount Store (1 each) |
+   | Family Diner | family restaurant (47), Family Restaurant (1) |
+
+   "family restaurant": change it only where the line means the place on the map, not the
+   kind of restaurant. Schedule rows are wrapped at 26 characters, so use short forms
+   there if needed. Emails must still fit the mail box (the build checks it).
+4. Then: lint, steps 3-8, and look at an email invite, a Schedule entry and a few name
+   tags in game.
+
+After that, in the order proposed to the user: play a job interview to the end (hired /
+not hired lines, unseen so far; route in `docs/SCREEN_RECIPES.md`), then the Japanese
+mood stamps on the Schedule and the skill ratings on the status screen.
+
 ## Open items
 1. **Job ad cards: done 2026-12-17.** Text in `translation_data/job_card_labels.tsv`,
    op `job_cards` in step 7. Wording reviewed by a second agent and accepted by the
    user; six cards seen in game. 高坂 = Kosaka is the least certain name reading.
 2. **Minigame rules pages and title cards: done 2026-12-17** (critic PASS, all 40 seen
-   in game, approved by the user). Open: the rules pages show empty shelves, cells and
-   buttons; the user would like the small pictures back if they can be recovered. `bmp/sn_bg.R00` 31-50
+   in game, approved by the user). The small pictures on 39-50 are the minigames' own
+   sprites (`mg3.R00`, `mg4.R00`), placed by matching them to the pixels the Japanese
+   lettering leaves visible. Best guesses: the model in the middle row of 46, the dish
+   at the middle left of 48. The answer buttons on 32-38 stay empty (user's choice). `bmp/sn_bg.R00` 31-50
    (rules) and 51-70 (titles). Text in `translation_data/mg_guide_labels.tsv`, drawn by
    `src/mg_guides.py` (op `mg_guides` in step 7, replaces `snbg_photoshoot`). Wording
    reviewed by a second agent. The faint 第N問 on cards 56-58 stays Japanese, like the
@@ -278,11 +331,7 @@ Disassembly: capstone is not in the venv; a scratch copy was used (pip --target)
   (Photographer, Photo / Studio / Salon Assistant, Visual Design Instructor...). Three
   job names had no trailing space and would have printed "Photographerinterview".
   Pre-edit copy: `translated_script.pre_jobs_20261217.tsv`.
-- **Noticed, not changed:** 星次 is "Seiji", "Hoshiji" or "Shinji" in different lines;
-  the script says "Hatsubee Berry", "Light On Unique", "Yazawa Music Store", "Yazawa Art
-  School" and "Ando Transport" where the map says Happy Berry, Right-On Unique, Yazawa
-  Music Shop, Yazawa Art Academy and Ando Shipping; several rows of the name table
-  (0x0206A0F8..) carry a neighbour's name.
+- **Noticed, not changed:** names that differ between screens; see "Next session".
 - Full-screen 8bpp pictures share one codec, `src/section_blob.py`. Tile limits seen in
   the originals: 391 for job cards, 468 for minigame pages.
 - To see any minigame page in game: stop right before a minigame intro and point its two
