@@ -5,10 +5,10 @@ index	japanese	english
 3	スタジオミュージシャン	Studio Musician
 4	美容院モデル	Salon Model
 5	美容院スタッフ	Salon Staff
-6	美容師アシスタント	Stylist Assistant
+6	美容師アシスタント	Salon Assistant
 7	フォトスタジオモデル	Photo Studio Model
-8	スタジオカメラマン助手	Camera Assistant
-9	スタジオカメラマン	Studio Cameraman
+8	スタジオカメラマン助手	Studio Assistant
+9	スタジオカメラマン	Studio Photographer
 10	★ミュージシャン	Musician
 11	芸能プロダクション事務	Talent Agency Clerk
 12	★ヘアメイク	Hair & Makeup
@@ -17,12 +17,12 @@ index	japanese	english
 15	雑誌編集部事務	Magazine Office Clerk
 16	雑誌編集部編集	Magazine Editor
 17	★音楽ライター	Music Writer
-18	カメラマンアシスタント	Cameraman Assist.
-19	★カメラマン	Cameraman
+18	カメラマンアシスタント	Photo Assistant
+19	★カメラマン	Photographer
 20	雑誌ファッション関係	Magazine Fashion
 21	デザイン事務所事務	Design Office Clerk
 22	会場デザイン	Venue Design
-23	★舞台美術	Stage Art
+23	★舞台美術	Stage Design
 24	総合店レジ係	Store Cashier
 25	イベント運営事務	Event Admin
 26	イベント設営スタッフ	Event Setup Staff
@@ -33,11 +33,11 @@ index	japanese	english
 31	パンク・ゴスロリ服接客	Punk/Gothloli Clerk
 32	フォーマルウェア接客	Formalwear Clerk
 33	ブランド服接客	Brand Wear Clerk
-34	ＶＤ科講師	VD Instructor
+34	ＶＤ科講師	Visual Design Inst.
 35	服飾デザイン科講師	Fashion Design Inst.
 36	コンビニ	Convenience Store
 37	コンビニ(深夜)	Conv. Store (Night)
-38	ファミレス接客・調理	Family Rest. Staff
+38	ファミレス接客・調理	Family Diner Staff
 39	不動産事務	Real Estate Clerk
 40	引っ越し業務	Moving Service
 41	宅配便配達	Delivery Service

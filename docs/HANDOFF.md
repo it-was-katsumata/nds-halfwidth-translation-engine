@@ -55,21 +55,14 @@ BizHawk flushes SaveRAM on close: test on a copied ROM name with a copied save.
 Bridge (`C:\BizHawk-mcp`) fixes are on its branch `fix-write-verify`.
 
 ## Open items
-1. **Job ad cards are still Japanese** (found 2026-12-17): the top screen of
-   Jobs > Find Work shows one full-screen card per job, `bmp/job.R00` chunks 6-63
-   (58 cards; table `0x02081E40`). Needs a translated text per card, approved by
-   the user, then a step 7 op.
-   **Work-trial intro is still Japanese too** (found 2026-12-17): before the club
-   NOIZE interview's mini game, a title card (舞台設計) and a how-to-play page
-   (上画面に舞台設計書が...). The file is not identified yet; other jobs' trials
-   probably have the same pair.
-2. Wording to propose to the user (do not change unasked): diner prices mix
-   "1,000 yen" and "1000 yen"; item names differ between the button and the order
-   line ("Pork Ramen" / "Chashu Ramen", "Fried Rice" / "Fried rice", "Garlic Soy" /
-   "Garlic soy sauce pickle"); map cards say "Yen", everything else "yen".
+1. **Job ad cards: done 2026-12-17.** Text in `translation_data/job_card_labels.tsv`,
+   op `job_cards` in step 7. Wording reviewed by a second agent and accepted by the
+   user; six cards seen in game. 高坂 = Kosaka is the least certain name reading.
+2. **Minigame rules pages and title cards: in progress.** `bmp/sn_bg.R00` 31-50
+   (rules) and 51-70 (titles; 66 was done earlier). Same blob format as the job cards.
 3. Not checked in game: memo hints (not reachable on the test save yet).
 4. Stretch: the AKINDO listing line "...for 700 for 1 hours!" and the AKINDO
-   card's "★Vendor / s" wrap. Deferred: Schedule mood stamps
+   card's wrap (fixed). Deferred: Schedule mood stamps
    (ハッピー/ノーマル/ワルイ), status-screen ratings (なかなか/だめだめ).
 5. `.claude/skills/translate-button/SKILL.md` still names the old patcher path
    and the `_v4` ROM (not changed: `.claude/` is never staged).
@@ -265,3 +258,14 @@ Disassembly: capstone is not in the venv; a scratch copy was used (pip --target)
 - BizHawk pitfall: every screenshot stalls the emulator. Polling screenshots in a
   tight loop slows the game several times over and looks like a hang; put
   `wait 25` (frames) between them.
+- **Names and prices evened out** (user request): no thousands commas, "yen" in lower
+  case, and each dish has one name on its button, its order line and in the clerk
+  dialogue. Pre-edit copy: `translated_script.pre_names_20261217.tsv`.
+- **Map descriptions lined up** (user request). Bubble = 16-px lines, 16 half-width
+  cells: line 0 status, line 1 hours; the description starts on line 2 when the place
+  has a closing day (struct byte +5 != 8), else on line 3 (FUN_02027120). Layout used:
+  status centred over the hours, closing day on line 2, category always on line 4, left
+  edge at column 1. Pointers to an empty string are no longer remapped (Ando Shipping
+  and Gatten Ginpei showed "Park").
+- **Job ad card format** (`job.R00` 6-63): u32 3, word offsets of tiles and map, a
+  128-colour palette, 8bpp tiles, 26x19 map with horizontal flips; at most 391 tiles.

@@ -7381,6 +7381,7 @@ PATCH_OP_FILES = {
     "loc_com": ["bmp/loc_com.R00"],
     "shop": ["bmp/shop.R00"],
     "job": ["bmp/job.R00"],
+    "job_cards": ["bmp/job.R00"],
     "note": ["bmp/note.R00"],
     "sound": ["bmp/sound.R00"],
     "map": ["bmp/map.R00"],
@@ -7426,6 +7427,156 @@ def reset_r00_from_orig(rom, arm9, orig_rom, fname):
 
 
 # ── Main ────────────────────────────────────────────────────────────
+
+# ── job.R00 ch6-63: job ad cards (top screen of Jobs > Find Work) ──────
+# One 208x152 8bpp section-blob per job: u32 count (3) and the word offsets of
+# the tile and map sections; a 128-colour palette; tiles; a 26x19 tile map.
+# Text comes from job_card_labels.tsv. The hours, the phone number, the divider
+# and shop names already in Latin letters stay as original art (empty `place`).
+# Every background is a flat colour, so each text band is filled and redrawn in
+# the card's own palette; the palette itself is not touched.
+JOB_TABLE = 0x02081E40
+JOB_ENTRIES = 123
+JOB_CARD_MAX_TILES = 391        # the largest original card
+JOB_ORANGE, JOB_HEAD, JOB_BAR = (238, 98, 0), (246, 139, 32), (238, 156, 74)
+
+
+def job_card_canvas(dec):
+    """Decode a card blob -> (palette as RGB, w, h, rows of palette indices)."""
+    count, t_w, m_w = struct.unpack_from("<3I", dec)
+    assert count == 3, count
+    pal = [tuple((v >> s & 31) * 255 // 31 for s in (0, 5, 10))
+           for v in struct.unpack_from(f"<{(t_w * 4 - 0x14) // 2}H", dec, 0x14)]
+    tiles = dec[t_w * 4 + 8:m_w * 4]
+    cw, ch = struct.unpack_from("<2H", dec, m_w * 4 + 8)
+    cv = [bytearray(cw * 8) for _ in range(ch * 8)]
+    for k, e in enumerate(struct.unpack_from(f"<{cw * ch}H", dec, m_w * 4 + 12)):
+        t = (e & 0x3FF) * 64
+        for j in range(64):
+            x, y = j % 8, j // 8
+            cv[k // cw * 8 + (7 - y if e & 0x800 else y)][
+                k % cw * 8 + (7 - x if e & 0x400 else x)] = tiles[t + j]
+    return pal, cw * 8, ch * 8, cv
+
+
+def job_card_blob(dec, cv):
+    """Re-encode a canvas with the card's own palette section."""
+    t_w = struct.unpack_from("<I", dec, 4)[0]
+    cw, ch = len(cv[0]) // 8, len(cv) // 8
+    tiles, index, ents = [bytes(64)], {}, []        # tile 0 stays blank, as in the original
+    for k in range(cw * ch):
+        x, y = k % cw * 8, k // cw * 8
+        t = b"".join(bytes(cv[y + r][x:x + 8]) for r in range(8))
+        if t not in index:
+            flip = b"".join(t[r:r + 8][::-1] for r in range(0, 64, 8))
+            index[flip] = len(tiles) | 0x400        # mirrored copies share a tile
+            index[t] = len(tiles)
+            tiles.append(t)
+        ents.append(index[t])
+    if len(tiles) > JOB_CARD_MAX_TILES:
+        raise RuntimeError(f"job card needs {len(tiles)} tiles, max {JOB_CARD_MAX_TILES}")
+    body = b"".join(tiles)
+    cells = struct.pack(f"<2H{len(ents)}H", cw, ch, *ents)
+    cells += bytes(-len(cells) % 4)
+    m_w = t_w + 2 + len(body) // 4
+    return (struct.pack("<3I", 3, t_w, m_w) + dec[12:t_w * 4]
+            + struct.pack("<2I", 1, 2 + len(body) // 4) + body
+            + struct.pack("<2I", 1, 2 + len(cells) // 4) + cells)
+
+
+def render_job_card(dec, row):
+    """Draw the English text of one job_card_labels.tsv row onto a card."""
+    pal, w, h, cv = job_card_canvas(dec)
+    img = Image.new("RGB", (w, h))
+    img.putdata([pal[i] for line in cv for i in line])
+    d = ImageDraw.Draw(img)
+    touched = []
+
+    def wipe(x0, y0, x1, y1, color):                # inclusive
+        d.rectangle((x0, y0, x1, y1), fill=color)
+        touched.append((x0, y0, x1, y1))
+
+    def fit(text, fonts, max_w, stroke=0):
+        for name, size in fonts:
+            f = ImageFont.truetype(find_font(name), size)
+            if f.getlength(text) + 2 * stroke <= max_w:
+                return f
+        raise RuntimeError(f"job card {row['chunk']}: {text!r} is wider than {max_w} px")
+
+    bold = [("arialbd.ttf", n) for n in (15, 14, 13, 12)]
+    for y in range(2, 23):                          # up to the dark corner's diagonal edge
+        wipe(max(3, 24 - y), y, 201, y, JOB_HEAD)
+    d.text((23, 18), row["title"], font=fit(row["title"], bold, 178, 2), anchor="ls",
+           fill=(255, 255, 255), stroke_width=2, stroke_fill=JOB_ORANGE)
+
+    wipe(17, 27, 200, 37, JOB_BAR)
+    d.text((18, 36), f"From {row['wage']} yen/hour", anchor="ls", fill=(0, 0, 0),
+           font=ImageFont.truetype(find_font("arial.ttf"), 11))
+
+    wipe(5, 41, 201, 84, (255, 255, 255))
+    lines = row["blurb"].split("␤")
+    assert len(lines) <= 3, row
+    size = min(fit(t, [("arialbd.ttf", n) for n in (12, 11)], 194).size for t in lines)
+    f = ImageFont.truetype(find_font("arialbd.ttf"), size)
+    top = 63 - 14 * len(lines) // 2
+    for i, t in enumerate(lines):
+        d.text((104, top + 14 * i + 11), t, font=f, anchor="ms", fill=JOB_ORANGE)
+
+    wipe(5, 105, 204, 116, (255, 255, 255))
+    days = "Every day" if row["days"] == "every" else f"{row['days']} days/week"
+    hrs = "hour" if row["hours"] in ("1", "1+") else "hours"
+    d.text((9, 115), f"* {days}, {row['hours']} {hrs}/day", anchor="ls", fill=(0, 0, 0),
+           font=ImageFont.truetype(find_font("arial.ttf"), 11))
+
+    if row["place"]:
+        wipe(9, 122, 204, 136, (255, 255, 255))
+        d.text((11, 134), row["place"], anchor="ls", fill=(0, 0, 0),
+               font=fit(row["place"], bold[1:], 190))
+
+    # contact name: right of the phone number, after the widest blank gap there
+    ink = [any(min(pal[cv[y][x]]) < 200 for y in range(138, 149)) for x in range(w)]
+    gaps, run = [], 0
+    for x in range(122, 162):
+        run = 0 if ink[x] else run + 1
+        gaps.append((run, x))
+    x0 = max(gaps, key=lambda g: g[0])[1]
+    wipe(x0, 138, 204, 149, (255, 255, 255))
+    name = f"({row['contact']})"
+    d.text((204, 147), name, anchor="rs", fill=(0, 0, 0),
+           font=fit(name, [("arial.ttf", 11), ("arial.ttf", 10), ("arialnb.ttf", 10),
+                           ("arialnb.ttf", 9)], 204 - x0))
+
+    # back to the card's palette (index 0 is transparent: never use it for ink)
+    cache, px = {}, img.load()
+    for x0, y0, x1, y1 in touched:
+        for y in range(y0 - 2, y1 + 3):
+            for x in range(max(0, x0 - 2), min(w, x1 + 3)):
+                c = px[x, y]
+                if c == pal[cv[y][x]]:
+                    continue
+                if c not in cache:
+                    cache[c] = min(range(1, len(pal)), key=lambda i: sum(
+                        (a - b) ** 2 for a, b in zip(pal[i], c)))
+                cv[y][x] = cache[c]
+    return job_card_blob(dec, cv)
+
+
+def patch_job_cards(rom, arm9, orig_rom):
+    import csv
+    fname = "bmp/job.R00"
+    cur = bytes(rom.getFileByName(fname))
+    entries = [read_chunk_entry(arm9, JOB_TABLE, i) for i in range(JOB_ENTRIES)]
+    orig = orig_rom.getFileByName(fname)
+    replace = {}
+    with open(DATA_DIR / "job_card_labels.tsv", encoding="utf-8") as fh:
+        for row in csv.DictReader(fh, delimiter="\t", quoting=csv.QUOTE_NONE):
+            ci = int(row["chunk"])
+            o, s = read_chunk_entry(orig_rom.arm9, JOB_TABLE, ci)
+            dec, _ = decode_lzss_blob(bytes(orig[o:o + s]))
+            replace[ci] = compress_with_header(render_job_card(dec, row))
+    new = rebuild_r00(rom, arm9, fname, JOB_TABLE, entries, cur, replace)
+    print(f"  {len(replace)} job cards: {len(cur):,} -> {len(new):,} bytes")
+
 
 # Fixed-width labels inside ARM9 messages (same byte count, so they are edited
 # in place). Every one of these messages is also in the text remap, which is
@@ -7597,6 +7748,10 @@ def main() -> int:
         patch_r00_with_table(rom, arm9, orig_rom, "bmp/job.R00",
                              0x02081E40, 123, "job_labels.tsv",
                              tile_count=96, label_start=0)
+
+    if "job_cards" not in skip:
+        print("\nPatching job.R00 (job ad cards)...")
+        patch_job_cards(rom, arm9, orig_rom)
 
     if "note" not in skip:
         print("\nPatching note.R00 (notebook tabs)...")
