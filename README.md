@@ -232,7 +232,8 @@ Coverage spans ~30 R00 files. Highlights:
 | World & menus | location buttons, shop items, job listings, map names, fashion menu, schedule + calendar buttons |
 | Dialogue | 577 choice buttons + L/R HUD labels |
 | Minigames | Sevens (Pass/OK/Continue/Quit, Left/Pass counter plate, 12 opponent name plates), interview, card game, result cards (SUCCESS / GAME OVER / TIME'S UP), topic & ending banners |
-| Scenario art | photo-shoot backdrop (PHOTO SHOOT + Model) |
+| Minigame intros | the 20 rules pages and 20 title cards |
+| Job ads | the 58 ad cards on the Find Work screen |
 
 The full per-file ledger is in [docs/r00_audit_ledger.md](docs/r00_audit_ledger.md).
 

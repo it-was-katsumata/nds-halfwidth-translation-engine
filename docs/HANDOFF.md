@@ -58,8 +58,13 @@ Bridge (`C:\BizHawk-mcp`) fixes are on its branch `fix-write-verify`.
 1. **Job ad cards: done 2026-12-17.** Text in `translation_data/job_card_labels.tsv`,
    op `job_cards` in step 7. Wording reviewed by a second agent and accepted by the
    user; six cards seen in game. 高坂 = Kosaka is the least certain name reading.
-2. **Minigame rules pages and title cards: in progress.** `bmp/sn_bg.R00` 31-50
-   (rules) and 51-70 (titles; 66 was done earlier). Same blob format as the job cards.
+2. **Minigame rules pages and title cards: done 2026-12-17** (critic PASS, all 40 seen
+   in game, approved by the user). Open: the rules pages show empty shelves, cells and
+   buttons; the user would like the small pictures back if they can be recovered. `bmp/sn_bg.R00` 31-50
+   (rules) and 51-70 (titles). Text in `translation_data/mg_guide_labels.tsv`, drawn by
+   `src/mg_guides.py` (op `mg_guides` in step 7, replaces `snbg_photoshoot`). Wording
+   reviewed by a second agent. The faint 第N問 on cards 56-58 stays Japanese, like the
+   in-game emblem.
 3. Not checked in game: memo hints (not reachable on the test save yet).
 4. Stretch: the AKINDO listing line "...for 700 for 1 hours!" and the AKINDO
    card's wrap (fixed). Deferred: Schedule mood stamps
@@ -269,3 +274,16 @@ Disassembly: capstone is not in the venv; a scratch copy was used (pip --target)
   and Gatten Ginpei showed "Park").
 - **Job ad card format** (`job.R00` 6-63): u32 3, word offsets of tiles and map, a
   128-colour palette, 8bpp tiles, 26x19 map with horizontal flips; at most 391 tiles.
+- **Job names** now agree between the ad cards, the job buttons and the script
+  (Photographer, Photo / Studio / Salon Assistant, Visual Design Instructor...). Three
+  job names had no trailing space and would have printed "Photographerinterview".
+  Pre-edit copy: `translated_script.pre_jobs_20261217.tsv`.
+- **Noticed, not changed:** 星次 is "Seiji", "Hoshiji" or "Shinji" in different lines;
+  the script says "Hatsubee Berry", "Light On Unique", "Yazawa Music Store", "Yazawa Art
+  School" and "Ando Transport" where the map says Happy Berry, Right-On Unique, Yazawa
+  Music Shop, Yazawa Art Academy and Ando Shipping; several rows of the name table
+  (0x0206A0F8..) carry a neighbour's name.
+- Full-screen 8bpp pictures share one codec, `src/section_blob.py`. Tile limits seen in
+  the originals: 391 for job cards, 468 for minigame pages.
+- To see any minigame page in game: stop right before a minigame intro and point its two
+  entries in the sn_bg chunk table (RAM `0x0207419C` + 8 * chunk) at other chunks.

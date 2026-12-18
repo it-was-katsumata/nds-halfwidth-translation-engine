@@ -1,0 +1,41 @@
+chunk	text	label	speech
+31	A card game. The top screen shows the cards laid out by suit. Use the cursor to play a card one higher or lower than one already laid. You can pass up to 3 times.		
+32	Choose clothes that suit what the customer wants.␤Choose the wrong clothes 3 times and you fail.		
+33	Choose cosmetics that suit what the customer wants.␤Choose the wrong item 3 times and you fail.		
+34	Answer the hair and makeup artist's questions correctly.␤Give a wrong answer 3 times and you fail.		
+35	Strike the pose the photographer asks for.␤Strike the wrong pose 3 times and you fail.		
+36	Write up your interview with a musician.␤Remember what was said and write it down correctly.␤Make 3 mistakes and you fail.		
+37	Turn the clerk's review into a store display card.␤Remember what the clerk says and get the details right.␤Make 3 mistakes and you fail.		
+38	Learn the lines for calling in customers.␤Memorize them well so you can do it on your own.␤Make 3 mistakes and you fail.		
+39	Play your instrument by touching the notes as they appear.␤Touch as many as you can before time runs out.␤Touch an empty space 3 times and you fail.		
+40	Sing by touching the phrases as they appear.␤Touch as many as you can before time runs out.␤Touch an empty space 3 times and you fail.		
+41	The senior stylist picks up clothes. Touch them to put them away.␤Touch as many as you can before time runs out.␤Touch an empty space 3 times and you fail.		
+42	The top screen shows the stage plan. If equipment is brought to the wrong spot, touch it to fix it.␤Find as many mistakes as you can before time runs out.␤Touch a spot with no mistake 3 times and you fail.		
+43	The top screen shows a passage. If words appear that don't match it, touch them to correct them.␤Find as many mistakes as you can before time runs out.␤Touch a spot with no mistake 3 times and you fail.		
+44	Touch only the ingredients you need, with good timing, to make the dish.␤Fill the completion meter before time runs out to finish the dish.		
+45	Touch only the tools the look needs, with good timing, to finish the styling.␤Fill the completion meter before time runs out to finish the look.		
+46	Touch the models that match the top screen, with good timing, to take photos.␤Take the number shown before time runs out.␤Press the shutter at the wrong time 3 times and you fail.		
+47	Touch the tickets that match the top screen, with good timing, to let customers in.␤Let in the number shown before time runs out.␤Touch anything else 3 times and you fail.		
+48	Touch the dishes that match the top screen, with good timing, to serve customers.␤Serve the number shown before time runs out.␤Serve anything else 3 times and you fail.		
+49	The top screen shows where the photo gear goes. If gear is brought to the wrong spot, touch it to fix it.␤Find as many mistakes as you can before time runs out.␤Touch a spot with no mistake 3 times and you fail.		
+50	The top screen shows where the color samples go. If one is brought to the wrong spot, touch it to fix it.␤Find as many mistakes as you can before time runs out.␤Touch a spot with no mistake 3 times and you fail.		
+51	SEVENS		
+52	PICK CLOTHES	Request	I'm off to the tropics.␤What should I wear?
+53	PICK COSMETICS	Request	My lashes are so thin.␤Can you do something?
+54	HAIRCUT MODEL	Question	I'm going to shave␤your head, okay?
+55	PHOTO MODEL	Request	Let's shoot you walking!
+56	INTERVIEW		Where did they say they␤want to play live someday?
+57	DISPLAY CARDS		What was it they liked␤about the drums?
+58	SALES PITCH		What was the first␤thing to call out?
+59	INSTRUMENTS		Yeah! Amazing!
+60	SINGING		Nice. Very nice.
+61	TIDYING UP		Don't need this, either.
+62	STAGE DESIGN		
+63	PROOFREADING		The band␤was␤full of␤firm␤self-␤belief.
+64	COOKING	Order	
+65	HAIR & MAKEUP	Order	
+66	PHOTO SHOOT	Models	
+67	TICKET CHECK	Tickets	
+68	TABLE SERVICE	Order	
+69	PHOTO STUDIO		
+70	COLOR SAMPLES		

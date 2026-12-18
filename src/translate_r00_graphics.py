@@ -27,7 +27,9 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="repla
 from lzss import decode_lzss_blob
 from lzss_compress import compress_with_header
 from fonts import find_font
+from mg_guides import GUIDE_CHUNKS, SCENES, render_guides
 from rom_io import is_writable, write_rom_atomic
+from section_blob import decode_blob, encode_blob
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "translation_data"
@@ -1629,279 +1631,32 @@ def patch_notechr_bios(rom, arm9, orig_rom):
     print(f"  note_chr.R00: {len(cur):,} -> {len(new_data):,} bytes")
 
 
-# ── sn_bg.R00 ch66: photo-shoot backdrop text (P9, 2026-06-12) ─────────
-# The photo-shoot minigame backdrop (216x160 8bpp section-blob, one cell).
-# Readable JP: the 写真撮影 header (orange-gradient letters + dark outline +
-# cream rim on the blue hanging panel) and the モデル callout label (red with
-# white rim above its pointer line).  The glyphs are WARM colors on COOL
-# backgrounds, so hue separates them cleanly: wipe = warm px in each zone,
-# BFS-inpainted from the cool surround, then EN redrawn with the page's own
-# orange ramp / red+white indices.  (ch12 magazine columns and ch102 cinema
-# marquees were inspected at 4x: greeked sub-glyph texture, not language —
-# left as-is.)
+# ── sn_bg.R00 ch31-70: minigame rules pages and title cards ───────────
 SNBG_TABLE = 0x0207419C
+SNBG_ENTRIES = 126
 
 
-def patch_snbg_photoshoot(rom, arm9, orig_rom):
-    from collections import Counter, deque
+def patch_mg_guides(rom, arm9, orig_rom):
+    """Draw mg_guide_labels.tsv onto the 20 rules pages and 20 title cards."""
+    import csv
     fname = "bmp/sn_bg.R00"
     cur = bytes(rom.getFileByName(fname))
-    entries = [read_chunk_entry(arm9, SNBG_TABLE, i) for i in range(126)]
-    o, s = entries[66]
-    blob = bytearray(decode_lzss_blob(cur[o:o + s])[0])
-    sec_p = struct.unpack("<I", blob[0:4])[0] * 4
-    sec_t = struct.unpack("<I", blob[4:8])[0] * 4
-    sec_m = struct.unpack("<I", blob[8:12])[0] * 4
-    p_a, p_sw = struct.unpack("<II", blob[sec_p:sec_p + 8])
-    praw = blob[sec_p + (p_a + 1) * 4: sec_p + p_sw * 4]
-    pal = []
-    for c in range(len(praw) // 2):
-        v = struct.unpack("<H", praw[c * 2:c * 2 + 2])[0]
-        pal.append(((v & 31) << 3, ((v >> 5) & 31) << 3, ((v >> 10) & 31) << 3))
-    t_a, t_sw = struct.unpack("<II", blob[sec_t:sec_t + 8])
-    tdata = sec_t + (t_a + 1) * 4
-    traw = blob[tdata:sec_t + t_sw * 4]
-    cell = sec_m + struct.unpack("<I", blob[sec_m:sec_m + 4])[0] * 4 + 4
-    w, h = struct.unpack("<HH", blob[cell:cell + 4])
-    eoff = cell + 4
-    ents = list(struct.unpack(f"<{w*h}H", blob[eoff:eoff + w * h * 2]))
-    cv = [[0] * (w * 8) for _ in range(h * 8)]
-    for k, e in enumerate(ents):
-        tn, hf, vf = e & 0x3FF, e >> 10 & 1, e >> 11 & 1
-        td = traw[tn * 64:(tn + 1) * 64]
-        tx, ty = k % w, k // w
-        for y in range(8):
-            for x in range(8):
-                dx = (7 - x) if hf else x
-                dy = (7 - y) if vf else y
-                cv[ty * 8 + dy][tx * 8 + dx] = td[y * 8 + x]
-
-    def luma(i):
-        r, g, b = pal[i]
-        return 0.299 * r + 0.587 * g + 0.114 * b
-
-    def warm(i):
-        r, g, b = pal[i]
-        return r > b + 30
-
-    def glyphish(i):
-        # warm fill/outline OR the pure-white rim (r==b, so warm() misses it)
-        return warm(i) or luma(i) > 225
-
-    def wipe_zone(x0, x1, y0, y1, mode="row"):
-        """mode='row': nearest same-row source (for horizontally uniform
-        backdrops like the header panel — avoids smearing the card whites
-        upward).  mode='bfs': 2D nearest with sources from a ±6-row margin
-        (for the Model label, whose rows are fully covered by text so the
-        only same-row sources would be the gray speaker at the left)."""
-        if mode == "row":
-            for y in range(y0, y1):
-                cool = [x for x in range(x0, x1) if not glyphish(cv[y][x])]
-                for x in range(x0, x1):
-                    if glyphish(cv[y][x]) and cool:
-                        cv[y][x] = cv[y][min(cool, key=lambda c: abs(c - x))]
-            return
-        yA, yB = max(0, y0 - 6), min(h * 8, y1 + 6)
-        wipe = {(y, x) for y in range(y0, y1) for x in range(x0, x1)
-                if glyphish(cv[y][x])}
-        val = {}
-        dq = deque()
-        for y in range(yA, yB):
-            for x in range(x0, x1):
-                if (y, x) not in wipe:
-                    val[(y, x)] = cv[y][x]
-                    dq.append((y, x))
-        while dq:
-            y, x = dq.popleft()
-            for ny, nx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
-                if (ny, nx) in wipe and (ny, nx) not in val:
-                    val[(ny, nx)] = val[(y, x)]
-                    dq.append((ny, nx))
-        for y, x in wipe:
-            if (y, x) in val:
-                cv[y][x] = val[(y, x)]
-
-    # ---- header 写真撮影 -> PHOTO SHOOT (zone: the blue panel) ----
-    HX0, HX1, HY0, HY1 = 34, 188, 14, 52
-    glyphs = [(y, x) for y in range(HY0, HY1) for x in range(HX0, HX1)
-              if warm(cv[y][x]) or luma(cv[y][x]) > 225]
-    # dilated footprint of the original kanji (incl. their anti-aliased rim),
-    # used after drawing to blue out any surviving ghost outline of 写真撮影
-    ghost_region = set()
-    for (gy, gx) in glyphs:
-        for dy in range(-3, 4):
-            for dx in range(-3, 4):
-                ghost_region.add((gy + dy, gx + dx))
-    gcx = (min(x for _, x in glyphs) + max(x for _, x in glyphs) + 1) // 2
-    gcy = (min(y for y, _ in glyphs) + max(y for y, _ in glyphs) + 1) // 2
-    # style sample from the original letters before wiping
-    fills = [cv[y][x] for y, x in glyphs if 100 <= luma(cv[y][x]) <= 210]
-    dark_i = Counter(cv[y][x] for y, x in glyphs
-                     if luma(cv[y][x]) < 100).most_common(1)[0][0]
-    rim_i = Counter(cv[y][x] for y, x in glyphs
-                    if luma(cv[y][x]) > 210).most_common(1)[0][0]
-    ramp_pool = sorted(set(fills), key=luma, reverse=True)
-    fill_hist = Counter(fills)
-    ramp = [i for i in ramp_pool if fill_hist[i] > 20][:5] or ramp_pool[:5]
-    # rebuild the blue panel behind the kanji.  Per-row nearest-cool picked up
-    # the pale reflections and washed the lower zone out; instead fill each
-    # row's warm/bright glyph pixels with that row's dominant BLUE (b>=r) so
-    # the panel reads richly blue under PHOTO SHOOT.
-    rowblue = {}
-    for y in range(HY0, HY1):
-        blues = [cv[y][x] for x in range(HX0, HX1)
-                 if not glyphish(cv[y][x]) and pal[cv[y][x]][2] >= pal[cv[y][x]][0]]
-        if not blues:
-            blues = [cv[y][x] for x in range(HX0, HX1) if not glyphish(cv[y][x])]
-        if not blues:
-            continue
-        fillv = Counter(blues).most_common(1)[0][0]
-        rowblue[y] = fillv
-        for x in range(HX0, HX1):
-            if glyphish(cv[y][x]):
-                cv[y][x] = fillv
-    text = "PHOTO SHOOT"
-    for size in range(19, 11, -1):
-        f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, size)
-        bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
-            (0, 0), text, font=f)
-        if (bb[2] - bb[0]) + 8 <= HX1 - HX0:
-            break
-    tx = gcx - (bb[2] - bb[0]) // 2 - bb[0]
-    tx = max(HX0 + 4 - bb[0], min(tx, HX1 - 4 - bb[2]))
-    ty = gcy - (bb[3] - bb[1]) // 2 - bb[1]
-    W, H = w * 8, h * 8
-    fimg = Image.new("L", (W, H), 255)
-    ImageDraw.Draw(fimg).text((tx, ty), text, fill=0, font=f)
-    himg = Image.new("L", (W, H), 255)
-    ImageDraw.Draw(himg).text((tx, ty), text, fill=0, font=f,
-                              stroke_width=2, stroke_fill=0)
-    rimg = Image.new("L", (W, H), 255)
-    ImageDraw.Draw(rimg).text((tx, ty), text, fill=0, font=f,
-                              stroke_width=3, stroke_fill=0)
-    frows = [y for y in range(HY0, HY1)
-             if any(fimg.getpixel((x, y)) < 128 for x in range(HX0, HX1))]
-    fy0, fy1 = (min(frows), max(frows)) if frows else (HY0, HY1)
-    for y in range(HY0, HY1):
-        t = (y - fy0) / max(1, fy1 - fy0)
-        fv = ramp[min(len(ramp) - 1, max(0, int(t * len(ramp))))]
-        for x in range(HX0, HX1):
-            if fimg.getpixel((x, y)) < 128:
-                cv[y][x] = fv
-            elif himg.getpixel((x, y)) < 128:
-                cv[y][x] = dark_i
-            elif rimg.getpixel((x, y)) < 128:
-                cv[y][x] = rim_i
-    # Two things to blue out, both excluding the new PHOTO SHOOT text:
-    #  - the whole former-kanji footprint, so the original cream rim leaves no
-    #    ghost outline (its faint anti-aliased edge sits below a pale-luma test)
-    #  - any other washed-out panel pixel the bigger kanji had been covering
-    # Genuine panel blue (b-r large) is preserved either way.
-    for y in range(HY0, HY1):
-        bv = rowblue.get(y)
-        if bv is None:
-            continue
-        for x in range(HX0, HX1):
-            if rimg.getpixel((x, y)) < 128:
-                continue
-            r, g, b = pal[cv[y][x]]
-            lum = 0.299 * r + 0.587 * g + 0.114 * b
-            in_ghost = (y, x) in ghost_region
-            if (in_ghost and b - r < 24) or (lum > 165 and b - r < 28):
-                cv[y][x] = bv
-    print(f"  sn_bg ch66 header: {text}")
-
-    # ---- モデル -> Model (bare red text resting on its pointer line) ----
-    # The original is plain red glyphs with a white rim on the grass, sitting
-    # directly on top of the horizontal pointer line (y126-127) — NO box.
-    # Wipe the kana back to grass inside x144-193, y110-125: that span clears
-    # the counter's bottom border (y107-108, a grass gap at y109 insulates
-    # it), the diagonal pointer run (x<=133 on these rows), the kept line
-    # (y126+) and the card's right edge (x194+).  Then redraw "Model" red +
-    # white rim in the same place, baseline one px above the line.
-    def nearest(rgb):
-        return min(range(len(pal)), key=lambda i: sum(
-            (a - b) ** 2 for a, b in zip(pal[i], rgb)))
-
-    # Wipe the kana back to grass.  The grass here is a warm yellow-green, so
-    # the shared warm() detector would eat the grass too — detect the LABEL
-    # specifically (saturated red, or near-white rim) and BFS-inpaint from the
-    # surrounding grass (texture preserved).  Sources exclude the counter
-    # white above (y107-108), the red pointer line below (y126-127) and the
-    # diagonal run (x<=133), so none of them bleed into the fill.
-    def is_label(i):
-        r, g, b = pal[i]
-        return (r > g + 30 and r > b + 30) or min(r, g, b) > 220
-
-    LX0, LX1, LY0, LY1 = 136, 194, 109, 126
-    mwipe = {(y, x) for y in range(LY0, LY1) for x in range(LX0, LX1)
-             if is_label(cv[y][x])}
-    mval = {}
-    mdq = deque()
-    for y in range(LY0 - 4, LY1 + 4):
-        for x in range(LX0, LX1):
-            if (y, x) not in mwipe and not is_label(cv[y][x]):
-                mval[(y, x)] = cv[y][x]
-                mdq.append((y, x))
-    while mdq:
-        y, x = mdq.popleft()
-        for ny, nx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
-            if (ny, nx) in mwipe and (ny, nx) not in mval:
-                mval[(ny, nx)] = mval[(y, x)]
-                mdq.append((ny, nx))
-    for y, x in mwipe:
-        if (y, x) in mval:
-            cv[y][x] = mval[(y, x)]
-    red_i = nearest((248, 0, 0))      # match the original bright-red glyphs
-    white_i = nearest((248, 248, 248))
-    text = "Model"
-    f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, 13)
-    bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
-    tx = 167 - (bb[2] - bb[0]) // 2 - bb[0]   # centre over the kana/line span
-    ty = 125 - bb[3]                          # glyph bottom rests on the line
-    fimg = Image.new("L", (W, H), 255)
-    ImageDraw.Draw(fimg).text((tx, ty), text, fill=0, font=f)
-    rimg = Image.new("L", (W, H), 255)
-    ImageDraw.Draw(rimg).text((tx, ty), text, fill=0, font=f,
-                              stroke_width=2, stroke_fill=0)
-    # apply above the line only (y<=125) so the white rim never covers it
-    for y in range(104, 126):
-        for x in range(135, 194):
-            if fimg.getpixel((x, y)) < 128:
-                cv[y][x] = red_i
-            elif rimg.getpixel((x, y)) < 128:
-                cv[y][x] = white_i
-    print("  sn_bg ch66 label: Model (bare text on line)")
-
-    # re-encode (this blob's tiles serve only its one cell)
-    new_tiles = []
-    seen = {}
-    for k in range(w * h):
-        tx8, ty8 = k % w, k // w
-        tb = bytes(cv[ty8 * 8 + y][tx8 * 8 + x]
-                   for y in range(8) for x in range(8))
-        if tb not in seen:
-            seen[tb] = len(new_tiles)
-            new_tiles.append(tb)
-        ents[k] = seen[tb] | (ents[k] & 0xF000)
-    if len(new_tiles) > 1023:
-        raise RuntimeError(f"sn_bg ch66: {len(new_tiles)} tiles")
-    new_t_sw = (tdata - sec_t + len(new_tiles) * 64) // 4
-    out = bytearray(blob[:sec_t])
-    out += struct.pack("<II", t_a, new_t_sw)
-    out += blob[sec_t + 8:tdata]
-    out += b"".join(new_tiles)
-    new_sec_m = len(out)
-    tail = bytearray(blob[sec_m:])
-    rel = eoff - sec_m
-    tail[rel:rel + w * h * 2] = struct.pack(f"<{w*h}H", *ents)
-    out += tail
-    out[8:12] = struct.pack("<I", new_sec_m // 4)
-    comp = compress_with_header(bytes(out))
-    new_data = rebuild_r00(rom, arm9, fname, SNBG_TABLE, entries, cur,
-                           {66: comp})
-    print(f"  sn_bg.R00: {len(cur):,} -> {len(new_data):,} bytes "
-          f"({len(traw)//64} -> {len(new_tiles)} tiles)")
+    orig = orig_rom.getFileByName(fname)
+    entries = [read_chunk_entry(arm9, SNBG_TABLE, i) for i in range(SNBG_ENTRIES)]
+    decs = {}
+    for ci in (*GUIDE_CHUNKS, *SCENES.values()):
+        o, sz = read_chunk_entry(orig_rom.arm9, SNBG_TABLE, ci)
+        decs[ci] = decode_lzss_blob(bytes(orig[o:o + sz]))[0]
+    o, sz = read_chunk_entry(orig_rom.arm9, MG1_TABLE, 0)
+    plaid = decode_lzss_blob(bytes(orig_rom.getFileByName("bmp/mg1.R00")[o:o + sz]))[0]
+    with open(DATA_DIR / "mg_guide_labels.tsv", encoding="utf-8") as fh:
+        rows = {int(r["chunk"]): r
+                for r in csv.DictReader(fh, delimiter="\t", quoting=csv.QUOTE_NONE)}
+    pages = {ci: decs.pop(ci) for ci in GUIDE_CHUNKS}
+    blobs = render_guides(pages, plaid, decs, rows)
+    new = rebuild_r00(rom, arm9, fname, SNBG_TABLE, entries, cur,
+                      {ci: compress_with_header(b) for ci, b in blobs.items()})
+    print(f"  {len(blobs)} minigame pages: {len(cur):,} -> {len(new):,} bytes")
 
 
 # ── Shared 決定 OK / Confirm button across multiple R00 chunks ────────
@@ -7399,7 +7154,7 @@ PATCH_OP_FILES = {
     "shared_back": [c[0] for c in SHARED_BACK_CHUNKS],
     "notechr_page": ["bmp/note_chr.R00"],
     "notechr_bios": ["bmp/note_chr.R00"],
-    "snbg_photoshoot": ["bmp/sn_bg.R00"],
+    "mg_guides": ["bmp/sn_bg.R00"],
     "shared_ok": [c[0] for c in SHARED_OK_CHUNKS],
     "scene_a_buttons": [c[0] for c in SCENE_A_BUTTONS],
     "schedule_tall": ["bmp/job.R00"],
@@ -7441,52 +7196,9 @@ JOB_CARD_MAX_TILES = 391        # the largest original card
 JOB_ORANGE, JOB_HEAD, JOB_BAR = (238, 98, 0), (246, 139, 32), (238, 156, 74)
 
 
-def job_card_canvas(dec):
-    """Decode a card blob -> (palette as RGB, w, h, rows of palette indices)."""
-    count, t_w, m_w = struct.unpack_from("<3I", dec)
-    assert count == 3, count
-    pal = [tuple((v >> s & 31) * 255 // 31 for s in (0, 5, 10))
-           for v in struct.unpack_from(f"<{(t_w * 4 - 0x14) // 2}H", dec, 0x14)]
-    tiles = dec[t_w * 4 + 8:m_w * 4]
-    cw, ch = struct.unpack_from("<2H", dec, m_w * 4 + 8)
-    cv = [bytearray(cw * 8) for _ in range(ch * 8)]
-    for k, e in enumerate(struct.unpack_from(f"<{cw * ch}H", dec, m_w * 4 + 12)):
-        t = (e & 0x3FF) * 64
-        for j in range(64):
-            x, y = j % 8, j // 8
-            cv[k // cw * 8 + (7 - y if e & 0x800 else y)][
-                k % cw * 8 + (7 - x if e & 0x400 else x)] = tiles[t + j]
-    return pal, cw * 8, ch * 8, cv
-
-
-def job_card_blob(dec, cv):
-    """Re-encode a canvas with the card's own palette section."""
-    t_w = struct.unpack_from("<I", dec, 4)[0]
-    cw, ch = len(cv[0]) // 8, len(cv) // 8
-    tiles, index, ents = [bytes(64)], {}, []        # tile 0 stays blank, as in the original
-    for k in range(cw * ch):
-        x, y = k % cw * 8, k // cw * 8
-        t = b"".join(bytes(cv[y + r][x:x + 8]) for r in range(8))
-        if t not in index:
-            flip = b"".join(t[r:r + 8][::-1] for r in range(0, 64, 8))
-            index[flip] = len(tiles) | 0x400        # mirrored copies share a tile
-            index[t] = len(tiles)
-            tiles.append(t)
-        ents.append(index[t])
-    if len(tiles) > JOB_CARD_MAX_TILES:
-        raise RuntimeError(f"job card needs {len(tiles)} tiles, max {JOB_CARD_MAX_TILES}")
-    body = b"".join(tiles)
-    cells = struct.pack(f"<2H{len(ents)}H", cw, ch, *ents)
-    cells += bytes(-len(cells) % 4)
-    m_w = t_w + 2 + len(body) // 4
-    return (struct.pack("<3I", 3, t_w, m_w) + dec[12:t_w * 4]
-            + struct.pack("<2I", 1, 2 + len(body) // 4) + body
-            + struct.pack("<2I", 1, 2 + len(cells) // 4) + cells)
-
-
 def render_job_card(dec, row):
     """Draw the English text of one job_card_labels.tsv row onto a card."""
-    pal, w, h, cv = job_card_canvas(dec)
+    pal, w, h, cv = decode_blob(dec)
     img = Image.new("RGB", (w, h))
     img.putdata([pal[i] for line in cv for i in line])
     d = ImageDraw.Draw(img)
@@ -7558,7 +7270,7 @@ def render_job_card(dec, row):
                     cache[c] = min(range(1, len(pal)), key=lambda i: sum(
                         (a - b) ** 2 for a, b in zip(pal[i], c)))
                 cv[y][x] = cache[c]
-    return job_card_blob(dec, cv)
+    return encode_blob(dec, cv, JOB_CARD_MAX_TILES)
 
 
 def patch_job_cards(rom, arm9, orig_rom):
@@ -7843,9 +7555,9 @@ def main() -> int:
         print("\nPatching note_chr.R00 (character bio pages)...")
         patch_notechr_bios(rom, arm9, orig_rom)
 
-    if "snbg_photoshoot" not in skip:
-        print("\nPatching sn_bg.R00 (photo-shoot backdrop text)...")
-        patch_snbg_photoshoot(rom, arm9, orig_rom)
+    if "mg_guides" not in skip:
+        print("\nPatching sn_bg.R00 (minigame rules pages and title cards)...")
+        patch_mg_guides(rom, arm9, orig_rom)
 
     if "shared_ok" not in skip:
         print("\nPatching shared 決定 OK button across multiple R00s...")
