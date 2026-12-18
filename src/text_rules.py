@@ -102,7 +102,7 @@ SHOP_MONEY_LINE = "Cash: [MONEY] yen"
 SCREEN_LAYOUT: dict[str, tuple[int, int, bool]] = {
     "dialog":          (38,  3, False),
     "question":        (16,  3, False),
-    "location_bubble": (15,  6, True),
+    "location_bubble": (16,  6, True),
     "schedule":        (26,  3, True),
     "narration":       (34,  9, False),
     "job_help":        (28,  8, False),

@@ -1176,6 +1176,14 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
     if n_01_fix:
         print(f"  01-00-XX prefix fix: {n_01_fix} remap entries added")
 
+    # A pointer to a NUL is an empty string and must stay empty: Ando Shipping's
+    # and Gatten Ginpei's blank map descriptions showed the next text ("Park").
+    pointed = {w for (w,) in struct.iter_unpack("<I", bytes(arm9[:len(arm9) & ~3]))}
+    empty = {va for va, _ in msg_remap
+             if region_bytes[va - region_start] == 0x00 and va in pointed}
+    msg_remap = [(va, en) for va, en in msg_remap if va not in empty]
+    print(f"Empty strings left untranslated: {len(empty)}")
+
     # Sort and deduplicate remap by jp_va
     msg_remap.sort(key=lambda p: p[0])
     seen: set[int] = set()
