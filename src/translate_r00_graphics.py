@@ -26,6 +26,11 @@ sys.path.insert(0, str(Path(__file__).parent))
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 from lzss import decode_lzss_blob
 from lzss_compress import compress_with_header
+from fonts import find_font
+from rom_io import is_writable, write_rom_atomic
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA_DIR = ROOT / "translation_data"
 
 BASE = 0x02000000
 ST0_TABLE = 0x020E40F0
@@ -36,7 +41,7 @@ OSYARE_TABLE = 0x020E6094
 OSYARE_ENTRIES = 1396
 SCENARIO_CHR_TABLE = 0x02067224
 SCENARIO_CHR_ENTRIES = 614
-FONT_PATH = "C:/Windows/Fonts/arial.ttf"
+FONT_PATH = find_font("arial.ttf")
 
 
 def read_chunk_entry(arm9, table_addr, idx):
@@ -1961,7 +1966,7 @@ SCHED_OVAL_FONT = 9       # bigger than before's font-8 try: white text reads
 # Arial REGULAR disintegrates at 9px — the lowercase "i" of "Quit" rendered as
 # 0 px (invisible) and "u"/"k" were too thin, so words looked half-missing.
 # Arial BOLD has enough stroke mass that every glyph survives at this size.
-SCHED_OVAL_FONT_PATH = "C:/Windows/Fonts/arialbd.ttf"
+SCHED_OVAL_FONT_PATH = find_font("arialbd.ttf")
 
 
 def patch_shared_ok_button(rom, arm9, orig_rom):
@@ -4231,7 +4236,7 @@ DATE_HUD_CHUNKS = [
 ]
 DATE_HUD_REF = ("bmp/scenario_chr.R00", 0x02067224, 5, 74)   # file, table, chunk, base tile
 DATE_HUD_WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]   # glyph slots 14..20
-DATE_HUD_WEEKDAY_FONT = ("C:/Windows/Fonts/arialbd.ttf", 11)
+DATE_HUD_WEEKDAY_FONT = (find_font("arialbd.ttf"), 11)
 DATE_HUD_WEEKDAY_BASELINE = 12          # glyph row
 DATE_HUD_ERASE = ((28, 61), (82, 96), (96, 126))   # ヶ月目, 日, ( 金 ) incl. AA
 
@@ -4358,13 +4363,13 @@ SCHED_TAB_DARK = (1, 2, 3, 4)   # ink indices that count as the glyph body when 
 # 32x16 sprites appended to chunk 1: "1st".."31st", then "Sun".."Sat". Each
 # label's ink starts at column 0; Hook 7 centres weekday + GAP + day on CX
 # using the widths step 7 writes into its data block.
-SCHED_TAB_FONT = ("C:/Windows/Fonts/verdanab.ttf", 12)
-SCHED_TAB_SUP_FONT = ("C:/Windows/Fonts/verdanab.ttf", 8)
+SCHED_TAB_FONT = (find_font("verdanab.ttf"), 12)
+SCHED_TAB_SUP_FONT = (find_font("verdanab.ttf"), 8)
 SCHED_TAB_WEEKDAYS = ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")   # 0 = Sun, as the game counts
 SCHED_TAB_CX = 62               # tab body centre (tab sprite spans x 16-111)
 SCHED_TAB_GAP = 4
 SCHED_TAB_DATA_MAGIC = b"SCHEDTAB"
-SCHED_TODAY = (116, ("Today", "C:/Windows/Fonts/ARIALNB.TTF", 11), 22, 52, 22)  # 1px fill to the rim each side
+SCHED_TODAY = (116, ("Today", find_font("arialnb.ttf"), 11), 22, 52, 22)  # 1px fill to the rim each side
 SCHED_TODAY_RAMP = (1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)   # main OBJ pal 1 (3 = grey shadow)
 SCHED_TODAY_KEEP = (0, 3, 14, 15)                      # transparent, shadow, body, rim
 SCHED_HEADER_INK = (3, 15, 1)                          # sub OBJ pal 0: blue core, white rim, dark outline
@@ -4386,9 +4391,9 @@ SCHED_HDR_FRAMES = 0x0208002C                  # frames 22, 23, 24 (6 bytes each
 SCHED_HDR_FRAMES_ORIG = bytes.fromhex(
     "000000002200" "000008002200" "000010002200"                 # kind 0: tile, 16x32
     "0100" "1800020000000000" "2800220020000000" "ffff")       # kind 1: ヶ月, 目, end
-SCHED_HDR_NUM_FONT = ("C:/Windows/Fonts/verdanaz.ttf", 22)
-SCHED_HDR_SUP = (("C:/Windows/Fonts/verdanaz.ttf", 13), 7, 2)   # font, raise, advance gap
-SCHED_HDR_WORD = ("month", ("C:/Windows/Fonts/verdanaz.ttf", 19))
+SCHED_HDR_NUM_FONT = (find_font("verdanaz.ttf"), 22)
+SCHED_HDR_SUP = ((find_font("verdanaz.ttf"), 13), 7, 2)   # font, raise, advance gap
+SCHED_HDR_WORD = ("month", (find_font("verdanaz.ttf"), 19))
 SCHED_HDR_BASELINE = 24                        # sprite row (sprites sit at y=-5, like the JP)
 SCHED_HDR_GAP = 2                              # px between the ordinal's outline and "month"'s
 SCHED_HDR_Y = 27                               # object centre y (unchanged)
@@ -4694,8 +4699,8 @@ def patch_schedule_labels(rom, arm9, orig_rom):
 DATE_BOX_MAGIC = b"DATEHUD1"
 DATE_BOX_SIZE = 12608
 DATE_BOX_STRIP, DATE_BOX_MONTHS, DATE_BOX_WDAYS, DATE_BOX_DAYS = 64, 1088, 2624, 4416
-DATE_BOX_FONT = ("C:/Windows/Fonts/arialbd.ttf", 12)       # Verdana does not fit (136 px)
-DATE_BOX_SUP_FONT = ("C:/Windows/Fonts/arialbd.ttf", 8)
+DATE_BOX_FONT = (find_font("arialbd.ttf"), 12)       # Verdana does not fit (136 px)
+DATE_BOX_SUP_FONT = (find_font("arialbd.ttf"), 8)
 DATE_BOX_WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")   # the HUD counts Mon = 0
 DATE_BOX_CX = 66            # line 1 centre in the 128-px frame (screen x 194)
 DATE_BOX_GAPS = (6, 4)      # px: month -> weekday, weekday -> day
@@ -4786,10 +4791,10 @@ MONEY_BOX_CHUNKS = [
     ("bmp/shop.R00",   0x020810DC, 231, 1),
 ]
 MONEY_BOX_BASE = 212                          # left half; right half = +64
-MONEY_LABEL = ("Money", ("C:/Windows/Fonts/arialbd.ttf", 11), "Mone",
+MONEY_LABEL = ("Money", (find_font("arialbd.ttf"), 11), "Mone",
                (80, 122), 2, 16, 5, 12,       # erase x0..x1, rows y0..y1, background, baseline row
                (14, 13, 12, 10, 9, 7, 6))     # white ink -> green (index 5)
-MONEY_YEN = ("yen", ("C:/Windows/Fonts/ARIALNB.TTF", 10), "en",
+MONEY_YEN = ("yen", (find_font("arialnb.ttf"), 10), "en",
              (107, 122), 17, 30, 11, 27,      # 円's box, panel colour b, digits' bottom row
              (2, 4, 6, 7))                    # dark teal ink -> panel green
 MONEY_YEN_LEFT = 107                          # 3 px after the last digit's ink (frame x 103); 2 px read as one word
@@ -5893,7 +5898,7 @@ def patch_mg_rslt_buttons(rom, arm9, orig_rom):
     # pass replaces the gradient art with roulette-frame junk, so re-render
     # them index-faithfully from the clean ORIG (overwrites that pass's output).
     import csv
-    with open(Path("translation_data") / "mg_rslt_96_labels.tsv", encoding="utf-8") as fh:
+    with open(DATA_DIR / "mg_rslt_96_labels.tsv", encoding="utf-8") as fh:
         for row in csv.DictReader(fh, delimiter="\t"):
             ci = 20 + int(row["index"])
             oc, sc = read_chunk_entry(orig_arm9, MG_RSLT_TABLE, ci)
@@ -6198,7 +6203,7 @@ def patch_endsel_cards(rom, arm9, orig_rom):
     cur_entries = [read_chunk_entry(arm9, TBL, i) for i in range(N)]
     orig_entries = [read_chunk_entry(orig_arm9, TBL, i) for i in range(N)]
     labels = {}
-    with open(Path("translation_data") / "endsel_128_labels.tsv", encoding="utf-8") as fh:
+    with open(DATA_DIR / "endsel_128_labels.tsv", encoding="utf-8") as fh:
         for row in csv.DictReader(fh, delimiter="\t"):
             labels[int(row["index"])] = row["english"]
     # collect 128t ANCG chunks (clean ORIG) in order -> u-index
@@ -6353,7 +6358,7 @@ def patch_endsel_narration(rom, arm9, orig_rom):
     cur_entries = [read_chunk_entry(arm9, TBL, i) for i in range(N)]
     orig_entries = [read_chunk_entry(orig_arm9, TBL, i) for i in range(N)]
     labels = {}
-    with open(Path("translation_data") / "endsel_256_labels.tsv", encoding="utf-8") as fh:
+    with open(DATA_DIR / "endsel_256_labels.tsv", encoding="utf-8") as fh:
         for row in csv.DictReader(fh, delimiter="\t"):
             labels[int(row["index"])] = row["english"]
     modified = {}
@@ -6659,7 +6664,7 @@ def _load_template(kind):
     import numpy as np
     filename = "short_button_template.png" if kind == "short" \
         else "long_button_template.png"
-    path = Path("translation_data") / filename
+    path = DATA_DIR / filename
     if not path.exists():
         _BUTTON_TEMPLATE_CACHE[kind] = None
         return None
@@ -6741,7 +6746,7 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
     # Load translations, skipping already-English labels
     translations = {}
     skip_english = set()
-    tsv_path = Path("translation_data") / labels_tsv
+    tsv_path = DATA_DIR / labels_tsv
     jp_char_counts = {}
     with open(tsv_path, encoding="utf-8") as f:
         reader = csv.DictReader(f, delimiter="\t")
@@ -7152,7 +7157,7 @@ def patch_scenario_chr(rom, arm9, orig_rom):
     # Load button translations, skipping already-English labels
     translations = {}
     scn_skip_en = set()
-    tsv_path = Path("translation_data") / "scenario_chr_labels.tsv"
+    tsv_path = DATA_DIR / "scenario_chr_labels.tsv"
     if tsv_path.exists():
         with open(tsv_path, encoding="utf-8") as ftsv:
             reader = csv.DictReader(ftsv, delimiter="\t")
@@ -7422,17 +7427,44 @@ def reset_r00_from_orig(rom, arm9, orig_rom, fname):
 
 # ── Main ────────────────────────────────────────────────────────────
 
+# Fixed-width labels inside ARM9 messages (same byte count, so they are edited
+# in place). Every one of these messages is also in the text remap, which is
+# what the player normally sees. Pinned by address: searching ARM9 for the JP
+# bytes also hit 37 shop order prompts.
+ARM9_LABELS = [
+    (b"\x94\x40\x96\x89", b"Wage", (0x02083ACF, 0x020BF568, 0x020BF598)),            # 時給
+    (b"\x95\x48\x94\x60\x58\x97\x47", b"Min Day", (0x020833D3,)),                    # 最低日数
+    (b"\x95\x48\x94\x60\x40\x53", b"MinHrs", (0x020835CE,)),                         # 最低時間
+    (b"\x95\x81\x96\x8b\x8a", b"Money", (0x020B6D69, 0x020BF957, 0x020BFA16, 0x020BFB9D)),  # 所持金
+]
+
+
+def patch_arm9_labels(arm9: bytearray, orig_arm9: bytes) -> int:
+    """Write ARM9_LABELS, checking the original bytes; returns how many."""
+    n = 0
+    for jp, en, addrs in ARM9_LABELS:
+        assert len(jp) == len(en), en
+        for addr in addrs:
+            off = addr - BASE
+            if bytes(orig_arm9[off:off + len(jp)]) != jp:
+                raise RuntimeError(f"0x{addr:08x} does not hold the JP label for {en!r}")
+            if bytes(arm9[off:off + len(jp)]) not in (jp, en):
+                raise RuntimeError(f"0x{addr:08x} was changed by something else")
+            arm9[off:off + len(jp)] = en
+            n += 1
+    return n
+
+
 def main() -> int:
     import argparse
-    import os
     parser = argparse.ArgumentParser()
     # --rom-in reads the text-engine ROM from README step 6; --rom-out
     # overwrites it in place, so the finished patch is simply
     # roms/YNAJA4_00_patched.nds with no version suffix.  Re-running on that
     # output is a no-op: every file a run patches is first reset to the
     # original ROM's copy (see the reset below).
-    parser.add_argument("--rom-in", default="roms/YNAJA4_00_patched.nds")
-    parser.add_argument("--rom-out", default="roms/YNAJA4_00_patched.nds")
+    parser.add_argument("--rom-in", default=str(ROOT / "roms/YNAJA4_00_patched.nds"))
+    parser.add_argument("--rom-out", default=str(ROOT / "roms/YNAJA4_00_patched.nds"))
     parser.add_argument("--skip", nargs="*", default=[],
                         help="Skip specific patches: st1 st0 osyare loc_com")
     args = parser.parse_args()
@@ -7447,25 +7479,16 @@ def main() -> int:
     # so the chunks stay byte-identical to the original ROM. See r00_audit_ledger.
     skip |= {"mg1_48", "mg0_128"}
 
-    # Pre-flight: refuse to write if the output file is locked by another
-    # process (typically BizHawk holding it open via File → Open ROM).
-    # Renaming a file under Windows fails with PermissionError when another
-    # process has it open with shared-read but not shared-write — exactly
-    # what BizHawk does.
-    if os.path.exists(args.rom_out):
-        lock_test = args.rom_out + ".lockchk"
-        try:
-            os.rename(args.rom_out, lock_test)
-            os.rename(lock_test, args.rom_out)
-        except (OSError, PermissionError):
-            print(f"ERROR: cannot write {args.rom_out!r} — file is locked")
-            print( "  Likely cause: BizHawk has this ROM open. Either close")
-            print(f"  BizHawk, or pass --rom-out path/to/different_filename.nds.")
-            return 1
+    # Find out now, not after the whole run, that the output is locked
+    # (typically BizHawk holding the ROM open).
+    if not is_writable(args.rom_out):
+        print(f"ERROR: cannot write {args.rom_out!r}: close it in BizHawk first, "
+              f"or pass --rom-out another_file.nds")
+        return 1
 
     rom = ndspy.rom.NintendoDSRom.fromFile(args.rom_in)
     arm9 = bytearray(rom.arm9)
-    orig_rom = ndspy.rom.NintendoDSRom.fromFile("roms/YNAJA4_00.nds")
+    orig_rom = ndspy.rom.NintendoDSRom.fromFile(str(ROOT / "roms/YNAJA4_00.nds"))
 
     # Every R00 file an enabled op rewrites starts from the original ROM's
     # copy + chunk table, so compose-on-current patchers (mg3_banners, the
@@ -7742,28 +7765,8 @@ def main() -> int:
         patch_money_box(rom, arm9, orig_rom)
 
     if "arm9_labels" not in skip:
-        ARM9_LABEL_REPLACEMENTS = [
-            # (jp_bytes, en_bytes, description)
-            # Game encoding uses implicit leading-byte reuse: if prev
-            # char had leading byte X, next char with same X omits it.
-            (b'\x94\x40\x96\x89', b'Wage',    "時給 → Wage"),
-            (b'\x95\x48\x94\x60\x58\x97\x47', b'Min Day', "最低日数 → Min Day"),
-            (b'\x95\x48\x94\x60\x40\x53', b'MinHrs',      "最低時間 → MinHrs"),
-            (b'\x95\x81\x96\x8b\x8a', b'Money',           "所持金 → Money"),
-        ]
-        n_replaced = 0
-        for jp, en, desc in ARM9_LABEL_REPLACEMENTS:
-            assert len(jp) == len(en), f"size mismatch: {desc}"
-            start = 0
-            while True:
-                pos = arm9.find(jp, start)
-                if pos == -1:
-                    break
-                arm9[pos:pos + len(jp)] = en
-                n_replaced += 1
-                start = pos + 1
-        if n_replaced:
-            print(f"\nARM9 label replacements: {n_replaced} occurrences patched")
+        n_replaced = patch_arm9_labels(arm9, orig_rom.arm9)
+        print(f"\nARM9 label replacements: {n_replaced} pinned addresses patched")
 
     # Guard the reset above: a file patched without being reset would compose
     # on --rom-in again and break idempotency.
@@ -7777,8 +7780,7 @@ def main() -> int:
 
     rom.arm9 = bytes(arm9)
     rb = rom.save()
-    with open(args.rom_out, "wb") as f:
-        f.write(rb)
+    write_rom_atomic(args.rom_out, rb)
     print(f"\nROM: {len(rb):,} bytes -> {args.rom_out}")
     return 0
 

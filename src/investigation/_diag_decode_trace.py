@@ -1,6 +1,6 @@
 """Decode the Script_Launch r0 trace buffer from a 4MB main-RAM dump.
 
-The hook (built by build_boot_hook.py) writes one (r0_in, r0_out) pair
+Debug hooks (build_boot_hook.py --trace) write one entry
 per Script_Launch call into a fixed buffer at 0x023D0000:
 
     +0x00  u32  next_byte_offset    (set to 0 on first hook call)

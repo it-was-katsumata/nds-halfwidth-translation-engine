@@ -39,6 +39,7 @@ from collections import Counter, deque
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from patch_layout import SCRIPT_REGION_BASE, check_sizes
 from text_rules import (  # noqa: E402
     ALLOWLIST_TSV_NAME, NUMBER_CMDS, PLACEHOLDER_CMDS, SHOP_MONEY_LINE,
     SHOP_ORDER_RANGE, VALUE_CMDS,
@@ -71,7 +72,7 @@ ALLOWLIST_TSV     = ROOT / "translation_data" / ALLOWLIST_TSV_NAME
 
 ARM9_ROM_OFF  = 0x4000
 ARM9_RAM_BASE = 0x02000000
-EN_TEXT_BANK_BASE = 0x02300000
+EN_TEXT_BANK_BASE = SCRIPT_REGION_BASE
 
 # Narration/question pointer table read by FUN_0202b9d0.  Its pointers sit
 # up to a few bytes before the message they render (leading 0x0A / CMDs).
@@ -1189,6 +1190,11 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
     msg_remap = deduped
     if dups:
         print(f"WARNING: {dups} duplicate jp_va entries removed from remap")
+
+    err = check_sizes(len(text_bank), 4 + 8 * len(msg_remap))
+    if err:
+        print(f"ERROR: {err}")
+        return 1
 
     # Write text bank
     out_bin.write_bytes(bytes(text_bank))

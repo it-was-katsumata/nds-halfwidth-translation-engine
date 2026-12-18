@@ -8,74 +8,19 @@ scene → screenshot → verify a fix, all without user help.
 
 ## ROM + save policy
 
-- **Active test ROM**: `roms/YNAJA4_00_patched_v4.nds` — **the ONLY
-  filename to use for patches**. Never bump to v5/v6 etc. (see below).
-- **Original baseline**: `roms/YNAJA4_00.nds` — NEVER write. Useful
-  for side-by-side comparison ("what does this screen look like
-  unpatched?"). Load it via `system.open_rom`.
-- **MANDATORY rebuild sequence** (close → patch → reload, never reordered, never skipped):
-  ```
-  1. raw_command system.close_rom
-       → release BizHawk's file lock on v4
-  2. (shell) python src/investigation/translate_r00_graphics.py
-       → patcher writes to v4 (DO NOT bump filename)
-  3. raw_command system.open_rom
-       path="C:/ds_translation_patch/roms/YNAJA4_00_patched_v4.nds"
-       → re-open the freshly built ROM
-  ```
-  Skipping step 1 corrupts the build (PermissionError or silent file
-  damage that crashes the Lua bridge). Skipping step 3 leaves the user
-  staring at pre-patch VRAM and save states are stale after a rebuild
-  so reload IS the verification path. Never run the patcher hoping the
-  user will reload manually — the autonomous flow must do both.
-- **Save files**: BizHawk's SaveRAM is at
-  `E:\Emulators\BizHawk-2.11.1-win-x64\NDS\SaveRAM\<rom name>.SaveRAM`
-  (spaces in filename, not underscores). Don't touch this.
-
-### CRITICAL: v4 is the only allowed output filename
-
-The in-game `.dsv` SaveRAM is keyed by ROM basename. Continue from the
-title screen only works because the save file matches `YNAJA4_00_patched_v4.SaveRAM`.
-If a rebuild lands on v5 (or any new filename), Continue has no save
-to load, the entire "Continue → What to do..." fast path breaks, and
-the only way into the game is the full New Game flow with cutscenes.
-
-So the rule is: **always overwrite v4 in place, never bump.** Use
-`system.close_rom` to release the lock before each rebuild.
-
-### CRITICAL: save state slots are invalidated by every v4 rebuild
-
-BizHawk save states bind to ROM content. After overwriting v4 (any
-amount of patcher work, even a no-op rebuild that changes a single
-byte), all numbered save state slots become stale. `state.load slot=N`
-either fails outright or restores a mismatched VRAM that looks correct
-for a frame and then glitches.
-
-**After any rebuild**, do NOT load save state slots. Re-navigate from
-boot via the Continue path to reach in-game scenes. If you need quick
-access to a specific scene after the rebuild, re-capture the slot
-fresh from the new v4 build.
-
-### ROM swap workflow (autonomous patch + verify)
-
-```
-1. system.close_rom                                                # release file lock
-2. (shell) run the patcher, output to roms/YNAJA4_00_patched_v4.nds
-3. system.open_rom path="C:/ds_translation_patch/roms/YNAJA4_00_patched_v4.nds"
-4. Navigate to target scene via the canonical sequence
-5. screenshot.take → Read → verify the fix
-```
-
-### Loading the original (unpatched) ROM
-
-```
-system.open_rom path="C:/ds_translation_patch/roms/YNAJA4_00.nds"
-```
-
-Useful for comparing "before vs after" on a specific screen. Save
-states are ROM-specific in BizHawk, so slot 4 saved against the
-patched ROM may not work cleanly against the original — re-navigate
-from boot if needed.
+- **Patched ROM**: `roms/YNAJA4_00_patched.nds`, rebuilt in place. The old
+  `_v4` name is retired.
+- **Test on a copy**: `roms/YNAJA4_00_patched_test.nds` with its own copied
+  save (see *Common setup* in [SCREEN_RECIPES.md](SCREEN_RECIPES.md)). BizHawk
+  writes SaveRAM to disk on close, keyed by ROM name, so playing the real file
+  can overwrite the real save.
+- **Original**: `roms/YNAJA4_00.nds`. Never write to it; open it to compare.
+- **After a rebuild**: `system.close_rom`, copy the new build over the test
+  ROM, `system.open_rom`, then boot fresh via Continue.
+- **Save states are only valid within one build.** They hold the old hooks,
+  text bank and VRAM; loading one after a rebuild has crashed the game.
+- SaveRAM: `E:\Emulators\BizHawk-2.11.1-win-x64\NDS\SaveRAM\<rom name>.SaveRAM`
+  (spaces in the name, not underscores).
 
 ### Known input-leak gotcha (NOT a Lua bug)
 
@@ -93,39 +38,13 @@ anywhere while testing). The MCP bridge injects inputs via Lua's
 `joypad.set` which doesn't go through the keyboard mapping at all, so
 clearing the mappings has zero impact on automated control.
 
-### BizHawk 2.10/2.11 NDS touch XOR bug (CRITICAL)
+### Touch input
 
-`joypad.setanalog` and `joypad.set` with numeric `Touch X` / `Touch Y`
-get **XOR'd to neutral** whenever a mouse binding exists on the touch
-row of the NDS controller config (it's the default). The tap "fires"
-(`Touch=true` registers) but the coordinates land at the mouse cursor
-position, not the values we sent. See [BizHawk issue #4535](https://github.com/TASEmulators/BizHawk/issues/4535)
-— regression from 2.9.1, still present in 2.11.x. There is no fix in
-released builds as of 2026-05.
-
-**Workaround (two parts, both required):**
-
-1. **Rebind the `Touch` row in BizHawk** away from mouse:
-   - Config → Controllers → NDS Controller
-   - Find the row labelled `Touch` (it usually shows
-     `WMouse L, X1 Touchpad` by default)
-   - Click the field and rebind to a keyboard key you won't press
-     during testing — `F12` works well
-   - Apply / OK. BizHawk persists this in its config file across
-     restarts.
-2. **Park the mouse cursor at top-left of the BizHawk window** (or
-   off the BizHawk window entirely) before any scripted tap. The
-   `Touch X` / `Touch Y` rows usually can't be rebound from mouse,
-   so the only way to keep their mouse contribution neutral is to
-   physically place the cursor at (0, 0). XOR with neutral = passthrough.
-
-**Lua bridge note**: the `input.touch` action uses both `joypad.set`
-(for the digital `Touch` boolean) AND `joypad.setanalog` (for the
-numeric `Touch X` / `Touch Y` coords). Verified working — see the
-2026-05-24 BizHawk-MCP edit `joypad.set + setanalog` in
-`src/bizhawk_debug_api.lua`. The `Touch X` and `Touch Y` keys have a
-LITERAL SPACE in the name — not `TouchX`/`TouchY`. Wrong key names
-get silently dropped.
+Touches sent through the bridge land where asked with the default mouse
+bindings (checked 2026-12-15). Older notes about rebinding the `Touch` row to
+F12 and parking the mouse at (0,0) worked around a bug the bridge no longer
+hits ([BizHawk #4535](https://github.com/TASEmulators/BizHawk/issues/4535));
+try that only if taps land in the wrong place.
 
 ---
 
@@ -539,7 +458,7 @@ as redundant. This section keeps the setup pre-requisites, the recovery table,
 and the screen-identification landmarks.
 
 **Pre-requisites for input to reach the game:**
-- BizHawk has `roms/YNAJA4_00_patched_v4.nds` loaded. Load it with
+- BizHawk has `roms/YNAJA4_00_patched_test.nds` loaded. Load it with
   `system.open_rom` after any rebuild — `input.sequence` advances frames,
   which errors on the NULL core when no ROM is loaded.
 - Physical keyboard mappings on the NDS controller are unbound (Config →
@@ -603,8 +522,7 @@ For each fix iteration:
    - Tight kanji bbox (empirically measured per-row mode-deviation)
    - Per-row modal background preservation (not shared-bg, not
      palette-≤10 nuke)
-9. Rebuild ROM to next version filename:
-   `python src/investigation/translate_r00_graphics.py --rom-out roms/YNAJA4_00_patched_v5.nds`
+9. Rebuild in place: `python src/translate_r00_graphics.py`
 10. Render-verify the patched chunk standalone
 11. Update task list / queue
 

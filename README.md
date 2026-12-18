@@ -45,6 +45,9 @@ For technical details see:
 
 - Python 3.10+
 - `ndspy`, `Pillow`, `keystone-engine` (`pip install -r requirements.txt`)
+- Step 7 draws with Arial, Arial Bold, Arial Narrow Bold, Verdana Bold and
+  Verdana Bold Italic. They are found in the usual system font folders; set
+  `NANA_FONT_DIR` to point at your own copies
 - Your own legally dumped ROM at `roms/YNAJA4_00.nds`
 
 ## Generating a patched ROM
@@ -158,6 +161,11 @@ python src/build_boot_hook.py
 **Output:** `translation_data/boot_hook.bin`, plus the 4-byte `B hook` words
 (`*_replacement.bin`) that step 6 plants
 
+Rerun this step whenever step 4 ran: the hook holds the two file sizes, and
+steps 6 and 8 refuse a hook built for other files. Hooks 1-4 share one loader
+and lookup routine; test it offline with `python src/test_text_hooks.py`.
+`--trace` makes a debug build that logs every `Script_Launch` call.
+
 **Hook 5: half-width player name** (`0x023C0E00`). The player types their
 name in full-width letters (page `0x93`), which would print double-width in
 English text ("K a n a"). Hook 5 replaces the name copy loop in
@@ -183,6 +191,10 @@ python src/build_patched_rom.py
 
 **Input:** `roms/YNAJA4_00.nds`, `translation_data/boot_hook.bin`, `script_en.bin`, `script_msg_remap.bin`, `ptr_table_patches.bin`
 **Output:** `roms/YNAJA4_00_patched.nds`
+
+This step also ends the game's heap at the text bank (`0x02300000`), so the
+game can never allocate over the patch. The RAM layout is in
+`src/patch_layout.py`.
 
 ### Step 7: Bake in translated graphics (buttons + top-screen tiles)
 
@@ -230,7 +242,7 @@ The full per-file ledger is in [docs/r00_audit_ledger.md](docs/r00_audit_ledger.
 python src/verify_patched_rom.py
 ```
 
-Runs 22 static checks. Exit 0 on success.
+Runs the static checks (48 at the time of writing). Exit 0 on success.
 
 For live in-game introspection (reading VRAM/OAM/IO during a specific
 scene, sampling tile layouts, screenshotting a patched render), use

@@ -22,6 +22,11 @@ from pathlib import Path
 
 import ndspy.rom
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from patch_layout import (  # noqa: E402
+    HOOK_ADDR, HOOK_INFO_MAGIC, REMAP_BASE, SCRIPT_REGION_BASE, XLAT_ADDR, check_sizes,
+)
+
 
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
@@ -42,12 +47,10 @@ REMAP_BIN    = ROOT / "translation_data" / "script_msg_remap.bin"
 HOOK_BIN     = ROOT / "translation_data" / "boot_hook.bin"
 
 ARM9_RAM_BASE       = 0x02000000
-HOOK_RAM_ADDR       = 0x023C0000     # heap region; loaded via autoload entry
+HOOK_RAM_ADDR       = HOOK_ADDR      # loaded via autoload entry
 SCRIPT_LAUNCH       = 0x0203FFE8
 NITROFS_OPEN        = 0x0201BF24
 MEM_FREE            = 0x0201C120
-SCRIPT_REGION_BASE  = 0x02300000
-REMAP_BASE          = 0x02350000
 REGION_START        = 0x020658A0
 REGION_END          = 0x020EADF9
 AUTOLOAD_TABLE      = 0x02000B68
@@ -169,6 +172,29 @@ def main() -> int:
             chk(f"Remap header count={count} matches file size",
                 expected_size <= len(local) <= expected_size + 3,
                 f"hdr says {expected_size}b, file is {len(local)}b")
+
+    # 4b. The hook copies the sizes it was assembled for: they must be the
+    # sizes of the files in this ROM, and each file must fit its RAM region.
+    info_off = hook_init_off + XLAT_ADDR - HOOK_RAM_ADDR
+    magic, n_script, n_remap = struct.unpack_from("<8sII", arm9, info_off)
+    chk("Hook info block present", magic == HOOK_INFO_MAGIC, f"got {magic!r}")
+    if fid_script is not None and fid_remap is not None:
+        s_len, r_len = len(rom.files[fid_script]), len(rom.files[fid_remap])
+        chk("Hook load sizes match the files in the ROM", (n_script, n_remap) == (s_len, r_len),
+            f"hook {n_script:,}/{n_remap:,}, files {s_len:,}/{r_len:,}")
+        err = check_sizes(s_len, r_len)
+        chk("Text bank and remap fit their RAM regions", err is None, err or "")
+    try:
+        from build_boot_hook import assemble_text_hooks, assemble_xlat
+        parts = assemble_text_hooks()
+        parts[XLAT_ADDR] = assemble_xlat(n_script, n_remap)
+    except ImportError as e:   # keystone missing
+        chk("Hooks 1-4 are the release build", False, f"cannot assemble: {e}")
+    else:
+        bad = [f"0x{a:08x}" for a, b in parts.items()
+               if bytes(arm9[hook_init_off + a - HOOK_RAM_ADDR:][:len(b)]) != b]
+        chk("Hooks 1-4 and the shared loader are the release build (no trace buffer)",
+            not bad, f"differs at {', '.join(bad)}" if bad else "")
 
     # 5. Hook literal pool embeds the right constants
     # (hook init-data is embedded at ARM9+0xEC160 — same place we wrote it)

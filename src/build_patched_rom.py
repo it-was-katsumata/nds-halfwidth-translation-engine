@@ -47,6 +47,12 @@ from pathlib import Path
 
 import ndspy.rom
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from patch_layout import (  # noqa: E402
+    HEAP_END, HOOK_ADDR, HOOK_INFO_MAGIC, XLAT_ADDR, check_sizes,
+)
+from rom_io import write_rom_atomic  # noqa: E402
+
 
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
@@ -82,7 +88,7 @@ ORIG_LIST_END       = 0x020EC178     # = ARM9 image end (fits at very end)
 INIT_DATA_START     = 0x020EBE00     # also = BSS_start
 
 # Hook destination RAM (in heap region, past BSS_end at 0x021C2180)
-HOOK_DEST_RAM       = 0x023C0000
+HOOK_DEST_RAM       = HOOK_ADDR
 
 # Script_Launch site
 SCRIPT_LAUNCH       = 0x0203FFE8
@@ -152,7 +158,7 @@ PRICE_WORD_EDITS = [    # (address, original word, new word, what)
 # `mov r2, #0x02300000`, so the heap ends where the text bank starts.
 HEAP_END_SITE           = 0x0201C0A4
 HEAP_END_ORIG_WORD      = 0xE3C0201F     # `bic r2, r0, #0x1f`
-HEAP_END_NEW_WORD       = 0xE3A02623     # `mov r2, #0x02300000`
+HEAP_END_NEW_WORD       = 0xE3A02600 | (HEAP_END >> 20)     # `mov r2, #0x02300000`
 
 SCRIPT_DIR  = "sou"
 
@@ -216,6 +222,16 @@ def main() -> int:
     print(f"Hook stub:   {len(hook_blob):>9,} bytes")
     print(f"Script blob: {len(script_blob):>9,} bytes")
     print(f"Remap table: {len(remap_blob):>9,} bytes")
+    # The hook copies exactly the sizes it was assembled for.
+    err = check_sizes(len(script_blob), len(remap_blob))
+    if err:
+        print(f"ERROR: {err}"); return 1
+    info = struct.pack("<8sII", HOOK_INFO_MAGIC, len(script_blob), len(remap_blob))
+    info_off = XLAT_ADDR - HOOK_DEST_RAM
+    if hook_blob[info_off:info_off + len(info)] != info:
+        print(f"ERROR: {args.hook_bin} was not assembled for these script_en.bin / "
+              f"script_msg_remap.bin files - rerun build_boot_hook.py")
+        return 1
     # Hook 5 is the last stub in the blob; an older boot_hook.bin stops
     # before it and the planted branch would jump into zeros.
     if HOOK_DEST_RAM + len(hook_blob) <= PRICE_YEN_HOOK_ADDR:
@@ -492,7 +508,10 @@ def main() -> int:
 
     # ── 6. Save ──
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    rom.saveToFile(str(args.out))
+    try:
+        write_rom_atomic(args.out, rom.save())
+    except OSError as e:
+        print(f"ERROR: cannot write {args.out} ({e}); close it in BizHawk first"); return 1
     out_size = args.out.stat().st_size
     print()
     print(f"Wrote {args.out} ({out_size:,} bytes / {out_size/1024/1024:.2f} MB)")

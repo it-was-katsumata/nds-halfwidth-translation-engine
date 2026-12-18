@@ -4,16 +4,21 @@ Strategy
 --------
 Architecture: "JP control flow, EN text bank"
 
-The Script_Launch hook (at 0x023C0000) does two things:
-  1. On first call, loads two files from NitroFS into RAM:
-       /sou/script_en.bin     -> RAM 0x02300000  (EN text bank)
-       /sou/script_remap.bin  -> RAM 0x023B0000  (sparse remap table)
-  2. Records a trace entry for debugging.
+Hooks 1-4 sit on the game's four text entry points. Each passes its text
+pointer to one shared routine (`xlat`, at XLAT_ADDR), which
+  1. on the first call from any hook, loads two files from NitroFS into RAM:
+       /sou/script_en.bin     -> SCRIPT_REGION_BASE (EN text bank)
+       /sou/script_remap.bin  -> REMAP_BASE         (sorted remap table)
+  2. binary-searches the remap and returns the EN address, or the pointer
+     unchanged when it is not in the table.
 
-It does NOT translate r0 -- the parser walks JP bytecode for control flow.
-Translation happens in the second hook (Translate_Script_To_TileIndices),
-which redirects text message pointers from JP addresses to EN text bank
-addresses via binary search of the remap table.
+Hook 1 (Script_Launch) sees narration pointers translated; dialog scenes are
+not in the remap, so the parser walks JP bytecode for control flow and Hook 2
+(Translate_Script_To_TileIndices) redirects each message as it is rendered.
+
+The addresses are in patch_layout.py. `--trace` adds a debug buffer that
+records every Script_Launch call (read it with
+investigation/_diag_decode_trace.py); release builds leave it out.
 
 Output
 ------
@@ -34,6 +39,12 @@ import sys
 from pathlib import Path
 
 import keystone as ks
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from patch_layout import (  # noqa: E402
+    HOOK_ADDR, HOOK_INFO_MAGIC, HOOK_INFO_SIZE, REMAP_BASE, SCRIPT_REGION_BASE,
+    TRACE_BASE, XLAT_ADDR, check_sizes, padded_size,
+)
 
 
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
@@ -58,26 +69,20 @@ OUT_REPLACE_BIN = ROOT / "translation_data" / "script_launch_replacement.bin"
 # mechanism in build_patched_rom.py copies the hook bytes there at boot
 # (using a custom 3rd entry in the existing autoload list). BSS clear runs
 # only over [0x020EBE00, 0x021C2180] so our hook at 0x023C0000 survives.
-HOOK_ADDR              = 0x023C0000
 NITROFS_OPEN_READ_ALLOC = 0x0201BF24
 MEM_FREE                = 0x0201C120
-SCRIPT_REGION_BASE      = 0x02300000
-REMAP_BASE              = 0x02350000
 
-# ── Trace buffer (records every Script_Launch r0 the hook sees) ────────────
+# ── Trace buffer (--trace builds only: every Script_Launch call) ───────────
 # Layout at TRACE_BASE:
 #   +0x00: u32 next_byte_offset (init 0; first slot at +0x10)
 #   +0x04: u32 capacity_bytes  (informational; total room for entries)
 #   +0x08: u32 dropped_count   (# entries skipped after buffer full)
 #   +0x0C: u32 magic           ("TRC1" 0x31435254)
-#   +0x10..: entries, each 8 bytes (u32 r0_in, u32 r0_out_after_translation)
+#   +0x10..: entries, 16 bytes each
 #
-# The buffer holds 4096 entries (32 KB) so it can record an entire play
-# session before wrapping. Lives above script + remap, below TCM. Heap
-# isn't BSS-cleared, so phase 1 writes the magic and zeroes the index
-# the first time the hook runs.
-TRACE_BASE              = 0x023D0000
-TRACE_CAPACITY_BYTES    = 0x8000          # 32 KB = 4096 entries
+# Entries are 16 bytes: r0_in, r0_out, r1 (mode), 0. The shared loader writes
+# the header the first time any hook runs.
+TRACE_CAPACITY_BYTES    = 0x8000          # 32 KB
 TRACE_MAGIC             = 0x31435254      # "TRC1"
 
 # Original script region bounds
@@ -98,7 +103,7 @@ TRANSLATE_SCRIPT_NEXT   = 0x02029CB8     # +4
 TRANSLATE_FIRST_INSTR   = 0xE92D4FF8     # push {r3-r11, lr}
 
 # Address inside our autoload blob where the second hook lives.
-# Must be after the Script_Launch hook (currently ~628 bytes).
+# Must be after the Script_Launch hook; the shared routine follows at XLAT_ADDR.
 TRANSLATE_HOOK_ADDR     = 0x023C0400
 
 # FUN_0202603c — universal text renderer used by menus, items, jobs,
@@ -204,447 +209,228 @@ OBJ_VRAM_SUB            = 0x06600000     # POWCNT1 bit 15 (LCD swap) is set, els
 HOOK_BLOB_LIMIT         = TRACE_BASE
 
 
-HOOK_TEMPLATE = """
-@ ARM-mode runtime-translation hook for Script_Launch.
-@ Entered via `B 0x023C0000` planted at Script_Launch[0]. LR is the BL
-@ caller's return address. r0 = script_ptr arg. r1 = mode arg.
-
-@ -- Save r0_in AND r1_in for the trace pass and chain --
-@ This must happen before any code that clobbers r0 / r1. We park them
-@ in fixed memory slots so we don't have to thread them through the stack.
-@ r1 = mode argument to Script_Launch -- it MUST be preserved across the
-@ trace block, otherwise Script_Launch sees garbage and silently returns 0.
-ldr     r12, =r0_in_slot
-str     r0, [r12]
-ldr     r12, =r1_in_slot
-str     r1, [r12]
-
-@ -- Phase 1: One-time init (load files from NitroFS, init trace buf) --
-ldr     r12, =flag_loc
-ldrb    r12, [r12]
-cmp     r12, #0
-bne     phase2_translate
-
-push    {{r0, r1, r2, r3, r4, r5, r6, r7, lr}}
-
-@ Set the flag now so any unlikely re-entry through this site short-circuits.
-ldr     r4, =flag_loc
-mov     r5, #1
-strb    r5, [r4]
-
-@ Initialize trace header at TRACE_BASE: index=0, capacity, dropped=0, magic.
-ldr     r4, =0x{trace_base:08x}
-mov     r5, #0
-str     r5, [r4]                     @ next_byte_offset = 0
-ldr     r5, =0x{trace_capacity:08x}
-str     r5, [r4, #4]                 @ capacity_bytes
-mov     r5, #0
-str     r5, [r4, #8]                 @ dropped_count = 0
-ldr     r5, =0x{trace_magic:08x}
-str     r5, [r4, #12]                @ magic
-
-@ Load /sou/script_en.bin -> SCRIPT_REGION_BASE
-adr     r0, fname_script
-mov     r1, #0
-ldr     r2, =0x{script_size:08x}
-mov     r3, #0
-ldr     r4, =0x{open_addr:08x}
-blx     r4
-cmp     r0, #0
-beq     skip_script_load
-mov     r4, r0
-ldr     r5, =0x{script_dest:08x}
-ldr     r6, =0x{script_size:08x}
-mov     r7, r4
-copy_script:
-ldr     r0, [r7], #4
-str     r0, [r5], #4
-subs    r6, r6, #4
-bgt     copy_script
-mov     r0, r4
-ldr     r4, =0x{free_addr:08x}
-blx     r4
-skip_script_load:
-
-@ Load /sou/script_remap.bin -> REMAP_BASE
-adr     r0, fname_remap
-mov     r1, #0
-ldr     r2, =0x{remap_size:08x}
-mov     r3, #0
-ldr     r4, =0x{open_addr:08x}
-blx     r4
-cmp     r0, #0
-beq     skip_remap_load
-mov     r4, r0
-ldr     r5, =0x{remap_dest:08x}
-ldr     r6, =0x{remap_size:08x}
-mov     r7, r4
-copy_remap:
-ldr     r0, [r7], #4
-str     r0, [r5], #4
-subs    r6, r6, #4
-bgt     copy_remap
-mov     r0, r4
-ldr     r4, =0x{free_addr:08x}
-blx     r4
-skip_remap_load:
-
-pop     {{r0, r1, r2, r3, r4, r5, r6, r7, lr}}
-
-@ -- Phase 2: Translate r0 if in remap (enables narration translation) --
-@ Dialog scene entries start with control opcodes (0x10-0x16) and are NOT
-@ in the remap, so r0 passes through unchanged for dialog.  Narration
-@ entries start with glyph bytes and ARE in the remap, so r0 gets
-@ redirected to the EN text bank.  The text bank has 0x00 separators
-@ after each message so the parser exits cleanly after rendering.
-phase2_translate:
+# Shared by Hooks 1-4. `xlat` takes a text pointer in r0 and returns its EN
+# address (or r0 unchanged) in r0. It changes only r0, r12, lr and the flags,
+# so a hook saves lr and whatever argument registers it needs around the BL.
+#
+# The files load on the first call from ANY hook, whichever fires first, and
+# only once. The pointer is range-checked after that, because Category B
+# tables point straight into the text bank and never reach the search. If a
+# file cannot be opened the remap count stays 0 and the game shows Japanese.
+XLAT_TEMPLATE = """
+info:
+.ascii "{magic}"
+.word 0x{script_size:08x}
+.word 0x{remap_size:08x}
+xlat:
+push    {{r1, r2, r3, lr}}
+ldr     r12, =xl_loaded
+ldrb    r1, [r12]
+cmp     r1, #0
+bne     xl_ready
+bl      xl_load                     @ not `bleq`: keystone encodes that as a branch to itself
+xl_ready:
 ldr     r12, =0x{region_start:08x}
 cmp     r0, r12
-blo     trace_record
+blo     xl_ret
 ldr     r12, =0x{region_end:08x}
 cmp     r0, r12
-bhs     trace_record
-
-push    {{r4, r5, r6, r7, r8, r9, lr}}
-ldr     r4, =0x{remap_dest:08x}
-ldr     r5, [r4], #4
-cmp     r5, #0
-beq     end_search
-mov     r6, #0
-mov     r7, r5
-search_loop:
-cmp     r6, r7
-bge     end_search
-add     r8, r6, r7
-asr     r8, r8, #1
-add     r9, r4, r8, lsl #3
-ldr     lr, [r9]
-cmp     r0, lr
-beq     search_found
-bhi     search_higher
-mov     r7, r8
-b       search_loop
-search_higher:
-add     r6, r8, #1
-b       search_loop
-search_found:
-ldr     r0, [r9, #4]
-end_search:
-pop     {{r4, r5, r6, r7, r8, r9, lr}}
-
-@ -- Trace: Append (r0_in, r0_out, r1_mode, reserved) to trace --
-@ Each entry is 16 bytes now so we can also record the mode argument
-@ (r1) to detect modes 1/2 that silently get dropped by Script_Launch
-@ when a script is already running.
-trace_record:
-mov     r12, r0                      @ r12 = r0_out (preserve across trace)
-ldr     r3, =0x{trace_base:08x}      @ r3 = trace header base
-ldr     r1, [r3]                     @ r1 = next_byte_offset
-ldr     r2, =0x{trace_payload_cap:08x}    @ r2 = payload capacity in bytes
+bhs     xl_ret
+ldr     r12, =0x{remap_dest:08x}
+mov     r1, #0                      @ r1 = low
+ldr     r2, [r12], #4               @ r2 = high = entry count
+xl_loop:
 cmp     r1, r2
-bhs     trace_full
-add     r2, r3, #16                  @ r2 = &entries[0]
-add     r2, r2, r1                   @ r2 = &entries[next_byte_offset]
-ldr     r0, =r0_in_slot
-ldr     r0, [r0]                     @ r0 = r0_in
-str     r0, [r2]                     @ entries[i].r0_in        (+0)
-str     r12, [r2, #4]                @ entries[i].r0_out       (+4)
-ldr     r0, =r1_in_slot
-ldr     r0, [r0]                     @ r0 = r1_in (mode)
-str     r0, [r2, #8]                 @ entries[i].r1_mode      (+8)
-mov     r0, #0
-str     r0, [r2, #12]                @ entries[i].reserved     (+12)
-add     r1, r1, #16                  @ next_byte_offset += 16
-str     r1, [r3]                     @ store updated index
-b       trace_done
-trace_full:
-ldr     r0, [r3, #8]                 @ dropped_count
-add     r0, r0, #1
-str     r0, [r3, #8]
-trace_done:
-mov     r0, r12                      @ restore r0 = r0_out
-@ Restore r1 (mode arg) -- trace_record clobbered it. Script_Launch is
-@ extremely sensitive to r1 -- modes outside 0,1,2,3,0x80 silently
-@ return 0 without setting the cursor.
-ldr     r1, =r1_in_slot
-ldr     r1, [r1]
+bge     xl_ret
+add     r3, r1, r2
+lsr     r3, r3, #1
+ldr     lr, [r12, r3, lsl #3]
+cmp     r0, lr
+addhi   r1, r3, #1
+movlo   r2, r3
+bne     xl_loop
+add     r12, r12, r3, lsl #3
+ldr     r0, [r12, #4]
+xl_ret:
+pop     {{r1, r2, r3, pc}}
 
-@ -- Phase 3: Replay overwritten Script_Launch[0] and chain to +4 --
-replay_and_chain:
-push    {{r4, r5, r6, lr}}          @ this is the original Script_Launch[0]
+xl_load:
+push    {{r0, r4, r5, lr}}
+mov     r1, #1
+strb    r1, [r12]                   @ set first: loading must not re-enter
+ldr     r5, =0x{remap_dest:08x}
+mov     r1, #0
+str     r1, [r5]                    @ no entries until the remap is in
+{trace_init}
+adr     r0, xl_fname_script
+ldr     r4, =0x{script_dest:08x}
+ldr     r5, =0x{script_size:08x}
+bl      xl_file
+cmp     r0, #0
+beq     xl_load_done                @ no bank: leave the remap empty
+adr     r0, xl_fname_remap
+ldr     r4, =0x{remap_dest:08x}
+ldr     r5, =0x{remap_size:08x}
+bl      xl_file
+xl_load_done:
+pop     {{r0, r4, r5, pc}}
+
+@ xl_file(r0 = name, r4 = destination, r5 = size): r0 = 0 on failure
+xl_file:
+push    {{r6, lr}}
+mov     r1, #0
+mov     r2, r5
+mov     r3, #0
+ldr     r12, =0x{open_addr:08x}
+blx     r12
+cmp     r0, #0
+beq     xl_file_ret
+mov     r1, r0
+xl_copy:
+ldr     r2, [r1], #4
+str     r2, [r4], #4
+subs    r5, r5, #4
+bgt     xl_copy
+ldr     r12, =0x{free_addr:08x}
+blx     r12
+mov     r0, #1
+xl_file_ret:
+pop     {{r6, pc}}
+
+xl_loaded:
+.word 0
+xl_fname_script:
+.asciz "/sou/script_en.bin"
+.balign 4
+xl_fname_remap:
+.asciz "/sou/script_remap.bin"
+.balign 4
+.ltorg
+"""
+
+TRACE_INIT_ASM = """
+ldr     r5, =0x{trace_base:08x}
+str     r1, [r5]                    @ next_byte_offset = 0
+ldr     r2, =0x{trace_capacity:08x}
+str     r2, [r5, #4]
+str     r1, [r5, #8]                @ dropped_count = 0
+ldr     r2, =0x{trace_magic:08x}
+str     r2, [r5, #12]
+"""
+
+# Hook 1: `B` planted at Script_Launch[0]. r0 = script pointer, r1 = mode.
+# Script_Launch returns 0 without starting anything when r1 is not a known
+# mode, so r1 must survive.
+HOOK_TEMPLATE = """
+push    {{r0, r1, r2, r3, r4, lr}}
+bl      0x{xlat:08x}
+{trace_record}
+add     sp, sp, #4                  @ drop r0_in, keep the translated r0
+pop     {{r1, r2, r3, r4, lr}}
+push    {{r4, r5, r6, lr}}          @ the original Script_Launch[0]
 ldr     r12, =0x{cont:08x}          @ Script_Launch + 4
 bx      r12
-
-flag_loc:
-.byte 0
-.balign 4
-r0_in_slot:
-.word 0
-r1_in_slot:
-.word 0
-t_r0_in_slot:
-.word 0
-fname_script:
-.asciz "/sou/script_en.bin"
-.balign 4
-fname_remap:
-.asciz "/sou/script_remap.bin"
-.balign 4
+.ltorg
 """
 
+TRACE_RECORD_ASM = """
+ldr     r3, =0x{trace_base:08x}
+ldr     r1, [r3]                    @ next_byte_offset
+ldr     r2, =0x{trace_payload_cap:08x}
+cmp     r1, r2
+ldrhs   r2, [r3, #8]
+addhs   r2, r2, #1
+strhs   r2, [r3, #8]                @ full: count the drop
+bhs     trace_done
+add     r2, r3, r1
+ldr     r4, [sp]
+str     r4, [r2, #16]               @ r0_in
+str     r0, [r2, #20]               @ r0_out
+ldr     r4, [sp, #4]
+str     r4, [r2, #24]               @ r1 (mode)
+mov     r4, #0
+str     r4, [r2, #28]
+add     r1, r1, #16
+str     r1, [r3]
+trace_done:
+"""
 
-# Second hook: hooks Translate_Script_To_TileIndices entry to translate JP r0
-# to EN r0 BEFORE the function walks the bytes. This catches every direct
-# render path that bypasses Script_Launch (table-driven calls in FUN_0202A284,
-# FUN_0202B9D0, FUN_02037D24, etc.).
-#
-# Translate_Script_To_TileIndices takes a single arg in r0 and uses Mem_Alloc
-# right at entry (which clobbers r1-r3), so we don't need to preserve r1.
-# Just save r0_in, translate via the same remap, then replay+chain.
-#
-# This hook is positioned at TRANSLATE_HOOK_ADDR (offset within our autoload
-# blob). It relies on the remap being loaded to REMAP_BASE before any text
-# rendering. Hook 3 (FUN_0202603c) self-initialises on first call, so the
-# remap is loaded regardless of which hook fires first. In practice
-# Translate is always called after Script_Launch or Hook 3 has already run.
+# Hook 2: `B` planted at Translate_Script_To_TileIndices[0], for the callers
+# that bypass Script_Launch (FUN_0202A284, FUN_0202B9D0, FUN_02037D24...).
+# r0 = script pointer.
 TRANSLATE_HOOK_TEMPLATE = """
-@ ARM-mode runtime-translation hook for Translate_Script_To_TileIndices.
-@ Entered via `B 0x{t_hook_addr:08x}` planted at fn[0]. r0 = script_ptr.
-
-ldr     r12, =t_r0_in_slot_2
-str     r0, [r12]
-
-@ Bounds check: if r0 not in JP region, skip translation.
-ldr     r12, =0x{region_start:08x}
-cmp     r0, r12
-blo     t_replay
-ldr     r12, =0x{region_end:08x}
-cmp     r0, r12
-bhs     t_replay
-
-@ Binary search remap for r0
-push    {{r4, r5, r6, r7, r8, r9, lr}}
-ldr     r4, =0x{remap_dest:08x}
-ldr     r5, [r4], #4
-cmp     r5, #0
-beq     t_end_search
-mov     r6, #0
-mov     r7, r5
-t_search_loop:
-cmp     r6, r7
-bge     t_end_search
-add     r8, r6, r7
-asr     r8, r8, #1
-add     r9, r4, r8, lsl #3
-ldr     lr, [r9]
-cmp     r0, lr
-beq     t_search_found
-bhi     t_search_higher
-mov     r7, r8
-b       t_search_loop
-t_search_higher:
-add     r6, r8, #1
-b       t_search_loop
-t_search_found:
-ldr     r0, [r9, #4]
-t_end_search:
-pop     {{r4, r5, r6, r7, r8, r9, lr}}
-
-@ Replay the original first instruction of Translate_Script_To_TileIndices
-@ and chain to +4. Original instr is `push {{r3-r11, lr}}` (0xE92D4FF8).
-t_replay:
-push    {{r3, r4, r5, r6, r7, r8, r9, r10, r11, lr}}
+push    {{r3, lr}}
+bl      0x{xlat:08x}
+pop     {{r3, lr}}
+push    {{r3, r4, r5, r6, r7, r8, r9, r10, r11, lr}}   @ the original first instruction
 ldr     r12, =0x{t_cont:08x}
 bx      r12
-
-t_r0_in_slot_2:
-.word 0
+.ltorg
 """
 
-
-# Third hook: hooks FUN_0202603c (universal text renderer) to redirect
-# script-region text pointers to the EN text bank. This catches ALL
-# menu/item/job/question text that bypasses Translate_Script_To_TileIndices.
-# For dialog text, param_1 is Translate's output (heap address, not in
-# script region), so the hook passes through without redirecting.
-#
-# This hook self-initialises: on first call it loads the EN text bank and
-# remap from NitroFS, because FUN_0202603c can fire before Script_Launch
-# (e.g. calendar events, job listings, questions shown at game start).
+# Hook 3: `B` planted at FUN_0202603c[0], the text renderer behind menus,
+# items, jobs and questions. r0 = text pointer; r1-r3 are arguments too. For
+# dialog text r0 is Translate's output (a heap address) and passes through.
 TEXT_RENDER_HOOK_TEMPLATE = """
-@ ARM-mode hook for FUN_0202603c (universal text renderer).
-@ r0 = text_ptr (param_1). If in JP region and in remap, redirect to EN.
-@
-@ This hook can fire BEFORE Script_Launch (e.g. calendar events, job
-@ listings, questions shown at game start). So it self-initialises:
-@ loads the EN text bank + remap from NitroFS on first call.
-
-@ -- One-time init: load EN text bank + remap if not yet loaded --
-ldr     r12, =tr_init_flag
-ldrb    r12, [r12]
-cmp     r12, #0
-bne     tr_skip_init
-
-push    {{r0, r1, r2, r3, r4, r5, r6, r7, lr}}
-
-ldr     r4, =tr_init_flag
-mov     r5, #1
-strb    r5, [r4]
-
-@ Load /sou/script_en.bin -> SCRIPT_REGION_BASE
-adr     r0, tr_fname_script
-mov     r1, #0
-ldr     r2, =0x{script_size:08x}
-mov     r3, #0
-ldr     r4, =0x{open_addr:08x}
-blx     r4
-cmp     r0, #0
-beq     tr_skip_script
-mov     r4, r0
-ldr     r5, =0x{script_dest:08x}
-ldr     r6, =0x{script_size:08x}
-mov     r7, r4
-tr_copy_script:
-ldr     r0, [r7], #4
-str     r0, [r5], #4
-subs    r6, r6, #4
-bgt     tr_copy_script
-mov     r0, r4
-ldr     r4, =0x{free_addr:08x}
-blx     r4
-tr_skip_script:
-
-@ Load /sou/script_remap.bin -> REMAP_BASE
-adr     r0, tr_fname_remap
-mov     r1, #0
-ldr     r2, =0x{remap_size:08x}
-mov     r3, #0
-ldr     r4, =0x{open_addr:08x}
-blx     r4
-cmp     r0, #0
-beq     tr_skip_remap
-mov     r4, r0
-ldr     r5, =0x{remap_dest:08x}
-ldr     r6, =0x{remap_size:08x}
-mov     r7, r4
-tr_copy_remap:
-ldr     r0, [r7], #4
-str     r0, [r5], #4
-subs    r6, r6, #4
-bgt     tr_copy_remap
-mov     r0, r4
-ldr     r4, =0x{free_addr:08x}
-blx     r4
-tr_skip_remap:
-
-pop     {{r0, r1, r2, r3, r4, r5, r6, r7, lr}}
-
-tr_skip_init:
-
-@ -- Bounds check + binary search remap --
-ldr     r12, =0x{region_start:08x}
-cmp     r0, r12
-blo     tr_replay
-ldr     r12, =0x{region_end:08x}
-cmp     r0, r12
-bhs     tr_replay
-
-push    {{r4, r5, r6, r7, r8, r9, lr}}
-ldr     r4, =0x{remap_dest:08x}
-ldr     r5, [r4], #4
-cmp     r5, #0
-beq     tr_end_search
-mov     r6, #0
-mov     r7, r5
-tr_search_loop:
-cmp     r6, r7
-bge     tr_end_search
-add     r8, r6, r7
-asr     r8, r8, #1
-add     r9, r4, r8, lsl #3
-ldr     lr, [r9]
-cmp     r0, lr
-beq     tr_search_found
-bhi     tr_search_higher
-mov     r7, r8
-b       tr_search_loop
-tr_search_higher:
-add     r6, r8, #1
-b       tr_search_loop
-tr_search_found:
-ldr     r0, [r9, #4]
-tr_end_search:
-pop     {{r4, r5, r6, r7, r8, r9, lr}}
-
-tr_replay:
-push    {{r4, r5, r6, r7, r8, r9, r10, r11, lr}}
+push    {{r3, lr}}
+bl      0x{xlat:08x}
+pop     {{r3, lr}}
+push    {{r4, r5, r6, r7, r8, r9, r10, r11, lr}}       @ the original first instruction
 ldr     r12, =0x{tr_cont:08x}
 bx      r12
-
-tr_init_flag:
-.byte 0
-.balign 4
-tr_fname_script:
-.asciz "/sou/script_en.bin"
-.balign 4
-tr_fname_remap:
-.asciz "/sou/script_remap.bin"
-.balign 4
+.ltorg
 """
 
-
+# Hook 4: `B` planted at FUN_02022688[0] (Sevens reactions). r0 = struct with
+# the text pointer at +4; it is replaced before the function copies the text.
 CARD_GAME_HOOK_TEMPLATE = """
-@ Hook 4: Sevens card game reaction display (FUN_02022688).
-@ r0 = struct pointer. *(r0+4) = text address in script region.
-@ We remap the text pointer before the function copies it to stack.
-
-push    {{r4, r5, r6, r7, r8, r9, lr}}
-
-@ Read text pointer from struct
-ldr     r1, [r0, #4]
-
-@ Bounds check
-ldr     r12, =0x{region_start:08x}
-cmp     r1, r12
-blo     cg_end_search
-ldr     r12, =0x{region_end:08x}
-cmp     r1, r12
-bhs     cg_end_search
-
-@ Binary search remap for r1
-ldr     r4, =0x{remap_dest:08x}
-ldr     r5, [r4], #4
-cmp     r5, #0
-beq     cg_end_search
-mov     r6, #0
-mov     r7, r5
-cg_search_loop:
-cmp     r6, r7
-bge     cg_end_search
-add     r8, r6, r7
-asr     r8, r8, #1
-add     r9, r4, r8, lsl #3
-ldr     lr, [r9]
-cmp     r1, lr
-beq     cg_search_found
-bhi     cg_search_higher
-mov     r7, r8
-b       cg_search_loop
-cg_search_higher:
-add     r6, r8, #1
-b       cg_search_loop
-cg_search_found:
-@ Patch the struct's text pointer to EN text bank address
-ldr     r1, [r9, #4]
-str     r1, [r0, #4]
-cg_end_search:
-pop     {{r4, r5, r6, r7, r8, r9, lr}}
-
-@ Replay displaced instruction and chain
-push    {{r3, lr}}
+push    {{r0, r1, r3, lr}}
+mov     r1, r0
+ldr     r0, [r1, #4]
+bl      0x{xlat:08x}
+str     r0, [r1, #4]
+pop     {{r0, r1, r3, lr}}
+push    {{r3, lr}}                  @ the original first instruction
 ldr     r12, =0x{cg_cont:08x}
 bx      r12
+.ltorg
 """
+
+
+def _asm(src: str, addr: int) -> bytes:
+    encoded, _ = ks.Ks(ks.KS_ARCH_ARM, ks.KS_MODE_ARM).asm(src, addr=addr)
+    return bytes(encoded)
+
+
+def assemble_xlat(script_size: int, remap_size: int, trace: bool = False) -> bytes:
+    """Assemble the shared loader / lookup routine at XLAT_ADDR (info block first)."""
+    init = TRACE_INIT_ASM.format(
+        trace_base=TRACE_BASE, trace_capacity=TRACE_CAPACITY_BYTES,
+        trace_magic=TRACE_MAGIC) if trace else ""
+    return _asm(XLAT_TEMPLATE.format(
+        magic=HOOK_INFO_MAGIC.decode(), script_size=script_size, remap_size=remap_size,
+        region_start=REGION_START, region_end=REGION_END,
+        script_dest=SCRIPT_REGION_BASE, remap_dest=REMAP_BASE,
+        open_addr=NITROFS_OPEN_READ_ALLOC, free_addr=MEM_FREE,
+        trace_init=init), XLAT_ADDR)
+
+
+def assemble_text_hooks(trace: bool = False) -> dict[int, bytes]:
+    """Assemble Hooks 1-4; returns {address: bytes}."""
+    xlat = XLAT_ADDR + HOOK_INFO_SIZE
+    record = TRACE_RECORD_ASM.format(
+        trace_base=TRACE_BASE,
+        trace_payload_cap=TRACE_CAPACITY_BYTES - 16) if trace else ""
+    return {
+        HOOK_ADDR: _asm(HOOK_TEMPLATE.format(
+            xlat=xlat, cont=SCRIPT_LAUNCH_NEXT, trace_record=record), HOOK_ADDR),
+        TRANSLATE_HOOK_ADDR: _asm(TRANSLATE_HOOK_TEMPLATE.format(
+            xlat=xlat, t_cont=TRANSLATE_SCRIPT_NEXT), TRANSLATE_HOOK_ADDR),
+        TEXT_RENDER_HOOK_ADDR: _asm(TEXT_RENDER_HOOK_TEMPLATE.format(
+            xlat=xlat, tr_cont=TEXT_RENDER_NEXT), TEXT_RENDER_HOOK_ADDR),
+        CARD_GAME_HOOK_ADDR: _asm(CARD_GAME_HOOK_TEMPLATE.format(
+            xlat=xlat, cg_cont=CARD_GAME_NEXT), CARD_GAME_HOOK_ADDR),
+    }
 
 
 # Hook 5. Entered by `B` from 0x02029DC8 with r1 = source name buffer,
@@ -1055,15 +841,13 @@ def arm_branch(src: int, dst: int) -> int:
     return 0xEA000000 | (rel & 0x00FFFFFF)
 
 
-def round_up_to_4(n: int) -> int:
-    return (n + 3) & ~3
-
-
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--script-bin", type=Path, default=SCRIPT_BIN)
     ap.add_argument("--remap-bin",  type=Path, default=REMAP_BIN)
     ap.add_argument("--out", type=Path, default=OUT_BIN)
+    ap.add_argument("--trace", action="store_true",
+                    help="Debug build: record every Script_Launch call at TRACE_BASE.")
     args = ap.parse_args()
 
     if not args.script_bin.is_file():
@@ -1071,107 +855,34 @@ def main() -> int:
     if not args.remap_bin.is_file():
         print(f"ERROR: {args.remap_bin} not found"); return 1
 
-    script_size = round_up_to_4(args.script_bin.stat().st_size)
-    remap_size  = round_up_to_4(args.remap_bin.stat().st_size)
-    print(f"script_en.bin   padded size: {script_size:>9,}")
-    print(f"script_remap    padded size: {remap_size:>9,}")
-    print(f"REMAP_BASE = 0x{REMAP_BASE:08x}, "
-          f"SCRIPT_BASE_END = 0x{SCRIPT_REGION_BASE+script_size:08x}")
-    if SCRIPT_REGION_BASE + script_size > REMAP_BASE:
-        print(f"ERROR: script region overlaps remap base; bump REMAP_BASE"); return 1
+    script_size = padded_size(args.script_bin.stat().st_size)
+    remap_size  = padded_size(args.remap_bin.stat().st_size)
+    print(f"script_en.bin   padded size: {script_size:>9,}  (0x{SCRIPT_REGION_BASE:08x}.."
+          f"0x{SCRIPT_REGION_BASE + script_size:08x})")
+    print(f"script_remap    padded size: {remap_size:>9,}  (0x{REMAP_BASE:08x}.."
+          f"0x{REMAP_BASE + remap_size:08x})")
+    err = check_sizes(script_size, remap_size)
+    if err:
+        print(f"ERROR: {err}"); return 1
 
-    # The trace header is 16 bytes; remaining capacity is for entries.
-    trace_payload_cap = TRACE_CAPACITY_BYTES - 16
-    asm_src = HOOK_TEMPLATE.format(
-        script_size=script_size,
-        remap_size=remap_size,
-        open_addr=NITROFS_OPEN_READ_ALLOC,
-        free_addr=MEM_FREE,
-        script_dest=SCRIPT_REGION_BASE,
-        remap_dest=REMAP_BASE,
-        region_start=REGION_START,
-        region_end=REGION_END,
-        cont=SCRIPT_LAUNCH_NEXT,
-        trace_base=TRACE_BASE,
-        trace_capacity=TRACE_CAPACITY_BYTES,
-        trace_payload_cap=trace_payload_cap,
-        trace_magic=TRACE_MAGIC,
-    )
-    k = ks.Ks(ks.KS_ARCH_ARM, ks.KS_MODE_ARM)
-    encoded, count = k.asm(asm_src, addr=HOOK_ADDR)
-    blob1 = bytes(encoded)
-    print(f"Hook 1 (Script_Launch): {count} statements -> {len(blob1)} bytes "
-          f"(RAM 0x{HOOK_ADDR:08x}..0x{HOOK_ADDR+len(blob1):08x})")
-    if HOOK_ADDR + len(blob1) > TRANSLATE_HOOK_ADDR:
-        print(f"ERROR: hook 1 too large; bump TRANSLATE_HOOK_ADDR (need >0x{HOOK_ADDR+len(blob1):08x})")
-        return 1
-
-    # Pad blob1 up to TRANSLATE_HOOK_ADDR so blob2 sits at the correct address.
-    pad_len = TRANSLATE_HOOK_ADDR - (HOOK_ADDR + len(blob1))
-    blob1 = blob1 + b"\x00" * pad_len
-
-    # Assemble Hook 2 (Translate_Script_To_TileIndices)
-    asm_src_t = TRANSLATE_HOOK_TEMPLATE.format(
-        t_hook_addr=TRANSLATE_HOOK_ADDR,
-        region_start=REGION_START,
-        region_end=REGION_END,
-        remap_dest=REMAP_BASE,
-        t_cont=TRANSLATE_SCRIPT_NEXT,
-    )
-    encoded2, count2 = k.asm(asm_src_t, addr=TRANSLATE_HOOK_ADDR)
-    blob2 = bytes(encoded2)
-    print(f"Hook 2 (Translate):     {count2} statements -> {len(blob2)} bytes "
-          f"(RAM 0x{TRANSLATE_HOOK_ADDR:08x}..0x{TRANSLATE_HOOK_ADDR+len(blob2):08x})")
-
-    # Pad blob2 up to TEXT_RENDER_HOOK_ADDR
-    if TRANSLATE_HOOK_ADDR + len(blob2) > TEXT_RENDER_HOOK_ADDR:
-        print(f"ERROR: hook 2 too large; bump TEXT_RENDER_HOOK_ADDR")
-        return 1
-    pad_len2 = TEXT_RENDER_HOOK_ADDR - (TRANSLATE_HOOK_ADDR + len(blob2))
-    blob2 = blob2 + b"\x00" * pad_len2
-
-    # Assemble Hook 3 (FUN_0202603c — universal text renderer)
-    asm_src_tr = TEXT_RENDER_HOOK_TEMPLATE.format(
-        region_start=REGION_START,
-        region_end=REGION_END,
-        remap_dest=REMAP_BASE,
-        tr_cont=TEXT_RENDER_NEXT,
-        script_size=script_size,
-        remap_size=remap_size,
-        open_addr=NITROFS_OPEN_READ_ALLOC,
-        free_addr=MEM_FREE,
-        script_dest=SCRIPT_REGION_BASE,
-    )
-    encoded3, count3 = k.asm(asm_src_tr, addr=TEXT_RENDER_HOOK_ADDR)
-    blob3 = bytes(encoded3)
-    print(f"Hook 3 (TextRender):    {count3} statements -> {len(blob3)} bytes "
-          f"(RAM 0x{TEXT_RENDER_HOOK_ADDR:08x}..0x{TEXT_RENDER_HOOK_ADDR+len(blob3):08x})")
-
-    # Pad blob3 up to CARD_GAME_HOOK_ADDR
-    if TEXT_RENDER_HOOK_ADDR + len(blob3) > CARD_GAME_HOOK_ADDR:
-        print(f"ERROR: hook 3 too large; bump CARD_GAME_HOOK_ADDR")
-        return 1
-    pad_len3 = CARD_GAME_HOOK_ADDR - (TEXT_RENDER_HOOK_ADDR + len(blob3))
-    blob3 = blob3 + b"\x00" * pad_len3
-
-    # Assemble Hook 4 (FUN_02022688 — sevens card game)
-    asm_src_cg = CARD_GAME_HOOK_TEMPLATE.format(
-        region_start=REGION_START,
-        region_end=REGION_END,
-        remap_dest=REMAP_BASE,
-        cg_cont=CARD_GAME_NEXT,
-    )
-    encoded4, count4 = k.asm(asm_src_cg, addr=CARD_GAME_HOOK_ADDR)
-    blob4 = bytes(encoded4)
-    print(f"Hook 4 (CardGame):      {count4} statements -> {len(blob4)} bytes "
-          f"(RAM 0x{CARD_GAME_HOOK_ADDR:08x}..0x{CARD_GAME_HOOK_ADDR+len(blob4):08x})")
-
-    # Pad blob4 up to NAME_COPY_HOOK_ADDR
-    if CARD_GAME_HOOK_ADDR + len(blob4) > NAME_COPY_HOOK_ADDR:
-        print(f"ERROR: hook 4 too large; bump NAME_COPY_HOOK_ADDR")
-        return 1
-    pad_len4 = NAME_COPY_HOOK_ADDR - (CARD_GAME_HOOK_ADDR + len(blob4))
-    blob4 = blob4 + b"\x00" * pad_len4
+    # Hooks 1-4 and the routine they share, each padded up to the next one.
+    parts = assemble_text_hooks(args.trace)
+    parts[XLAT_ADDR] = assemble_xlat(script_size, remap_size, args.trace)
+    names = {HOOK_ADDR: "Hook 1 (Script_Launch)", TRANSLATE_HOOK_ADDR: "Hook 2 (Translate)",
+             XLAT_ADDR: "Shared loader/lookup", TEXT_RENDER_HOOK_ADDR: "Hook 3 (TextRender)",
+             CARD_GAME_HOOK_ADDR: "Hook 4 (CardGame)"}
+    blob1 = b""
+    for addr in sorted(parts):
+        if HOOK_ADDR + len(blob1) > addr:
+            print(f"ERROR: the code before {names[addr]} runs past 0x{addr:08x}"); return 1
+        blob1 = blob1.ljust(addr - HOOK_ADDR, b"\x00") + parts[addr]
+        print(f"{names[addr] + ':':<24}{len(parts[addr])} bytes "
+              f"(RAM 0x{addr:08x}..0x{addr + len(parts[addr]):08x})")
+    if args.trace:
+        print(f"Trace buffer ON at 0x{TRACE_BASE:08x} (debug build)")
+    if HOOK_ADDR + len(blob1) > NAME_COPY_HOOK_ADDR:
+        print("ERROR: hook 4 too large; bump NAME_COPY_HOOK_ADDR"); return 1
+    blob1 = blob1.ljust(NAME_COPY_HOOK_ADDR - HOOK_ADDR, b"\x00")
 
     # Assemble Hook 5 (half-width player name, CMD 01 copy loop)
     blob5 = assemble_name_copy_hook()
@@ -1232,7 +943,7 @@ def main() -> int:
     blob8 += DATE_BOX_MAGIC + b"\x00" * (DATE_BOX_DATA_SIZE - len(DATE_BOX_MAGIC))
     blob7 += blob8
 
-    blob = blob1 + blob2 + blob3 + blob4 + blob5 + blob6 + blob7
+    blob = blob1 + blob5 + blob6 + blob7
     if HOOK_ADDR + len(blob) > HOOK_BLOB_LIMIT:
         print(f"ERROR: hook blob ends at 0x{HOOK_ADDR+len(blob):08x}, "
               f"past 0x{HOOK_BLOB_LIMIT:08x}")

@@ -181,14 +181,22 @@ The runtime translation patch grows the ARM9 image, appends a third autoload ent
 | RAM addr     | Size    | Source                                 | Purpose                                                                               |
 | ------------ | ------- | -------------------------------------- | ------------------------------------------------------------------------------------- |
 | `0x02300000` | ~312 KB | `/sou/script_en.bin` (NitroFS, lazy)   | Packed EN text bank (CMD prefix + EN glyphs + 0x00 0x00 per message). Loaded on first `Script_Launch` call (Phase 1). |
-| `0x02350000` | ~65 KB  | `/sou/script_remap.bin` (NitroFS, lazy)| Sorted `(jp_va, en_va)` pair table (8,326 entries) for binary-search address translation. Includes message VAs, shifted bogus VAs, embedded-null segment VAs, CMD prefix VAs, narration pointer table entries, and job name VAs. |
-| `0x023C0000` | 632 B   | `boot_hook.bin` (autoload init-data)   | Hook 1 (Script_Launch): file loading, r0 translation for narration, trace, chain.    |
-| `0x023C0400` | 156 B   | (within `boot_hook.bin`)               | Hook 2 (Translate_Script_To_TileIndices): bounds-check + remap redirect for dialog.  |
-| `0x023C0800` | 424 B   | (within `boot_hook.bin`)               | Hook 3 (FUN_0202603c): self-initializing (loads NitroFS files on first call), bounds-check + remap redirect for menu/item/job/question text. |
-| `0x023C0C00` | 148 B   | (within `boot_hook.bin`)               | Hook 4 (FUN_02022688): card game text — reads text ptr from struct at r0+4, remaps before stack copy. |
+| `0x023A0000` | ~65 KB  | `/sou/script_remap.bin` (NitroFS, lazy)| Sorted `(jp_va, en_va)` pair table (8,370 entries) for binary-search address translation. Includes message VAs, shifted bogus VAs, embedded-null segment VAs, CMD prefix VAs, narration pointer table entries, and job name VAs. Room for 128 KB. |
+| `0x023C0000` | 32 B    | `boot_hook.bin` (autoload init-data)   | Hook 1 (Script_Launch): r0 translation for narration, chain. |
+| `0x023C0400` | 28 B    | (within `boot_hook.bin`)               | Hook 2 (Translate_Script_To_TileIndices): remap redirect for dialog. |
+| `0x023C0600` | 352 B   | (within `boot_hook.bin`)               | Info block (`NANAHOOK`, two file sizes), then the loader/lookup routine (`xlat`, +0x10) shared by Hooks 1-4. |
+| `0x023C0800` | 28 B    | (within `boot_hook.bin`)               | Hook 3 (FUN_0202603c): remap redirect for menu/item/job/question text. |
+| `0x023C0C00` | 40 B    | (within `boot_hook.bin`)               | Hook 4 (FUN_02022688): card game text; remaps the struct's text pointer at r0+4 before the stack copy. |
 | `0x023C0E00` | 140 B   | (within `boot_hook.bin`)               | Hook 5 (CMD 01 name copy loop at 0x02029DC8): copies the player name, full-width A-Z/a-z (page 0x93) -> half-width page 0x90. |
-| `0x023D0000` | 32 KB   | (zeroed at first hook call)            | Trace ring-buffer; 16-byte entries `(r0_in, r0_out, r1_mode, reserved)`. Magic `'TRC1'` at +0x0C. Decoder: `src/_diag_decode_trace.py`. |
+| `0x023C0F00` | 240 B   | (within `boot_hook.bin`)               | Hook 6 (speaker name tag), scratch at `0x023C1000`. |
+| `0x023C1100` | 216 B   | (within `boot_hook.bin`)               | Hook 7 (Schedule tab "Fri 1st"), data at `0x023C1200`. |
+| `0x023C1300` | 608 B   | (within `boot_hook.bin`)               | Hook 8 (date box line 1), data at `0x023C1600` (12.6 KB), 1 KB buffer at `0x023C4800`. |
+| `0x023C15A0` | 44 B    | (within `boot_hook.bin`)               | Hook 9 (item price " yen"). |
+| `0x023D0000` | 32 KB   | (debug builds only)                    | Trace buffer, written only by `build_boot_hook.py --trace` builds; 16-byte entries `(r0_in, r0_out, r1_mode, 0)`. Magic `'TRC1'` at +0x0C. Decoder: `src/investigation/_diag_decode_trace.py`. |
 
+These addresses are defined in `src/patch_layout.py`. The game's heap used to
+span all of them; step 6 now ends it at `0x02300000` (heap guard: the word at
+`0x0201C0A4` is `mov r2, #0x02300000`).
 
 ### Patch entry-point summary
 
@@ -197,30 +205,32 @@ JP bytecode for all control flow; only text rendering is redirected to English.
 
 **Hook 1** — `B 0x023C0000` planted at `Script_Launch[0]` (`0x0203FFE8`):
 
-1. Saves `r0_in` (script_ptr) and `r1_in` (mode) into fixed memory slots.
-2. Phase 1 (first call only): loads `/sou/script_en.bin` to `0x02300000` and
-   `/sou/script_remap.bin` to `0x0234C000`; initializes trace header.
-3. Phase 2: if `r0_in` is in the JP script region AND found in remap,
-   replaces `r0` with the EN text bank address. This catches narration
-   entries (which start with glyph bytes). Dialog scene entries start with
-   control opcodes, are NOT in the remap, and pass through unchanged.
-4. Trace block: appends `(r0_in, r0_out, r1_mode, 0)` to the ring buffer.
-5. Replays `push {r4, r5, r6, lr}` and chains to `Script_Launch + 4`.
+1. Calls the shared `xlat` routine. If `r0` is in the remap it becomes the EN
+   text bank address. This catches narration entries (which start with glyph
+   bytes). Dialog scene entries start with control opcodes, are NOT in the
+   remap, and pass through unchanged.
+2. Replays `push {r4, r5, r6, lr}` and chains to `Script_Launch + 4` with r1
+   (the mode) intact.
+
+**`xlat`** (`0x023C0610`, shared by Hooks 1-4): the first call from any hook
+loads `/sou/script_en.bin` to `0x02300000` and `/sou/script_remap.bin` to
+`0x023A0000`, once. It then range-checks `r0` against
+`[0x020658A0, 0x020EADF9)` and binary-searches the remap. It changes only
+r0, r12 and lr. If a file cannot be opened the remap stays empty and the game
+shows Japanese. Offline test: `src/test_text_hooks.py` (unicorn).
 
 **Hook 2** — `B 0x023C0400` planted at `Translate_Script_To_TileIndices[0]` (`0x02029CB4`):
 
-1. Bounds-check: if `r0` not in `[0x020658A0, 0x020EADF9)`, skip.
-2. Binary-search remap for `r0`; on hit, replace with EN text bank address.
-3. Replay `push {r3-r11, lr}` and chain to `Translate + 4`.
+1. `xlat` on `r0`.
+2. Replay `push {r3-r11, lr}` and chain to `Translate + 4`.
 
 This catches all dialog rendering from the parser's default case
 (`Draw_Translated_String` → `Translate_Script_To_TileIndices`).
 
 **Hook 3** — `B 0x023C0800` planted at `FUN_0202603c[0]` (`0x0202603C`):
 
-1. Bounds-check: if `r0` (text pointer) not in `[0x020658A0, 0x020EADF9)`, skip.
-2. Binary-search remap for `r0`; on hit, replace with EN text bank address.
-3. Replay `push {r4-r11, lr}` and chain to `FUN_0202603c + 4`.
+1. `xlat` on `r0` (the text pointer); r1-r3 are kept.
+2. Replay `push {r4-r11, lr}` and chain to `FUN_0202603c + 4`.
 
 `FUN_0202603c` is the **universal text renderer** — it takes raw script-encoded
 bytes and renders them to a pixel/tile buffer. Every menu, item description,
@@ -235,7 +245,7 @@ the source pointer tables must be patched to point to EN text. See the
 **Hook 4** — `B 0x023C0C00` planted at `FUN_02022688[0]` (`0x02022688`):
 
 1. Reads text pointer from struct at `*(r0+4)`.
-2. Bounds-check + binary-search remap; if found, patches the struct with EN address.
+2. `xlat`, then stores the result back in the struct.
 3. Replays `PUSH {r3, lr}` and chains to `FUN_02022688 + 4`.
 
 `FUN_02022688` handles sevens card game reaction text. It copies text to a
