@@ -54,56 +54,41 @@ close/rebuild/open to reload). Game state autosaves only through the game, but
 BizHawk flushes SaveRAM on close: test on a copied ROM name with a copied save.
 Bridge (`C:\BizHawk-mcp`) fixes are on its branch `fix-write-verify`.
 
-## Next session: mismatched names (agreed with the user 2026-12-18)
-The same Japanese name has different English names in different places. All of it is in
-`translation_data/translated_script.tsv` (untracked: copy it first, as
-`translated_script.pre_<what>_<date>.tsv`). The user does not read Japanese: have a
-reviewer agent check the readings before applying them, as was done for the job cards.
+## Mismatched names: done 2026-12-18
+105 rows of `translated_script.tsv`, readings checked by a reviewer agent. Pre-edit copy:
+`translated_script.pre_placenames_20261218.tsv`. Lint clean, 48 verifier checks pass.
+- **Name tags.** The table at `0x02067094` feeds the tag above the dialogue box, and eight
+  rows showed the wrong speaker (Kyosuke as "Hachi"). `relocate_script.py` had the right
+  names in `CHAR_NAME_TRANSLATIONS`, but a row filled in the TSV wins over that table: keep
+  the two in step. Now Mika, Shoji, Senpai, Kyosuke, Receptionist, Sachiko, Uehara, Yuri.
+  美加 = Mika is the least certain reading.
+- **Seiji** replaces "Hoshiji" / "Shinji". 0x02096e3b keeps "you": he is the one spoken to.
+- **Places** use the map's names, including ファミレス = the Family Diner, except 0x02086d34
+  (what do you eat at a family restaurant: the kind, not the place).
+- Checked in game: all eight tags (by pointing Ren's slot, RAM `0x020670BC`, at each name),
+  Hachi's email and its Schedule entry on day 4, and six more Schedule entries (up to
+  three lines) by the same trick. The other rows were not seen in game.
+- Testing: Schedule pointers are patched to the English text, so swap in the value held by
+  another slot, not a Japanese address (that shows Japanese).
+- The live heap end is at `0x021C219C` (reads `0x02300000`), not `0x021C2194`.
 
-1. **Speaker names.** Eight rows of the name table carry a neighbour's name:
+**Waiting for the user's decision (wording, not changed):**
+1. Wrong or missing weekday in rows that start one byte early; the row one byte later is
+   right and can be copied. Wrong day: 0x020c4b78, 0x020c50dd, 0x020c47ca, 0x020c4879,
+   0x020c4921, 0x020c4a96, 0x020c4b23, 0x020c4ca9, 0x020c4cf5, 0x020c4d8c, 0x020c4e4d,
+   0x020c4fb9, 0x020c5009. "Month" for "week": 0x020c4dd0, 0x020c4e9a. Day missing:
+   0x020c49b8, 0x020c48d1, 0x020c4ae4, 0x020c4c13, 0x020c4e0e, 0x020c504e.
+2. "Mr. Seiji" (0x020956f1, 0x02096fde) -> "Seiji-san", like the script's other names.
+3. Lower-case "department store" / "discount shop" in dialogue, emails and memos: use the
+   map's "Dept. Store" / "Discount Shop"?
+4. 成田 is "Ms. Narita" in 0x0208f89f, 0x020921e8, 0x02093c15 and "Mr. Narita" elsewhere.
+5. 0x02083820, 0x02083848: "Studio assistant" is literally "photographer's assistant".
+   0x02096dcb: "I see." should be agreement, such as "Yeah, I am."
 
-   | Row | Japanese | Now | Proposed (to be reviewed) |
-   |---|---|---|---|
-   | 0x0206a0fc | 美加 | Kudo | Mika |
-   | 0x0206a108 | 章司 | Kurata | Shoji |
-   | 0x0206a118 | 先輩 | Shin | a word for "senior", e.g. Senior |
-   | 0x0206a128 | 京助 | Hachi | Kyosuke |
-   | 0x0206a130 | 受付 | Ginpei | Receptionist |
-   | 0x0206a140 | 幸子 | Ginpei | Sachiko |
-   | 0x0206a180 | 上原 | Seiji | Uehara |
-   | 0x0206a1e0 | 百合 | Miu | Yuri |
-
-   Not confirmed in game. First find out whether this table feeds the name tag above the
-   dialogue box (FUN_02029B38, see Hook 6): if so, the wrong person seems to be speaking.
-   Check the width of the tag for the longer names.
-2. **星次 is Seiji** (his own row, 0x0206a178). Wrong in 0x020956f1, 0x02096d98,
-   0x02096d9a, 0x02096e81, 0x02096fde ("Hoshiji") and 0x020965cc ("Shinji"). 0x02096e3b
-   leaves his name out on purpose or by accident: look at it.
-3. **Places: use the map's names** (`map_labels.tsv`), since that is where players look.
-
-   | Map | Also found in the script |
-   |---|---|
-   | Happy Berry | Hatsubee Berry (7 rows, some are emails) |
-   | Right-On Unique | Light On Unique (6) |
-   | Yazawa Art Academy | Yazawa Art School (1), Yazawa Academy (4) |
-   | Yazawa Music Shop | Yazawa Music Store, Yazawa Music |
-   | Ando Shipping | Ando Transport (2) |
-   | Cinema Seventh | Cinema Sevens (3) |
-   | Photo Studio Kurata | Studio Kurata (6) |
-   | Formalwear | Formal Wear (4) |
-   | Gyudon Machiya | Gyudon Machinoya (1) |
-   | Dept. Store / Discount Shop | Department Store / Discount Store (1 each) |
-   | Family Diner | family restaurant (47), Family Restaurant (1) |
-
-   "family restaurant": change it only where the line means the place on the map, not the
-   kind of restaurant. Schedule rows are wrapped at 26 characters, so use short forms
-   there if needed. Emails must still fit the mail box (the build checks it).
-4. Then: lint, steps 3-8, and look at an email invite, a Schedule entry and a few name
-   tags in game.
-
-After that, in the order proposed to the user: play a job interview to the end (hired /
-not hired lines, unseen so far; route in `docs/SCREEN_RECIPES.md`), then the Japanese
-mood stamps on the Schedule and the skill ratings on the status screen.
+## Next
+Play a job interview to the end (hired / not hired lines, unseen so far; route in
+`docs/SCREEN_RECIPES.md`), then the Japanese mood stamps on the Schedule and the skill
+ratings on the status screen.
 
 ## Open items
 1. **Job ad cards: done 2026-12-17.** Text in `translation_data/job_card_labels.tsv`,
@@ -331,7 +316,6 @@ Disassembly: capstone is not in the venv; a scratch copy was used (pip --target)
   (Photographer, Photo / Studio / Salon Assistant, Visual Design Instructor...). Three
   job names had no trailing space and would have printed "Photographerinterview".
   Pre-edit copy: `translated_script.pre_jobs_20261217.tsv`.
-- **Noticed, not changed:** names that differ between screens; see "Next session".
 - Full-screen 8bpp pictures share one codec, `src/section_blob.py`. Tile limits seen in
   the originals: 391 for job cards, 468 for minigame pages.
 - To see any minigame page in game: stop right before a minigame intro and point its two
