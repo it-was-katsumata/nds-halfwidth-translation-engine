@@ -181,8 +181,8 @@ The runtime translation patch grows the ARM9 image, appends a third autoload ent
 
 | RAM addr     | Size    | Source                                 | Purpose                                                                               |
 | ------------ | ------- | -------------------------------------- | ------------------------------------------------------------------------------------- |
-| `0x02300000` | ~312 KB | `/sou/script_en.bin` (NitroFS, lazy)   | Packed EN text bank (CMD prefix + EN glyphs + 0x00 0x00 per message). Loaded on first `Script_Launch` call (Phase 1). |
-| `0x023A0000` | ~65 KB  | `/sou/script_remap.bin` (NitroFS, lazy)| Sorted `(jp_va, en_va)` pair table (8,370 entries) for binary-search address translation. Includes message VAs, shifted bogus VAs, embedded-null segment VAs, CMD prefix VAs, narration pointer table entries, and job name VAs. Room for 128 KB. |
+| `0x02300000` | ~282 KB | `/sou/script_en.bin` (NitroFS, lazy)   | Packed EN text bank (CMD prefix + EN glyphs + 0x00 0x00 per message). Loaded on first `Script_Launch` call (Phase 1). |
+| `0x023A0000` | ~60 KB  | `/sou/script_remap.bin` (NitroFS, lazy)| Sorted `(jp_va, en_va)` pair table (7,650 entries) for binary-search address translation. Includes message VAs, shifted bogus VAs, embedded-null segment VAs, CMD prefix VAs, narration pointer table entries, and job name VAs. Room for 128 KB. |
 | `0x023C0000` | 32 B    | `boot_hook.bin` (autoload init-data)   | Hook 1 (Script_Launch): r0 translation for narration, chain. |
 | `0x023C0400` | 28 B    | (within `boot_hook.bin`)               | Hook 2 (Translate_Script_To_TileIndices): remap redirect for dialog. |
 | `0x023C0600` | 352 B   | (within `boot_hook.bin`)               | Info block (`NANAHOOK`, two file sizes), then the loader/lookup routine (`xlat`, +0x10) shared by Hooks 1-4. |
@@ -216,7 +216,7 @@ JP bytecode for all control flow; only text rendering is redirected to English.
 **`xlat`** (`0x023C0610`, shared by Hooks 1-4): the first call from any hook
 loads `/sou/script_en.bin` to `0x02300000` and `/sou/script_remap.bin` to
 `0x023A0000`, once. It then range-checks `r0` against
-`[0x020658A0, 0x020EADF9)` and binary-searches the remap. It changes only
+`[0x02065890, 0x020EADF9)` and binary-searches the remap. It changes only
 r0, r12 and lr. If a file cannot be opened the remap stays empty and the game
 shows Japanese. Offline test: `src/test_text_hooks.py` (unicorn).
 
@@ -337,7 +337,7 @@ point to EN text, so the inserted job name renders in English.
 
 FUN_0202603c is the universal text renderer — every on-screen text string
 passes through it. Hook 3 redirects `r0` when it points into the JP script
-region `[0x020658A0, 0x020EADF9)`. Some callers pass direct pointers (Hook 3
+region `[0x02065890, 0x020EADF9)`. Some callers pass direct pointers (Hook 3
 catches); others compose text into temporary buffers first (Hook 3 misses).
 
 ### Category A — direct pointers (Hook 3 catches)
@@ -471,14 +471,14 @@ into a stack buffer (composed hours from FUN_0200ef7c).
 
 ### Script region data ranges (text by screen type)
 
-These ranges within the script region (`0x020658A0..0x020EADF9`) contain
+These ranges within the script region (`0x02065890..0x020EADF9`) contain
 text entries that render on specific game screens with different widths.
 The wrapper (`wrap_english_lines.py`) uses VA-based rules to apply the
 correct width and formatting for each range.
 
 | Range | Count | Screen | Wrap width | Notes |
 |-------|-------|--------|------------|-------|
-| `0x020658A0..0x0206605C` | 115 | Sevens card game dialogs | 38 (default) | Pass/ranking dialog, card game reactions. Start of script region. |
+| `0x02065890..0x0206605C` | 117 | Sevens card game dialogs | 38 (default) | Pass/ranking dialog, card game reactions. Start of script region. |
 | `0x020669B8..0x02066ED0` | 71 | Location info bubbles | 15 chars (bubble) / skip (names) | 34 locations at `0x02066700` (stride 0x14): +0x00 = name ptrs (wider label, skip), +0x0C = info ptrs (bubble, 15 chars). 8 status labels at `0x02066158` (bubble). Wrapper uses Ghidra-verified `LOCATION_BUBBLE_VAS` set (42 VAs) to distinguish; `wrap_preserve_breaks` keeps existing `␤` hard breaks intact. |
 | `0x02066F1C..0x0206A244` | 38 | Character names | N/A (short strings) | Rearrange table at `0x02067094` (40 entries, 35 non-empty). 42 hardcoded in `CHAR_NAME_TRANSLATIONS` + "ちゃん" suffix (empty in EN). |
 | `0x02074AA8..0x0207941C` | 205 | Narration + emails | 34 chars, 9 lines + 3-space indent | 182-entry pointer table at `0x02073680` (`DAT_0202bb04`, index 0..0xB5). Read by `Narration_Question_Router` (0x0202B9D0). Preamble entries (leading `␤␤` positioning) are excluded — only content VAs are translated. |

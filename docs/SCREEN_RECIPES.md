@@ -4,6 +4,10 @@ Verified routes, newest at the bottom. Each one starts from a fresh boot of the
 ROM named in its Setup line. Coordinates are bottom-screen touch positions
 (x 0-255, y 0-191).
 
+The map, the location list and the routes work for anyone, in any emulator or on
+hardware. The parts that name `tools/make_affinity_save.py`, `tmp_lint_review/` or
+`C:\BizHawk-mcp` are the author's local test setup, which is not in this repository.
+
 ## Common setup
 
 **Never test on the real save.** BizHawk writes SaveRAM back to disk on
@@ -63,8 +67,15 @@ How it works:
 - Leaving a location: its last menu item (Leave Store / Go Elsewhere), usually
   near (128, 166); Cookie Music's Go Elsewhere is at (128, 134). B on the map
   goes back to the main room.
-- Reference screenshots: `docs/map_views/` (default view plus the four
-  corners: tl, tr, bl, br).
+- Reference screenshots (`docs/map_views/`):
+
+| Default view | Top-left | Top-right |
+|---|---|---|
+| ![Default view of the map](map_views/default.png) | ![Top-left corner of the map](map_views/tl.png) | ![Top-right corner of the map](map_views/tr.png) |
+
+| Bottom-left | Bottom-right |
+|---|---|
+| ![Bottom-left corner of the map](map_views/bl.png) | ![Bottom-right corner of the map](map_views/br.png) |
 
 Every route below was replayed and checked against the location's card
 (2026-12-15, test save). 24 locations are on the map in this save: top-left 6,

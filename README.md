@@ -4,7 +4,7 @@ Vibe coded research project for translating *NTR-YNAJ-JPN* (Nintendo DS, 2007) f
 
 ## Disclaimer
 
-This repository contains reverse-engineering tools and translation scripts. It does not contain any ROMs, game assets, or copyrighted material.
+This repository contains reverse-engineering tools, translation scripts, and an English translation of part of the game's text. It does not contain the ROM, the game's files, or its full Japanese script. A few notes and label lists quote short Japanese strings, and the docs include gameplay footage and map screenshots. All of that belongs to its owners.
 
 To use these tools, you must provide your own legally dumped copy of the game. We do not support or condone piracy.
 
@@ -16,6 +16,9 @@ the intro sequence, dining, work shifts, calendar, job hunting,
 shopping, meeting characters, side jobs, sevens card game, interviews,
 and location info screens.
 
+The footage is from June 2026 and is older than the Schedule, job, minigame and status
+screens listed under step 7.
+
 [Watch the demo on Vimeo](https://vimeo.com/1205638168)
 
 (Also included in-repo: [docs/demo_gameplay.mp4](docs/demo_gameplay.mp4).)
@@ -26,12 +29,19 @@ The game uses custom script bytecode with a tile-based text encoding system.
 English text is rendered using the game's built-in halfwidth font (Group A,
 pages 0x90/0x91) — no VWF injection or font modification is needed.
 
-The patch uses a **"JP control flow, EN text bank"** architecture: four
-runtime ARM9 hooks redirect text rendering to a packed English text bank
-via binary-search remap, while the original Japanese bytecode handles all
-control flow unchanged; a fifth hook prints the player's name in half-width
-letters. Category B pointer patches cover compositor-rendered
-text (schedule grid, calendar events, job data). Real-hardware compatible.
+The patch uses a **"JP control flow, EN text bank"** architecture. The
+original Japanese bytecode handles all control flow unchanged, and nine small
+ARM9 hooks change what is drawn:
+
+| Hooks | What they do |
+|-------|--------------|
+| 1-4 | Redirect text rendering to a packed English text bank, by exact address (binary-search remap) |
+| 5-6 | Print the player's name in half-width letters, in text and in the speaker tag |
+| 7-8 | Draw the dates as "Fri 1st" (Schedule tab) and "1st month  Fri 1st" (top-screen box) |
+| 9 | Writes " yen" after item prices |
+
+Category B pointer patches cover compositor-rendered text (schedule grid,
+calendar events, job data, shift status line).
 
 For technical details see:
 
@@ -40,6 +50,9 @@ For technical details see:
 | [docs/ram_map.md](docs/ram_map.md) | Memory map, code addresses, hook architecture, text rendering call graph, script region data ranges, Category B tables |
 | [docs/text_extraction_findings.md](docs/text_extraction_findings.md) | v6 text extraction pipeline, confidence scoring, coverage results |
 | [docs/opcode_table_complete.md](docs/opcode_table_complete.md) | Full parser dispatch table (opcodes 0x00, 0x10-0x16) |
+| [docs/SCREEN_RECIPES.md](docs/SCREEN_RECIPES.md) | **How to get around the game**: map screenshots, where to tap for each location, what each one contains, and routes to harder screens (job interview, shift screen, emails) |
+| [docs/NAVIGATION_GUIDE.md](docs/NAVIGATION_GUIDE.md) | Menus and boot sequence, written for driving BizHawk from scripts |
+| [docs/HANDOFF.md](docs/HANDOFF.md) | Working notes: what was done last, what is open |
 
 ## Requirements
 
@@ -125,9 +138,10 @@ python src/lint_translations.py
 Fails on unknown `[TOKENS]` (they encode as literal text), placeholders
 glued to a word (`[NAME]'s`, `[NAME]-chan`), and English that looks cut off
 (`is closed to`, `do y`). Rows that are fine as written go in
-`translation_data/lint_allowlist.tsv`, one `ram_va<TAB>check<TAB>note` per
-line (`*` as the check accepts every check for that VA). The same file
-accepts the placeholder/CMD binding problems reported by Step 4.
+`translation_data/lint_allowlist.tsv` (create it when you need it), one
+`ram_va<TAB>check<TAB>note` per line (`*` as the check accepts every check for
+that VA). The same file accepts the placeholder/CMD binding problems reported
+by Step 4. The starter lines bring their own, in `starter_allowlist.tsv`.
 
 ### Step 3: Wrap English text
 
@@ -150,7 +164,8 @@ for its game screen:
 | Job listings / help | 28 chars | 8 |
 | Memo (bottom screen) | 32 chars | 8 |
 | Narration / emails | 34 chars | 9 |
-| Location info (bubble) | 15 chars | 6 |
+| Location info (bubble) | 16 chars | 6 |
+| Shift screen warnings | 20 chars | 2 |
 | Location names | preserved | — |
 
 Truncation warnings are printed for any entry that exceeds its max lines.
@@ -179,7 +194,8 @@ python src/audit_text_coverage.py
 
 Lists Japanese text the game can ask for that the data files do not cover, and exits 1 if there
 is any. The hooks match a line by its exact address, so such a line would show in Japanese even
-in a finished translation. Rows you have not translated yet are only counted.
+in a finished translation. Rows you have not translated yet are only counted. It also fails on a
+row that starts before the real line: such a row shows the line twice, once with garbage in front.
 
 ### Step 5: Assemble ARM hook stubs
 
@@ -212,6 +228,11 @@ call: when the string is one of the player's name buffers it copies it
 half-width into a scratch buffer (`0x023C1000`) and passes that; any other
 name goes through unchanged. Test offline with
 `python src/test_name_tag_hook.py`.
+
+**Hooks 7-9: dates and prices.** Hook 7 (`0x023C1100`) draws the Schedule tab
+and Hook 8 (`0x023C1300`) the first line of the top-screen date box; step 7
+fills in their artwork. Hook 9 (`0x023C15A0`) writes " yen" in the item price
+bubble. Details are in [docs/ram_map.md](docs/ram_map.md).
 
 ### Step 6: Patch ROM
 
@@ -252,6 +273,8 @@ palette indices, recompresses, and rewrites the ARM9 chunk-table offsets so
 the game can find the new data. It also applies a few fixed-width ARM9
 string replacements (Wage, Money, …).
 
+Running this step again on its own output gives the same ROM.
+
 Coverage spans ~30 R00 files. Highlights:
 
 | Area | Examples |
@@ -263,7 +286,9 @@ Coverage spans ~30 R00 files. Highlights:
 | Dialogue | 577 choice buttons + L/R HUD labels |
 | Minigames | Sevens (Pass/OK/Continue/Quit, Left/Pass counter plate, 12 opponent name plates), interview, card game, result cards (SUCCESS / GAME OVER / TIME'S UP), topic & ending banners |
 | Minigame intros | the 20 rules pages and 20 title cards |
-| Job ads | the 58 ad cards on the Find Work screen |
+| Dates and money | top-screen date box, Schedule header, tab, weekdays and Today button, shop and flea-market money bar |
+| Jobs | the 58 ad cards on the Find Work screen, and the work shift screen (labels, units, weekdays) |
+| Status & makeup | the ten skill ratings, the Makeup panel headings, the Hair & Makeup meter |
 
 The full per-file ledger is in [docs/r00_audit_ledger.md](docs/r00_audit_ledger.md).
 
@@ -276,11 +301,14 @@ python src/verify_patched_rom.py
 Runs the static checks (48 at the time of writing). Exit 0 on success.
 
 For live in-game introspection (reading VRAM/OAM/IO during a specific
-scene, sampling tile layouts, screenshotting a patched render), use
+scene, sampling tile layouts, screenshotting a patched render), use BizHawk
+with its Lua scripting, as the recent work did, or
 [py-desmume](https://github.com/SkyTemple/py-desmume) — see
-[docs/py_desmume_workflow.md](docs/py_desmume_workflow.md). PyNDS was
-the previous tool here but only reaches main RAM, so it can't see GPU
-state; do not use it for new work.
+[docs/py_desmume_workflow.md](docs/py_desmume_workflow.md). PyNDS only
+reaches main RAM, so it can't see GPU state.
+
+After a rebuild, start the game fresh: emulator save states keep the old text
+and graphics in memory, and loading one from another build can crash the game.
 
 ### Quick build (steps 2b-8 in one go)
 
@@ -296,12 +324,21 @@ To try the patch with a small set of pre-translated early game screens:
 python src/lint_translations.py --sample && python src/wrap_english_lines.py --sample && python src/relocate_script.py --sample && python src/build_boot_hook.py && python src/build_patched_rom.py && python src/translate_r00_graphics.py && python src/verify_patched_rom.py
 ```
 
-This uses `translation_data/sample_translated_script.tsv` (49 entries
-covering the intro scene, character names, location info, questions,
-job listings, and job help text) to produce a playable patched ROM
-without requiring a full translation file. The sample is included in
-the repository for reference and to validate the pipeline works
-end-to-end with a fresh ROM.
+This uses `translation_data/sample_translated_script.tsv` (46 entries
+covering the intro scene, a character name, location info, questions,
+the name prompts, and job help text) to produce a playable patched ROM
+without a translation of your own. All menus and buttons are English
+(step 7); other text stays Japanese. It also validates that the pipeline
+works end-to-end with a fresh ROM.
+
+### For maintainers: updating the starter lines
+
+```bash
+python src/export_starter_lines.py
+```
+
+Rewrites `starter_lines.tsv`, `starter_allowlist.tsv` and the sample from a
+finished `translated_script.tsv`. Run it after rewording one of those lines.
 
 ## How the graphics patch fits in
 
@@ -325,31 +362,25 @@ See Step 7 above for the coverage table and
 
 ## Coverage and known gaps
 
-Coverage is broad but not exhaustive, and was verified by playing the main
-game paths rather than every branch. Expect some Japanese to remain:
+This section describes a finished translation. The repository ships all of the
+English artwork and 1,354 of the 6,037 text lines; the rest is up to you.
 
-- **Text-engine lines:** the script translation covers the bulk of in-game
-  text, but occasional lines are still Japanese — most noticeably in the
-  Sevens card game and the interview minigame.
-- **Buttons and labels:** every on-screen button seen during testing is
-  English, but some may still be Japanese on untested game paths.
-- **Top-screen tile art:** any top-screen graphic not covered by step 7 is
-  still Japanese.
+- **Text:** the data files cover every line the game can ask for, as far as a
+  walk through all stored pointers and dialogue scripts can tell (step 4b). Text
+  that the game assembles in some other way would not show up there.
+- **Artwork:** every button and label seen during testing is English. The main
+  paths were played, not every branch. Not seen in game yet: the Sevens card
+  game's latest text fixes and most jobs' work trials.
 
-Specific baked-in elements known to remain Japanese:
+Left Japanese by choice:
 
-- **Calendar / clock HUD** ("1ヶ月目 01日(金) PM 08:00") — drawn by a runtime
-  formatter rather than stored as static tiles.
-- **Flea-market money bar and month counter** (`所持金` / `ヶ月目` baked tiles).
-  The ARM9 runtime label strings are translated (Money, Wage, …), but the
-  on-screen tile version is left Japanese.
-- **Character profile / stats panel** on the System menu (st3 profile BG
-  tilesets).
-- A few minor baked strings (notebook vertical column labels, a minigame
-  bonus strip).
+- the Sevens ranking emblems (1位–4位), the interview round headers (第N回) and
+  the faint 第N問 on three minigame title cards
+- the title cards of shop items (the buttons below them are English)
+- the copyright line and the kana keyboards
 
-Left Japanese by choice: the Sevens ranking emblems (1位–4位) and the
-interview round headers (第N回).
+Known leftovers from the June 2026 artwork audit, not looked at since: the
+notebook's vertical column labels and a bonus strip in the minigame results.
 
 See [docs/ram_map.md](docs/ram_map.md) for the R00 format and ARM9 chunk
 tables, and [docs/r00_audit_ledger.md](docs/r00_audit_ledger.md) for the
@@ -357,8 +388,10 @@ status of every graphics group.
 
 ## Hardware testing
 
-The patched ROM has been tested on a Nintendo 3DS using TWiLight Menu++
-with the following settings:
+Builds up to June 2026 were tested on a Nintendo 3DS using TWiLight Menu++
+with the settings below. The changes since then (the heap limit, hooks 5-9 and
+the newer artwork) have been tested in BizHawk and offline, **not yet on
+hardware**.
 
 **Maximum constraint** (proves logic under hardware bottleneck):
 VRAM Mode: Original, CPU Speed: NTR (67 MHz), Card Read DMA: Off.
