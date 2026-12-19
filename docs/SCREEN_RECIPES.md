@@ -196,4 +196,4 @@ Rent···50000 yen".
 
 ### Notebook: Character Info
 Main room → R → Down, Down → A → pick a character → A. Memo hints stay empty
-until story events add them; not reached yet.
+until you get them by talking to the bartender at the bar (from the user, 2026-12-18).

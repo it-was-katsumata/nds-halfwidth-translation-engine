@@ -132,8 +132,8 @@ the same labels.
   save played from a new game would settle it.
 
 ## Next
-No Japanese is known to be left on the screens visited so far. Not seen in game yet: memo hints,
-the Sevens card game text, the other jobs' work trials.
+No Japanese is known to be left on the screens visited so far. Not seen in game yet: the Sevens
+card game text, the other jobs' work trials.
 
 ## Open items
 1. **Job ad cards: done 2026-12-17.** Text in `translation_data/job_card_labels.tsv`,
@@ -148,7 +148,8 @@ the Sevens card game text, the other jobs' work trials.
    `src/mg_guides.py` (op `mg_guides` in step 7, replaces `snbg_photoshoot`). Wording
    reviewed by a second agent. The faint 第N問 on cards 56-58 stays Japanese, like the
    in-game emblem.
-3. Not checked in game: memo hints (not reachable on the test save yet).
+3. Memo hints: in English, confirmed by the user 2026-12-18. You get them by talking to the
+   bartender at the bar.
 4. Stretch: the AKINDO listing line "...for 700 for 1 hours!" and the AKINDO
    card's wrap (fixed).
 5. `.claude/skills/translate-button/SKILL.md` still names the old patcher path
