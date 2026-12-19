@@ -297,3 +297,14 @@ ratify translate/leave for each):
 - [ ] FIND-005 result title cards now ENGLISH: verify SUCCESS / GAME OVER / TIME'S UP on the minigame result screens (translated 2026-06-10, critic-passed offline, in v4)
 - [ ] FIND-006 mg1 Sevens board JP plates (レイラ/シン/淳子, のこり/パス) — capture a BG-layer dump on the Sevens board during the boot
 - [ ] During the boot, also capture BG dumps on the name-input screen (FIND-004) and a Character-Info profile page (FIND-003) — these unlock the parked screen-furniture fixes
+
+### QA gate for labels on the custom pills (2026-12-18)
+- Symptom: `qa_button_render.py` failed every approved job.R00 button (no_overflow 415 px,
+  body keep ratio 0.58-0.83). Cause: it compared our English pill with the Japanese one.
+- Fix: `--template long` (or `short`) compares with the blank English pill instead: every
+  changed pixel must be the label, nothing may cover the rim. All 58 job buttons pass;
+  the self-test has six broken cases. Use it for files drawn by `patch_r00_with_table`
+  at 96 tiles; the default mode is unchanged. `tools/*` is git-ignored, so the
+  change exists only in the local copy.
+- job.R00 chunks 73 "Photographer's Assistant" (the widest label, 2 px to spare each side)
+  and 93 "Stylist Assistant": seen in game under Notebook > Job Manager > Find Jobs.

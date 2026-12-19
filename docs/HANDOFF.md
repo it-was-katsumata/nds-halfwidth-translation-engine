@@ -81,11 +81,12 @@ Bridge (`C:\BizHawk-mcp`) fixes are on its branch `fix-write-verify`.
   memos and the Schedule; "Photographer's assistant" in Schedule rows 0x02083820 and
   0x02083848; "Yeah, I am." in 0x02096dcb.
 
-**Still open:**
-1. The same job is "Studio Assistant" on its button and in its name row (0x02082924), but
-   "Photographer's assistant" on the Schedule.
-2. 0x0208f89f says "Mr. Narita, did the styling for me the other day." The Japanese tells
-   Narita that "this girl" (the player) did it.
+**Cohesion fixes, 2026-12-18** (the user: such changes need no permission, just report
+them). Pre-edit copy `translated_script.pre_assistant_20261218.tsv`.
+- The job is "Photographer's Assistant" on its button (job.R00 chunk 73), in dialogue
+  (0x02082924) and on the Schedule; the button "Stylist Helper" (chunk 93) is now
+  "Stylist Assistant", as in the script.
+- 0x0208f89f: "Mr. Narita, this is who did the styling for me the other day."
 
 ## Next
 Play a job interview to the end (hired / not hired lines, unseen so far; route in
