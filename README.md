@@ -157,8 +157,9 @@ translation or allowlist the row (see Step 2b); `--warn-only` builds anyway.
 python src/audit_text_coverage.py
 ```
 
-Lists Japanese text the game can ask for that has no translated entry, and exits 1 if there is
-any. The hooks match a line by its exact address, so such a line would show in Japanese.
+Lists Japanese text the game can ask for that the data files do not cover, and exits 1 if there
+is any. The hooks match a line by its exact address, so such a line would show in Japanese even
+in a finished translation. Rows you have not translated yet are only counted.
 
 ### Step 5: Assemble ARM hook stubs
 

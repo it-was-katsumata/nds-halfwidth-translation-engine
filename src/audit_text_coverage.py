@@ -5,11 +5,14 @@ game asks for it at an address the remap lacks. This checks, on the original ARM
   1. every stored pointer to Japanese text;
   2. every message reached by walking the dialogue scripts down both sides of each branch.
 
-Run after relocate_script.py. Exit 1 when something is missing:
+A line whose row in translated_script.tsv has no English yet is only counted, so an
+unfinished translation still builds. Run after relocate_script.py. Exit 1 when a line has
+no row at all, or has English that the game would not find:
     python src/audit_text_coverage.py
 """
 from __future__ import annotations
 
+import bisect
 import io
 import struct
 import sys
@@ -18,7 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from relocate_script import (  # noqa: E402
     ARM9_RAM_BASE as BASE, ARM9_ROM_OFF, CMD_2BYTE, ENC_TSV, OUT_MSG_REMAP_BIN,
-    OUT_PTR_PATCHES, ROM_PATH, script_op_length,
+    OUT_PTR_PATCHES, ROM_PATH, ROOT, parse_tsv, script_op_length,
 )
 from script_decoder import decode_bytes, load_encoding  # noqa: E402
 
@@ -43,6 +46,16 @@ class Audit:
         raw = OUT_PTR_PATCHES.read_bytes()
         self.patched = {BASE + struct.unpack_from("<I", raw, 4 + 8 * i)[0]
                         for i in range(struct.unpack_from("<I", raw)[0])}
+
+        _, rows = parse_tsv(ROOT / "translation_data" / "translated_script.tsv")
+        self.english = {int(r["ram_va"], 16): r.get("english", "").strip() for r in rows}
+        self.rows = sorted(self.english)
+
+    def untranslated(self, va):
+        """True when the line has a row and that row has no English yet."""
+        i = bisect.bisect_left(self.rows, va)
+        j = bisect.bisect_left(self.rows, va + max(1, len(self.message(va))))
+        return i < j and not any(self.english[r] for r in self.rows[i:j])
 
     def message(self, va):
         """The bytes of a message; a 0x00 that is a command's parameter does not end it."""
@@ -130,12 +143,15 @@ def main() -> int:
     if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
         sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
     a = Audit()
-    missing = a.stored_pointers() + a.messages()
+    found = {va: (va, source, text) for va, source, text in a.stored_pointers() + a.messages()}
+    missing = [m for va, m in sorted(found.items()) if not a.untranslated(va)]
     print(f"Text coverage: {len(a.remap):,} addresses translated, "
           f"{a.n_messages:,} script messages walked")
+    if len(found) > len(missing):
+        print(f"  {len(found) - len(missing):,} lines have no English yet and stay Japanese")
     for va, source, text in missing:
-        print(f"  NOT TRANSLATED 0x{va:08x} ({source}): {text[:70]}")
-    print(f"{'ERROR: ' + str(len(missing)) if missing else 'OK: no'} Japanese lines without English")
+        print(f"  NOT COVERED 0x{va:08x} ({source}): {text[:70]}")
+    print(f"{'ERROR: ' + str(len(missing)) if missing else 'OK: no'} lines the data files miss")
     return 1 if missing else 0
 
 
