@@ -127,9 +127,18 @@ the same labels.
   sliced at the wrong size; the three rows are gone from `schedule_embedded_labels.tsv`.
 - Test save: Tue 5th 9 AM, one hour before the Salon Staff interview (Beauty Salon, then Kill
   Time 1 hour). Earlier ones are kept next to it: `.live_house_20261218`, `.before_hired_20261218`.
-- Still unexplained: the noise line and scrambled lower body of the character on the status
-  screen. They were there before these changes and are put down to the edited test save; a
-  save played from a new game would settle it.
+- **The clothes glitch is the edited test save, not the patch** (checked 2026-12-18): noise line
+  and scrambled lower body on the status and Fashion screens, body parts over the face in
+  Makeup. The same save shows it on the original Japanese ROM; the normal save ("Kana") is clean
+  on both ROMs. Judge clothes, hair and makeup art with the normal save only.
+
+## Makeup panel headings (2026-12-18)
+Fashion > Makeup, paged with L / R: Lipstick, Blush, Eye Shadow, Mascara. Op `makeup_headings`
+(`src/makeup_headings.py`), osyare.R00 chunk 3, 8bpp panel maps 1, 3, 4, 5. The plaid repeats
+every 64 px, so the background is copied from a clean stretch. The new words reuse the tiles the
+old ones free: with the baseline on row 20 they fit, one row lower they do not. Seen in game.
+To play with a normal save: `roms/YNAJA4_00_patched_normal.nds` (re-copy it after a rebuild),
+whose save is a copy of `YNAJA4 00 patched.SaveRAM`.
 
 ## Next
 No Japanese is known to be left on the screens visited so far. Not seen in game yet: the Sevens
@@ -269,7 +278,7 @@ map, Family Diner, Park, Jobs > Find Work, and after Kill Time (PM 07:00). The
 flea market (market.R00) was checked by the user: AKINDO (next to the Park) ->
 open the shop, list an item, choose the time; the box shows correctly. The black blocks on
 the status screen after Kill Time stay with the guard in place, so they are not
-Hook 8; the user has seen them before and puts them down to the edited test save.
+Hook 8; they come from the edited test save (confirmed 2026-12-18, see above).
 **Shop / flea-market money box and price: DONE 2026-12-16** (checked in game at
 AKINDO buy + listing screens and the Convenience Store).
 - 所持金 -> "Money", 円 -> "yen": baked into one 128x64 OBJ frame (palette 2, the

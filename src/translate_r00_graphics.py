@@ -7168,6 +7168,7 @@ PATCH_OP_FILES = {
     "shift_screen": ["bmp/job.R00"],
     "skill_ratings": ["bmp/st3.R00"],
     "meter_label": ["bmp/mg4.R00"],
+    "makeup_headings": ["bmp/osyare.R00"],
     "map_ui_buttons": ["bmp/map.R00"],
     "yesno_dialog": ["bmp/st3.R00"],
     "char_confirm": ["bmp/st3.R00"],
@@ -7315,6 +7316,20 @@ def patch_shift_screen(rom, arm9, orig_rom):
         replace[ci] = compress_with_header(new)
     new = rebuild_r00(rom, arm9, fname, JOB_TABLE, entries, cur, replace)
     print(f"  shift screen: {len(cur):,} -> {len(new):,} bytes")
+
+
+def patch_makeup_headings(rom, arm9, orig_rom):
+    """Lipstick / Blush / Eye Shadow / Mascara on the Makeup panel (makeup_headings.py)."""
+    from makeup_headings import draw_headings
+    fname, table, ci = "bmp/osyare.R00", 0x020E6094, 3
+    cur = bytes(rom.getFileByName(fname))
+    entries = [read_chunk_entry(arm9, table, i) for i in range(1396)]
+    o, s = entries[ci]
+    dec, _ = decode_lzss_blob(cur[o:o + s])
+    new = draw_headings(dec)
+    assert len(new) == len(dec)
+    new = rebuild_r00(rom, arm9, fname, table, entries, cur, {ci: compress_with_header(new)})
+    print(f"  makeup headings: {len(cur):,} -> {len(new):,} bytes")
 
 
 def patch_meter_label(rom, arm9, orig_rom):
@@ -7625,6 +7640,10 @@ def main() -> int:
     if "schedule_tall" not in skip:
         print("\nPatching schedule tall buttons (Back/Quit/OK)...")
         patch_schedule_tall_buttons(rom, arm9, orig_rom)
+
+    if "makeup_headings" not in skip:
+        print("\nPatching osyare.R00 (makeup panel headings)...")
+        patch_makeup_headings(rom, arm9, orig_rom)
 
     if "meter_label" not in skip:
         print("\nPatching mg4.R00 (completion meter label)...")

@@ -18,7 +18,8 @@ python tools/make_affinity_save.py \
     --out  "E:/Emulators/BizHawk-2.11.1-win-x64/NDS/SaveRAM/YNAJA4 00 patched test.SaveRAM"
 ```
 
-Affinity 1000 makes characters ask their questions. The base save is day 1 of
+This edited save draws clothes and body parts wrongly, on the Japanese ROM too: use an
+unedited save to judge Fashion, Makeup and the status screen. Affinity 1000 makes characters ask their questions. The base save is day 1 of
 month 1, 6 PM, player name "Kana", 99000 yen. Re-copy the ROM after every
 rebuild, and boot fresh: save states hold the old English text bank in RAM.
 
