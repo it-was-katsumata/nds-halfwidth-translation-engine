@@ -3,11 +3,12 @@
 The hooks look a text pointer up by its exact address, so a line stays Japanese when the
 game asks for it at an address the remap lacks. This checks, on the original ARM9:
   1. every stored pointer to Japanese text;
-  2. every message reached by walking the dialogue scripts down both sides of each branch.
+  2. every message reached by walking the dialogue scripts down both sides of each branch;
+  3. that no row starts early: such a row repeats the line after it with garbage in front.
 
 A line whose row in translated_script.tsv has no English yet is only counted, so an
 unfinished translation still builds. Run after relocate_script.py. Exit 1 when a line has
-no row at all, or has English that the game would not find:
+no row at all, has English that the game would not find, or has a garbled double:
     python src/audit_text_coverage.py
 """
 from __future__ import annotations
@@ -31,9 +32,6 @@ SCRIPT_START = 0x02084380           # dialogue scripts; tables and font data lie
 KEEP = {
     0x0207798C: "copyright line",
     0x020E9168: "hiragana keyboard", 0x020E9258: "katakana keyboard",
-    # lines of the developers' effects test script
-    0x020BB909: "test", 0x020BB9B0: "test", 0x020BBE4E: "test", 0x020BBEA0: "test",
-    0x020BC01E: "test",
 }
 
 
@@ -132,11 +130,32 @@ class Audit:
                         yield va, start
                         va = BASE + arm.index(0, p) + 1
 
+    def early_rows(self):
+        """Rows at no address the game uses whose text runs into a row at one that it does."""
+        real = set()
+        for va in self.asked | {v for _, v in self.pointers() if self.japanese(v)}:
+            p = va - BASE
+            real.add(va)
+            while 0 < self.arm[p] < 0x10:           # commands before the first glyph
+                p += 2 if self.arm[p] in CMD_2BYTE else 1
+                real.add(BASE + p)
+        out = []
+        for i, va in enumerate(self.rows):
+            if va in real:
+                continue
+            end = va + min(40, len(self.message(va)))
+            hit = next((r for r in self.rows[i + 1:i + 41] if r in real and r < end), None)
+            if hit:
+                out.append((va, hit))
+        return out
+
     def messages(self):
         self.n_messages = 0
+        self.asked = set()
         missing = []
         for va, start in self.scripts():
             self.n_messages += 1
+            self.asked.add(va)
             if va not in self.remap and va not in KEEP and (t := self.japanese(va)):
                 missing.append((va, f"script 0x{start:08x}", t))
         return missing
@@ -154,8 +173,12 @@ def main() -> int:
         print(f"  {len(found) - len(missing):,} lines have no English yet and stay Japanese")
     for va, source, text in missing:
         print(f"  NOT COVERED 0x{va:08x} ({source}): {text[:70]}")
+    early = a.early_rows()
+    for va, hit in early[:10]:
+        print(f"  GARBLED ROW 0x{va:08x}: the line starts at 0x{hit:08x}")
     print(f"{'ERROR: ' + str(len(missing)) if missing else 'OK: no'} lines the data files miss")
-    return 1 if missing else 0
+    print(f"{'ERROR: ' + str(len(early)) if early else 'OK: no'} garbled rows")
+    return 1 if missing or early else 0
 
 
 if __name__ == "__main__":

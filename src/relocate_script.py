@@ -656,6 +656,7 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
     # Build packed EN text bank + sparse remap
     text_bank  = bytearray()
     msg_remap: list[tuple[int, int]] = []
+    own: dict[int, int] = {}            # row address -> its English
     n_translated = 0
     n_no_en    = 0
     n_shifted  = 0
@@ -746,6 +747,8 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
         if shift > 0:
             msg_remap.append((va, en_addr))
             n_shifted += 1
+        else:
+            own[va] = en_addr
 
         # The parser's walk-to-null can hit embedded 0x00 bytes within a
         # message (e.g. the 2nd byte of a 09 00 CMD).  When that happens
@@ -784,6 +787,9 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
             msg_remap.append((prefix_va, en_addr))
 
         n_translated += 1
+
+    # A row that starts exactly at an address beats whatever a neighbour derived for it.
+    msg_remap = [(va, own.get(va, en)) for va, en in msg_remap]
 
     # ── Placeholder / CMD binding gate ──
     allow = load_allowlist(allowlist_tsv)

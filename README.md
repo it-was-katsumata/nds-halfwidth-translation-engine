@@ -58,7 +58,7 @@ For technical details see:
 python src/populate_script_text.py
 ```
 
-**Input:** `roms/YNAJA4_00.nds` + `translation_data/script_map.tsv` (6,850 text entries)
+**Input:** `roms/YNAJA4_00.nds` + `translation_data/script_map.tsv` (6,037 text entries)
 **Output:** `translation_data/translated_script.tsv` with the `decoded` column filled from ROM
 
 If `translated_script.tsv` already exists, existing `english`
