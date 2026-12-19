@@ -72,18 +72,20 @@ Bridge (`C:\BizHawk-mcp`) fixes are on its branch `fix-write-verify`.
   another slot, not a Japanese address (that shows Japanese).
 - The live heap end is at `0x021C219C` (reads `0x02300000`), not `0x021C2194`.
 
-**Waiting for the user's decision (wording, not changed):**
-1. Wrong or missing weekday in rows that start one byte early; the row one byte later is
-   right and can be copied. Wrong day: 0x020c4b78, 0x020c50dd, 0x020c47ca, 0x020c4879,
-   0x020c4921, 0x020c4a96, 0x020c4b23, 0x020c4ca9, 0x020c4cf5, 0x020c4d8c, 0x020c4e4d,
-   0x020c4fb9, 0x020c5009. "Month" for "week": 0x020c4dd0, 0x020c4e9a. Day missing:
-   0x020c49b8, 0x020c48d1, 0x020c4ae4, 0x020c4c13, 0x020c4e0e, 0x020c504e.
-2. "Mr. Seiji" (0x020956f1, 0x02096fde) -> "Seiji-san", like the script's other names.
-3. Lower-case "department store" / "discount shop" in dialogue, emails and memos: use the
-   map's "Dept. Store" / "Discount Shop"?
-4. 成田 is "Ms. Narita" in 0x0208f89f, 0x020921e8, 0x02093c15 and "Mr. Narita" elsewhere.
-5. 0x02083820, 0x02083848: "Studio assistant" is literally "photographer's assistant".
-   0x02096dcb: "I see." should be agreement, such as "Yeah, I am."
+**Wording approved by the user and applied 2026-12-18** (48 more rows; pre-edit copy
+`translated_script.pre_wording_20261218.tsv`):
+- 21 rows that start one byte early (0x020c47ca-0x020c50dd) had a wrong or missing weekday,
+  or "month" for "week". Each now copies the row one byte later.
+- "Mr. Seiji" -> "Seiji-san"; Narita is "Mr." everywhere (from a reviewer's memory of the
+  manga, not seen in game); "the Dept. Store" / "the Discount Shop" in dialogue, emails,
+  memos and the Schedule; "Photographer's assistant" in Schedule rows 0x02083820 and
+  0x02083848; "Yeah, I am." in 0x02096dcb.
+
+**Still open:**
+1. The same job is "Studio Assistant" on its button and in its name row (0x02082924), but
+   "Photographer's assistant" on the Schedule.
+2. 0x0208f89f says "Mr. Narita, did the styling for me the other day." The Japanese tells
+   Narita that "this girl" (the player) did it.
 
 ## Next
 Play a job interview to the end (hired / not hired lines, unseen so far; route in
