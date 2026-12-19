@@ -258,7 +258,7 @@ tilemap assembly.
 | ~~title.R00~~ | ~~DONE~~ — 7 buttons in 768t ANCG, standard 96t layout |
 | option.R00 | Non-ANCG format (custom encoding) |
 | st3.R00 profiles | 18 profile BG tilesets (288t/292t) assembled via tilemap (sysmenu in chunk 7 is DONE) |
-| schedule.R00 moods | Vertical katakana mood labels (Happy/Normal/Bad, 2x5 tiles) |
+| schedule.R00 moods | Do not exist (checked 2026-12-18): chunk 4 tiles 72-151 are the digits, L/R and arrow buttons, misread when sliced 2x5 |
 | market.R00 extras | Money/Month labels in 740t BG tileset, needs tilemap |
 
 ## Testing checklist

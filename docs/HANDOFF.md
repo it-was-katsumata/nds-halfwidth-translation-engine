@@ -112,9 +112,28 @@ the same labels.
 - The test save is now in the main room, Sun 3rd 6 PM, with the Live House job. The save from before
   is next to it as `YNAJA4 00 patched test.before_hired_20261218.SaveRAM`.
 
+## Skill ratings, rejection lines, meter label (2026-12-18)
+- **Skill ratings** on the status screen: op `skill_ratings` (`src/skill_ratings.py`), st3.R00
+  chunk 2, tiles 1360-1539, ten levels: Hopeless, Not Great, Iffy, Average, Not Bad, Pretty
+  Good, Nice!, Amazing!, Perfect!, Unreal!. Critic PASS. Their frames are at `0x020E9B4E` + 28 per
+  level (tile at +0, +8, +16): change those in RAM before opening the screen to see any level.
+  The test save only has Hopeless and Pretty Good.
+- **Failing an interview** seen in game (Salon Staff, Hair & Makeup trial left to time out):
+  "Hmm... sorry, but you didn't pass. Study more and come back." / "Oh, I see... That's too
+  bad..." / "The interview is over." The other bosses' lines were read in the script only.
+- **Completion meter** of Hair & Makeup: 完成度 -> "Finish", op `meter_label`
+  (`src/meter_label.py`), mg4.R00 chunk 2 tile 898.
+- **Schedule mood stamps do not exist.** The old note came from digits and arrow buttons
+  sliced at the wrong size; the three rows are gone from `schedule_embedded_labels.tsv`.
+- Test save: Tue 5th 9 AM, one hour before the Salon Staff interview (Beauty Salon, then Kill
+  Time 1 hour). Earlier ones are kept next to it: `.live_house_20261218`, `.before_hired_20261218`.
+- Still unexplained: the noise line and scrambled lower body of the character on the status
+  screen. They were there before these changes and are put down to the edited test save; a
+  save played from a new game would settle it.
+
 ## Next
-The lines for failing an interview, then the Japanese mood stamps on the Schedule and the skill
-ratings on the status screen.
+No Japanese is known to be left on the screens visited so far. Not seen in game yet: memo hints,
+the Sevens card game text, the other jobs' work trials.
 
 ## Open items
 1. **Job ad cards: done 2026-12-17.** Text in `translation_data/job_card_labels.tsv`,
@@ -131,8 +150,7 @@ ratings on the status screen.
    in-game emblem.
 3. Not checked in game: memo hints (not reachable on the test save yet).
 4. Stretch: the AKINDO listing line "...for 700 for 1 hours!" and the AKINDO
-   card's wrap (fixed). Deferred: Schedule mood stamps
-   (ハッピー/ノーマル/ワルイ), status-screen ratings (なかなか/だめだめ).
+   card's wrap (fixed).
 5. `.claude/skills/translate-button/SKILL.md` still names the old patcher path
    and the `_v4` ROM (not changed: `.claude/` is never staged).
 

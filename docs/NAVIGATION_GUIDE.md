@@ -394,8 +394,7 @@ want for hover-info — just inspect the top-screen card and move on).
   tapped row AND activates in one tap" — but the snap targets the
   nearest button. Inter-row gaps (e.g. y=120-130) sometimes activate
   the row BELOW. Use **D-pad Up/Down + A** for reliability.
-- Top screen: character profile + `だめだめ` stats panel (still JP —
-  flagged as low-priority deferred item).
+- Top screen: character profile + ratings panel (in English since 2026-12-18).
 - Verified clean 2026-05-24: Save / Options / Quit Game / Back labels
   all English.
 

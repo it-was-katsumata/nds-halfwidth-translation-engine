@@ -7166,6 +7166,8 @@ PATCH_OP_FILES = {
     "scene_a_buttons": [c[0] for c in SCENE_A_BUTTONS],
     "schedule_tall": ["bmp/job.R00"],
     "shift_screen": ["bmp/job.R00"],
+    "skill_ratings": ["bmp/st3.R00"],
+    "meter_label": ["bmp/mg4.R00"],
     "map_ui_buttons": ["bmp/map.R00"],
     "yesno_dialog": ["bmp/st3.R00"],
     "char_confirm": ["bmp/st3.R00"],
@@ -7313,6 +7315,34 @@ def patch_shift_screen(rom, arm9, orig_rom):
         replace[ci] = compress_with_header(new)
     new = rebuild_r00(rom, arm9, fname, JOB_TABLE, entries, cur, replace)
     print(f"  shift screen: {len(cur):,} -> {len(new):,} bytes")
+
+
+def patch_meter_label(rom, arm9, orig_rom):
+    """The completion meter's label in Hair & Makeup (see meter_label.py)."""
+    from meter_label import draw_label
+    fname, table, ci = "bmp/mg4.R00", 0x020EB244, 2
+    cur = bytes(rom.getFileByName(fname))
+    entries = [read_chunk_entry(arm9, table, i) for i in range(110)]
+    o, s = entries[ci]
+    dec, _ = decode_lzss_blob(cur[o:o + s])
+    new = draw_label(dec)
+    assert len(new) == len(dec)
+    new = rebuild_r00(rom, arm9, fname, table, entries, cur, {ci: compress_with_header(new)})
+    print(f"  meter label: {len(cur):,} -> {len(new):,} bytes")
+
+
+def patch_skill_ratings(rom, arm9, orig_rom):
+    """The ten skill ratings on the status screen (see skill_ratings.py)."""
+    from skill_ratings import draw_ratings
+    fname, ci = "bmp/st3.R00", 2
+    cur = bytes(rom.getFileByName(fname))
+    entries = [read_chunk_entry(arm9, ST3_TABLE, i) for i in range(ST3_ENTRIES)]
+    o, s = entries[ci]
+    dec, _ = decode_lzss_blob(cur[o:o + s])
+    new = draw_ratings(dec)
+    assert len(new) == len(dec)
+    new = rebuild_r00(rom, arm9, fname, ST3_TABLE, entries, cur, {ci: compress_with_header(new)})
+    print(f"  skill ratings: {len(cur):,} -> {len(new):,} bytes")
 
 
 # Fixed-width labels inside ARM9 messages (same byte count, so they are edited
@@ -7595,6 +7625,14 @@ def main() -> int:
     if "schedule_tall" not in skip:
         print("\nPatching schedule tall buttons (Back/Quit/OK)...")
         patch_schedule_tall_buttons(rom, arm9, orig_rom)
+
+    if "meter_label" not in skip:
+        print("\nPatching mg4.R00 (completion meter label)...")
+        patch_meter_label(rom, arm9, orig_rom)
+
+    if "skill_ratings" not in skip:
+        print("\nPatching st3.R00 (skill ratings)...")
+        patch_skill_ratings(rom, arm9, orig_rom)
 
     if "shift_screen" not in skip:
         print("\nPatching job.R00 (work shift screen)...")
