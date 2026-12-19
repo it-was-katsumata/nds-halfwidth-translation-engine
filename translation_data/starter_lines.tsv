@@ -679,8 +679,8 @@ ram_va	group	english
 0x0208b714	value	Come to think of it, did you know?
 0x0208b780	value	Say hi if you see him, okay?
 0x0208b901	value	Placing #[VAL] sure feels good.
-0x0208b924	value	I placed [VAL], but it was fun!
-0x0208b926	value	Only [VAL] place, but it was fun.
+0x0208b924	value	I came in #[VAL], but it was fun!
+0x0208b926	value	Only #[VAL], but it was fun.
 0x0208bc0b	value	Ah! It's time for my [NAME]interview.
 0x0208bc37	value	Ah! It's time for my [NAME]shift.
 0x0208bee6	value	[NAME], could you write a pop display card for the CDs up front?

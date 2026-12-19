@@ -202,6 +202,18 @@ PRICE_YEN_ORIG_WORD     = 0xE5C84000     # strb r4, [r8]
 PRICE_YEN_RETURN        = 0x020356E8
 PRICE_YEN_HOOK_ADDR     = 0x023C15A0     # between Hook 8's code and its data
 PRICE_YEN_TEXT          = b" yen"
+# Hook 10: date on the profile page (System, then L/R), "1st month  Fri 1st" like the
+# date box. FUN_02053108 fills the page once: obj 56 = month digit, 57/58 = day digits
+# (frames 58 + digit), 59 = weekday (frame 51 + Mon..Sun). Its `strh r1, [r0, #0x74]`
+# at 0x02053178 (the weekday frame) becomes `B hook10`, which does that store, turns the
+# RAM records of frames 58 and 59 into a 64x32 month and a 32x16 day piece (art that
+# step 7 appends to the sheet), hides obj 57 (y = 0) and centres the three pieces.
+PROFILE_DATE_SITE       = 0x02053178
+PROFILE_DATE_ORIG_WORD  = 0xE1C017B4     # strh r1, [r0, #0x74]
+PROFILE_DATE_RETURN     = 0x0205317C
+PROFILE_DATE_HOOK_ADDR  = 0x023C4C00     # after Hook 8's buffer
+PROFILE_DATE_DATA       = 0x023C4E00     # 64 bytes, filled by step 7 (bg_labels.py)
+PROFILE_DATE_MAGIC      = b"PROFDATE"
 OBJ_VRAM_MAIN           = 0x06400000     # the box is on the top screen: main engine when
 OBJ_VRAM_SUB            = 0x06600000     # POWCNT1 bit 15 (LCD swap) is set, else sub (Jobs)
 # Everything in boot_hook.bin is copied to 0x023C0000 by the autoload entry,
@@ -820,6 +832,87 @@ def assemble_price_yen_hook() -> bytes:
     return bytes(encoded)
 
 
+# Hook 10 data block: +0 magic, +8 u16 month tile, +10 u16 day tile, +12 u16 centre x,
+# +14 u8 gap month->weekday, +15 u8 gap weekday->day, +16 u8 month widths[4],
+# +20 u8 weekday widths[8] (Mon = 0), +28 u8 day widths[32] (by day).
+# Ink starts at column 3 of each sprite; an object's x is the middle of its sprite.
+# The caller reloads r0-r3, ip and lr after the site and pops r4.
+PROFILE_DATE_TEMPLATE = """
+    strh    r1, [r0, #0x74]
+    push    {{r5, r6, r7, r8}}
+    sub     r1, r1, #0x33
+    ldr     r0, =0x{date:08x}
+    ldrsb   r2, [r0, #0xfe]
+    ldrsb   r3, [r0, #0xff]
+    add     r3, r3, #1
+    ldr     r8, =0x{data:08x}
+    ldr     r5, =0x{frame58:08x}
+    ldrh    r4, [r8, #8]
+    add     r4, r4, r2, lsl #5
+    strh    r4, [r5, #4]
+    mov     r6, #0x4000
+    strh    r6, [r5, #8]
+    mov     r7, #0xc000
+    strh    r7, [r5, #10]
+    ldrh    r4, [r8, #10]
+    sub     r7, r3, #1
+    add     r4, r4, r7, lsl #3
+    strh    r4, [r5, #20]
+    strh    r6, [r5, #24]
+    mov     r7, #0x8000
+    strh    r7, [r5, #26]
+    add     r4, r8, #16
+    ldrb    r4, [r4, r2]
+    add     r5, r8, #20
+    ldrb    r5, [r5, r1]
+    add     r6, r8, #28
+    ldrb    r6, [r6, r3]
+    ldrb    r7, [r8, #14]
+    ldrb    r0, [r8, #15]
+    add     r2, r4, r5
+    add     r2, r2, r6
+    add     r2, r2, r7
+    add     r2, r2, r0
+    ldrh    r3, [r8, #12]
+    sub     r2, r3, r2, lsr #1
+    ldr     r1, =0x{obj56:08x}
+    add     r3, r2, #29
+    lsl     r3, r3, #4
+    strh    r3, [r1, #0xe]
+    mov     r3, #58
+    strh    r3, [r1, #8]
+    add     r1, r1, #0x84
+    mov     r3, #0
+    strh    r3, [r1, #0x10]
+    add     r2, r2, r4
+    add     r2, r2, r7
+    add     r3, r2, #13
+    lsl     r3, r3, #4
+    add     ip, r1, #0x108
+    strh    r3, [ip, #0xe]
+    add     r2, r2, r5
+    add     r2, r2, r0
+    add     r3, r2, #13
+    lsl     r3, r3, #4
+    add     ip, r1, #0x84
+    strh    r3, [ip, #0xe]
+    mov     r3, #59
+    strh    r3, [ip, #8]
+    pop     {{r5, r6, r7, r8}}
+    b       0x{ret:08x}
+.ltorg
+"""
+
+
+def assemble_profile_date_hook() -> bytes:
+    """Assemble Hook 10 at PROFILE_DATE_HOOK_ADDR (code only; the data block is separate)."""
+    k = ks.Ks(ks.KS_ARCH_ARM, ks.KS_MODE_ARM)
+    encoded, _ = k.asm(PROFILE_DATE_TEMPLATE.format(
+        date=DATE_BOX_DATE, data=PROFILE_DATE_DATA, frame58=SCHED_FRAMES + 58 * 16,
+        obj56=SCHED_OBJS + 56 * 0x84, ret=PROFILE_DATE_RETURN), addr=PROFILE_DATE_HOOK_ADDR)
+    return bytes(encoded)
+
+
 def arm_bl(src: int, dst: int) -> int:
     """Encode an ARM-mode `BL dst` placed at address src."""
     return 0x0B000000 | arm_branch(src, dst)
@@ -943,6 +1036,18 @@ def main() -> int:
     blob8 += DATE_BOX_MAGIC + b"\x00" * (DATE_BOX_DATA_SIZE - len(DATE_BOX_MAGIC))
     blob7 += blob8
 
+    # Hook 10 (profile date) and its data block, past Hook 8's buffer.
+    blob10 = assemble_profile_date_hook()
+    print(f"Hook 10 (ProfileDate):  {len(blob10) // 4} words -> {len(blob10)} bytes "
+          f"(RAM 0x{PROFILE_DATE_HOOK_ADDR:08x}..0x{PROFILE_DATE_HOOK_ADDR+len(blob10):08x}), "
+          f"data 0x{PROFILE_DATE_DATA:08x}")
+    if PROFILE_DATE_HOOK_ADDR + len(blob10) > PROFILE_DATE_DATA:
+        print(f"ERROR: hook 10 runs into its data block at 0x{PROFILE_DATE_DATA:08x}")
+        return 1
+    blob7 += b"\x00" * (PROFILE_DATE_HOOK_ADDR - (DATE_BOX_DATA + DATE_BOX_DATA_SIZE))
+    blob7 += blob10.ljust(PROFILE_DATE_DATA - PROFILE_DATE_HOOK_ADDR, b"\x00")
+    blob7 += PROFILE_DATE_MAGIC.ljust(64, b"\x00")
+
     blob = blob1 + blob5 + blob6 + blob7
     if HOOK_ADDR + len(blob) > HOOK_BLOB_LIMIT:
         print(f"ERROR: hook blob ends at 0x{HOOK_ADDR+len(blob):08x}, "
@@ -1019,6 +1124,12 @@ def main() -> int:
     out_py_replace = OUT_REPLACE_BIN.parent / "price_yen_replacement.bin"
     out_py_replace.write_bytes(struct.pack("<I", b_instr_py))
     print(f"Wrote {out_py_replace}: B 0x{PRICE_YEN_HOOK_ADDR:08x} (encoded 0x{b_instr_py:08x})")
+
+    # Replacement for the profile page's weekday store at 0x02053178 (Hook 10):
+    b_instr_pd = arm_branch(PROFILE_DATE_SITE, PROFILE_DATE_HOOK_ADDR)
+    out_pd_replace = OUT_REPLACE_BIN.parent / "profile_date_replacement.bin"
+    out_pd_replace.write_bytes(struct.pack("<I", b_instr_pd))
+    print(f"Wrote {out_pd_replace}: B 0x{PROFILE_DATE_HOOK_ADDR:08x} (encoded 0x{b_instr_pd:08x})")
     return 0
 
 

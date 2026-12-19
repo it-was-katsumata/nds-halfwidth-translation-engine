@@ -187,10 +187,29 @@ them in (`--blank` skips them) and marks inserted values in the Japanese as `[NA
 starter build and the sample build both pass all 48 checks.
 
 ## Next
-No Japanese is known to be left on the screens visited so far. Not seen in game yet: the Sevens
+See the artwork queue under Open items for the Japanese known to be left. Not seen in game yet: the Sevens
 card game text, the other jobs' work trials.
 
 ## Open items
+0. **Artwork sweep: done 2026-12-19.** Found by listing every R00 chunk that is still
+   identical to the Japanese ROM; the notes had called these files done.
+   - Profile page date, "1st month  Fri 1st" like the date box (user's request): Hook 10 at
+     0x023C4C00. FUN_02053108 sets obj 56-59 once when the page opens; the hook rewrites the
+     RAM records of frames 58 and 59, hides obj 57 and centres the line under the Nickname
+     field. Art: `draw_date_sprites`, 344 tiles appended to st3.R00 chunk 2 (1562 -> 1906;
+     the names start at OBJ tile 1970). Tested offline for all 651 dates and in game on three.
+   - Seen in game: the question header, Sevens emblem (4th), profile page labels, title tagline (the recognized English
+     name, the user's choice) (`bg_labels.py`); the
+     Album bubble (`word_cards.py`) and the Album's PAGE label (`patch_album`).
+   - Not seen in game: the 54 Proofreading word cards (`word_cards.py`) and the mg1
+     instruction banners. The banners had been drawn since June, but the `mg1` op rebuilt
+     the file from the original ROM and dropped them. Step 7 now fails when a later step
+     undoes an earlier one (`DISCARDED` in `rebuild_r00`).
+   - The st0 answer buttons have their full border again (step 7 used to fill the middle
+     with cream). `qa_button_render.py` fails them: it takes indices 6-12 for the pill body,
+     which on these buttons are border and letter edges. Checked pixel by pixel instead.
+   - To open Album and Sound without playing through: in a throwaway copy of the ROM, change
+     the `cmp rN, #2` at 0x0202EB20, 0x0202EE38 and 0x0202F114 to `cmp rN, #0xFF`.
 1. **Job ad cards: done 2026-12-17.** Text in `translation_data/job_card_labels.tsv`,
    op `job_cards` in step 7. Wording reviewed by a second agent and accepted by the
    user; six cards seen in game. 高坂 = Kosaka is the least certain name reading.
@@ -394,7 +413,7 @@ Disassembly: capstone is not in the venv; a scratch copy was used (pip --target)
   17:00."), the Schedule entry, "Ah! It's time for my Live House Management
   interview." and the start of the interview. Route in `docs/SCREEN_RECIPES.md`.
   The mini game was not played, so hired / not hired lines are unchecked.
-- The verifier now runs 48 checks.
+- The verifier now runs 51 checks.
 - Keystone pitfall: it encodes a conditional call to a label defined later
   (`bleq label`) as a branch to itself, without an error. Branch around a plain
   `bl` instead, and run `src/test_text_hooks.py`.

@@ -1,6 +1,6 @@
 # NTR-YNAJ-JPN — translation research & patch pipeline
 
-Vibe coded research project for translating *NTR-YNAJ-JPN* (Nintendo DS, 2007) from Japanese to English.
+Vibe coded research project for translating *Nana: Live Staff Mass Recruiting! Beginners Welcome* (Nintendo DS, 2007, game code NTR-YNAJ-JPN) from Japanese to English.
 
 ## Disclaimer
 
@@ -30,7 +30,7 @@ English text is rendered using the game's built-in halfwidth font (Group A,
 pages 0x90/0x91) — no VWF injection or font modification is needed.
 
 The patch uses a **"JP control flow, EN text bank"** architecture. The
-original Japanese bytecode handles all control flow unchanged, and nine small
+original Japanese bytecode handles all control flow unchanged, and ten small
 ARM9 hooks change what is drawn:
 
 | Hooks | What they do |
@@ -39,6 +39,7 @@ ARM9 hooks change what is drawn:
 | 5-6 | Print the player's name in half-width letters, in text and in the speaker tag |
 | 7-8 | Draw the dates as "Fri 1st" (Schedule tab) and "1st month  Fri 1st" (top-screen box) |
 | 9 | Writes " yen" after item prices |
+| 10 | Draws the date on the profile page as "1st month  Fri 1st" |
 
 Category B pointer patches cover compositor-rendered text (schedule grid,
 calendar events, job data, shift status line).
@@ -229,10 +230,11 @@ half-width into a scratch buffer (`0x023C1000`) and passes that; any other
 name goes through unchanged. Test offline with
 `python src/test_name_tag_hook.py`.
 
-**Hooks 7-9: dates and prices.** Hook 7 (`0x023C1100`) draws the Schedule tab
+**Hooks 7-10: dates and prices.** Hook 7 (`0x023C1100`) draws the Schedule tab
 and Hook 8 (`0x023C1300`) the first line of the top-screen date box; step 7
 fills in their artwork. Hook 9 (`0x023C15A0`) writes " yen" in the item price
-bubble. Details are in [docs/ram_map.md](docs/ram_map.md).
+bubble. Hook 10 (`0x023C4C00`) places the profile page's date; test it offline with
+`python src/test_profile_date_hook.py`. Details are in [docs/ram_map.md](docs/ram_map.md).
 
 ### Step 6: Patch ROM
 
@@ -368,14 +370,13 @@ English artwork and 1,354 of the 6,037 text lines; the rest is up to you.
 - **Text:** the data files cover every line the game can ask for, as far as a
   walk through all stored pointers and dialogue scripts can tell (step 4b). Text
   that the game assembles in some other way would not show up there.
-- **Artwork:** every button and label seen during testing is English. The main
-  paths were played, not every branch. Not seen in game yet: the Sevens card
-  game's latest text fixes and most jobs' work trials.
+- **Artwork:** all the Japanese found so far is translated, apart from the list below. The
+  main paths were played, not every branch. Not seen in game yet: most jobs' work trials,
+  including the Proofreading word cards.
 
 Left Japanese by choice:
 
-- the Sevens ranking emblems (1位–4位), the interview round headers (第N回) and
-  the faint 第N問 on three minigame title cards
+- the interview round headers (第N回) and the faint 第N問 on three minigame title cards
 - the title cards of shop items (the buttons below them are English)
 - the copyright line and the kana keyboards
 

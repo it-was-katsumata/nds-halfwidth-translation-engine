@@ -106,8 +106,12 @@ def main() -> int:
             d1 = 0x023C1608 - HOOK_RAM_ADDR
             if len(rom_hook) >= d1 + 12600:
                 rom_hook[d1:d1 + 12600] = hook_bytes_padded[d1:d1 + 12600]
+            # ...and Hook 10's data block after its magic (0x023C4E08..+0x38).
+            d2 = 0x023C4E08 - HOOK_RAM_ADDR
+            if len(rom_hook) >= d2 + 56:
+                rom_hook[d2:d2 + 56] = hook_bytes_padded[d2:d2 + 56]
             chk(f"Hook init-data in ARM9 matches boot_hook.bin ({len(hook_bytes_padded)} bytes, "
-                f"Hook 7 data fields excepted)", bytes(rom_hook) == hook_bytes_padded)
+                f"data blocks filled by step 7 excepted)", bytes(rom_hook) == hook_bytes_padded)
         else:
             chk(f"Hook init-data fits in ARM9", False,
                 f"need {len(hook_bytes_padded)}b at +0x{hook_init_off:x}, "
@@ -378,6 +382,26 @@ def main() -> int:
                        (0x0203570C, 0xE1A00000), (0x02035720, 0xE1A00000)):
         got = struct.unpack_from("<I", arm9, addr - ARM9_RAM_BASE)[0]
         chk(f"Price routine word 0x{addr:08x} = 0x{word:08x}", got == word, f"got 0x{got:08x}")
+
+    # 5h2. Profile page date: branch to hook 10, hook bytes, data filled by step 7.
+    PD_SITE, PD_HOOK, PD_DATA = 0x02053178, 0x023C4C00, 0x023C4E00
+    pd_word = struct.unpack_from("<I", arm9, PD_SITE - ARM9_RAM_BASE)[0]
+    expected_pd = 0xEA000000 | (((PD_HOOK - (PD_SITE + 8)) >> 2) & 0x00FFFFFF)
+    chk(f"Profile date 0x{PD_SITE:08x} = B 0x{PD_HOOK:08x}",
+        pd_word == expected_pd, f"got 0x{pd_word:08x}, expected 0x{expected_pd:08x}")
+    try:
+        from build_boot_hook import assemble_profile_date_hook
+        hook10 = assemble_profile_date_hook()
+    except ImportError as e:   # keystone missing
+        chk("Hook 10 bytes present in ROM hook blob", False, f"cannot assemble: {e}")
+    else:
+        h10 = hook_init_off + PD_HOOK - HOOK_RAM_ADDR
+        chk(f"Hook 10 bytes present at 0x{PD_HOOK:08x} ({len(hook10)} bytes)",
+            e_size >= PD_DATA + 64 - HOOK_RAM_ADDR and bytes(arm9[h10:h10 + len(hook10)]) == hook10)
+        data = bytes(arm9[hook_init_off + PD_DATA - HOOK_RAM_ADDR:][:64])
+        chk("Hook 10 data filled by step 7 (magic, tiles, centre, gaps, widths)",
+            data[:8] == b"PROFDATE" and all(struct.unpack_from("<3H", data, 8)) and all(data[14:16])
+            and all(data[16:19]) and all(data[20:27]) and all(data[29:60]), f"data {data[:32].hex()}...")
 
     # 5i. Heap guard: the game's heap must end where the text bank starts.
     hg_word = struct.unpack_from("<I", arm9, 0x0201C0A4 - ARM9_RAM_BASE)[0]

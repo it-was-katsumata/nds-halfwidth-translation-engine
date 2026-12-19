@@ -77,6 +77,7 @@ NT_REPLACE_BIN  = ROOT / "translation_data" / "name_tag_replacement.bin"
 ST_REPLACE_BIN  = ROOT / "translation_data" / "sched_tab_replacement.bin"
 DB_REPLACE_BIN  = ROOT / "translation_data" / "date_box_replacement.bin"
 PY_REPLACE_BIN  = ROOT / "translation_data" / "price_yen_replacement.bin"
+PD_REPLACE_BIN  = ROOT / "translation_data" / "profile_date_replacement.bin"
 PATCHED_ROM     = ROOT / "roms" / "YNAJA4_00_patched.nds"
 
 # ARM9 layout — original
@@ -132,6 +133,11 @@ SCHED_TAB_HOOK_ADDR     = 0x023C1100     # must match build_boot_hook.py
 DATE_BOX_SITE           = 0x02034414
 DATE_BOX_ORIG_WORD      = 0xE18010B2     # `strh r1, [r0, r2]`
 DATE_BOX_HOOK_ADDR      = 0x023C1300     # must match build_boot_hook.py
+# Profile page date: the weekday frame store at 0x02053178 becomes `B` to
+# Hook 10 (own-number "1st month  Fri 1st").
+PROFILE_DATE_SITE       = 0x02053178
+PROFILE_DATE_ORIG_WORD  = 0xE1C017B4     # `strh r1, [r0, #0x74]`
+PROFILE_DATE_HOOK_ADDR  = 0x023C4C00     # must match build_boot_hook.py
 # Item price in the shop / flea-market bubble: "１０００円" -> "1000 yen".
 # The price routine (0x02035600) copies 2-byte digits from the table at
 # 0x0207CA98 (full-width ０-９, then 円); English text has no full-width digits
@@ -232,8 +238,12 @@ def main() -> int:
         print(f"ERROR: {args.hook_bin} was not assembled for these script_en.bin / "
               f"script_msg_remap.bin files - rerun build_boot_hook.py")
         return 1
-    # Hook 5 is the last stub in the blob; an older boot_hook.bin stops
-    # before it and the planted branch would jump into zeros.
+    # An older boot_hook.bin stops before the later hooks and the planted
+    # branches would jump into zeros.
+    if HOOK_DEST_RAM + len(hook_blob) <= PROFILE_DATE_HOOK_ADDR:
+        print(f"ERROR: {args.hook_bin} ends at 0x{HOOK_DEST_RAM+len(hook_blob):08x}, "
+              f"before Hook 10 at 0x{PROFILE_DATE_HOOK_ADDR:08x} - rerun build_boot_hook.py")
+        return 1
     if HOOK_DEST_RAM + len(hook_blob) <= PRICE_YEN_HOOK_ADDR:
         print(f"ERROR: {args.hook_bin} ends at 0x{HOOK_DEST_RAM+len(hook_blob):08x}, "
               f"before Hook 9 at 0x{PRICE_YEN_HOOK_ADDR:08x} - rerun build_boot_hook.py")
@@ -472,6 +482,23 @@ def main() -> int:
         struct.pack_into("<I", arm9, off, new)
     print(f"  [5h] Item price: B 0x{PRICE_YEN_HOOK_ADDR:08x} at 0x{PRICE_YEN_SITE:08x}, "
           f"half-width digit table, {len(PRICE_WORD_EDITS)} word edits")
+
+    # ── 5h2. Patch the profile page date (0x02053178) with B to hook 10 ──
+    pd_off = PROFILE_DATE_SITE - ARM9_RAM_BASE
+    cur_pd = struct.unpack_from("<I", arm9, pd_off)[0]
+    if cur_pd != PROFILE_DATE_ORIG_WORD:
+        print(f"ERROR: profile date site 0x{PROFILE_DATE_SITE:08x} = 0x{cur_pd:08x}, "
+              f"expected 0x{PROFILE_DATE_ORIG_WORD:08x}")
+        return 1
+    b_pd = 0xEA000000 | (((PROFILE_DATE_HOOK_ADDR - (PROFILE_DATE_SITE + 8)) >> 2) & 0x00FFFFFF)
+    built_pd = struct.unpack("<I", PD_REPLACE_BIN.read_bytes()[:4])[0]
+    if built_pd != b_pd:
+        print(f"ERROR: {PD_REPLACE_BIN} holds 0x{built_pd:08x}, expected 0x{b_pd:08x} "
+              f"- PROFILE_DATE_HOOK_ADDR differs from build_boot_hook.py")
+        return 1
+    struct.pack_into("<I", arm9, pd_off, b_pd)
+    print(f"  [5h2] Profile date (ARM9+0x{pd_off:x}) "
+          f"0x{cur_pd:08x} -> 0x{b_pd:08x}  (B 0x{PROFILE_DATE_HOOK_ADDR:08x})")
 
     # ── 5i. Heap guard: end the game's heap at the text bank ──
     hg_off = HEAP_END_SITE - ARM9_RAM_BASE

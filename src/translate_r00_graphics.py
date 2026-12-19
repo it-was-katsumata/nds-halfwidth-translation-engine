@@ -57,6 +57,10 @@ def write_chunk_entry(arm9, table_addr, idx, offset, size):
     struct.pack_into("<I", arm9, off + 4, size)
 
 
+# (file, chunk) whose earlier patch a later step put back to its source art
+DISCARDED = []
+
+
 def rebuild_r00(rom, arm9, fname, table_addr, entries, src, replace):
     """Repack an R00 file and rewrite its ARM9 chunk table.
 
@@ -65,6 +69,11 @@ def rebuild_r00(rom, arm9, fname, table_addr, entries, src, replace):
     aligned, and every table entry is rewritten with the new offset/size.
     Returns the new file bytes.
     """
+    cur = rom.getFileByName(fname)
+    for i, (o, s) in enumerate(entries):
+        c_o, c_s = read_chunk_entry(arm9, table_addr, i)
+        if i not in replace and cur[c_o:c_o + c_s] != src[o:o + s]:
+            DISCARDED.append((fname, i))
     new_data = bytearray()
     for i, (o, s) in enumerate(entries):
         while len(new_data) % 4:
@@ -1317,15 +1326,8 @@ def patch_shared_back_button(rom, arm9, orig_rom):
 # list @0x0207EB28, spec 11): t88 4x2 (32x16) @(0,0) + t96 1x2 (8x16)
 # @(32,0) = one 40x16 canvas.  The JP ページ is ink-1 strokes (+AA) inside
 # a ~2px white (15) halo on transparency; "PAGE" is drawn the same way.
-def patch_notechr_page(rom, arm9, orig_rom):
-    fname = "bmp/note_chr.R00"
-    cur = bytes(rom.getFileByName(fname))
-    entries = [read_chunk_entry(arm9, 0x0207EAC8, i) for i in range(12)]
-    c_o, c_s = entries[1]
-    ancg, _ = decode_lzss_blob(cur[c_o:c_o + c_s])
-    tile_bytes = bytearray(ancg[8:])
-    ancg_header = ancg[:8]
-
+def _draw_page_label(tile_bytes, first):
+    """ページ -> PAGE: a 32x16 and an 8x16 sprite from tile `first` on."""
     W, H = 40, 16
     text = "PAGE"
     f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, 12)
@@ -1345,7 +1347,7 @@ def patch_notechr_page(rom, arm9, orig_rom):
                 cv[y][x] = 1
             elif himg.getpixel((x, y)) < 128:
                 cv[y][x] = 15
-    for t0, tw_t, th_t, dx, dy in [(88, 4, 2, 0, 0), (96, 1, 2, 32, 0)]:
+    for t0, tw_t, th_t, dx, dy in [(first, 4, 2, 0, 0), (first + 8, 1, 2, 32, 0)]:
         for i in range(tw_t * th_t):
             ti = t0 + i
             tcx, tcy = i % tw_t, i // tw_t
@@ -1354,6 +1356,18 @@ def patch_notechr_page(rom, arm9, orig_rom):
                     lo = cv[dy + tcy * 8 + y][dx + tcx * 8 + x] & 0xF
                     hi = cv[dy + tcy * 8 + y][dx + tcx * 8 + x + 1] & 0xF
                     tile_bytes[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+
+
+def patch_notechr_page(rom, arm9, orig_rom):
+    fname = "bmp/note_chr.R00"
+    cur = bytes(rom.getFileByName(fname))
+    entries = [read_chunk_entry(arm9, 0x0207EAC8, i) for i in range(12)]
+    c_o, c_s = entries[1]
+    ancg, _ = decode_lzss_blob(cur[c_o:c_o + c_s])
+    tile_bytes = bytearray(ancg[8:])
+    ancg_header = ancg[:8]
+
+    _draw_page_label(tile_bytes, 88)
 
     new_ancg = ancg_header + bytes(tile_bytes)
     compressed = compress_with_header(new_ancg)
@@ -1664,6 +1678,81 @@ def patch_mg_guides(rom, arm9, orig_rom):
     new = rebuild_r00(rom, arm9, fname, SNBG_TABLE, entries, cur,
                       {ci: compress_with_header(b) for ci, b in blobs.items()})
     print(f"  {len(blobs)} minigame pages: {len(cur):,} -> {len(new):,} bytes")
+
+
+def patch_word_cards(rom, arm9, orig_rom):
+    """The word cards of the Proofreading minigame (see word_cards.py)."""
+    from word_cards import FIRST_CHUNK, draw_word, load_words
+    fname = "bmp/mg3.R00"
+    cur = bytes(rom.getFileByName(fname))
+    entries = [read_chunk_entry(arm9, MG3_TABLE, i) for i in range(251)]
+
+    def chunk(i):
+        o, s = entries[i]
+        return decode_lzss_blob(cur[o:o + s])[0]
+
+    new = {}
+    for n, text in load_words().items():
+        i = FIRST_CHUNK + 2 * n
+        new[i] = compress_with_header(draw_word(chunk(i), chunk(i - 1), text))
+    data = rebuild_r00(rom, arm9, fname, MG3_TABLE, entries, cur, new)
+    print(f"  {len(new)} word cards: {len(cur):,} -> {len(data):,} bytes")
+
+
+def patch_album_bubble(rom, arm9, orig_rom):
+    """The speech bubble on the Album screen (see word_cards.py)."""
+    from word_cards import ALBUM_CHUNK, draw_album_bubble
+    fname = "bmp/sn_bg.R00"
+    cur = bytes(rom.getFileByName(fname))
+    entries = [read_chunk_entry(arm9, SNBG_TABLE, i) for i in range(SNBG_ENTRIES)]
+    o, s = entries[ALBUM_CHUNK]
+    new = compress_with_header(draw_album_bubble(decode_lzss_blob(cur[o:o + s])[0]))
+    data = rebuild_r00(rom, arm9, fname, SNBG_TABLE, entries, cur, {ALBUM_CHUNK: new})
+    print(f"  album bubble: {len(cur):,} -> {len(data):,} bytes")
+
+
+def _redraw_chunks(rom, arm9, fname, table, n, redraw):
+    """Rebuild a file with redraw[chunk](decoded chunk) in place of those chunks."""
+    cur = bytes(rom.getFileByName(fname))
+    entries = [read_chunk_entry(arm9, table, i) for i in range(n)]
+    new = {}
+    for ci, draw in redraw.items():
+        o, s = entries[ci]
+        dec = decode_lzss_blob(cur[o:o + s])[0]
+        out = draw(dec)
+        new[ci] = compress_with_header(out)
+    data = rebuild_r00(rom, arm9, fname, table, entries, cur, new)
+    print(f"  {fname} chunks {sorted(new)}: {len(cur):,} -> {len(data):,} bytes")
+
+
+def patch_profile_labels(rom, arm9, orig_rom):
+    """Profile page of the System menu: field labels and date (see bg_labels.py)."""
+    from bg_labels import DATE_MAGIC, draw_date_sprites, draw_profile
+    data = []
+
+    def sheet(dec):
+        out, block = draw_date_sprites(dec)
+        data.append(block)
+        return out
+
+    _redraw_chunks(rom, arm9, "bmp/st3.R00", ST3_TABLE, ST3_ENTRIES, {0: draw_profile, 2: sheet})
+    pos = bytes(arm9).find(DATE_MAGIC)
+    if pos < 0 or bytes(arm9).find(DATE_MAGIC, pos + 1) >= 0:
+        raise RuntimeError("profile date: Hook 10 data block not found once in ARM9 "
+                           "(rerun build_boot_hook.py and build_patched_rom.py)")
+    arm9[pos:pos + len(data[0])] = data[0]
+
+
+def patch_title_tagline(rom, arm9, orig_rom):
+    from bg_labels import draw_tagline
+    _redraw_chunks(rom, arm9, "bmp/title.R00", TITLE_TABLE, 4, {0: draw_tagline})
+
+
+def patch_sevens_rank(rom, arm9, orig_rom):
+    """The player's placement at the end of Sevens: 1位 -> 1st, and so on."""
+    from bg_labels import RANKS, draw_rank
+    _redraw_chunks(rom, arm9, "bmp/mg0.R00", MG0_TABLE, 19,
+                   {ci: (lambda dec, s=s: draw_rank(dec, s)) for ci, s in RANKS.items()})
 
 
 # ── Shared 決定 OK / Confirm button across multiple R00 chunks ────────
@@ -3571,6 +3660,9 @@ def patch_album(rom, arm9, orig_rom):
         (38, 76), (11, 29))
     print(f"  album chunk 0: Back at tile 314 (8+4+1 sprite, shared style)")
 
+    _draw_page_label(tile_bytes, 208)
+    print("  album chunk 0: PAGE at tile 208")
+
     cur_data[c_o + 8:c_o + c_s] = tile_bytes
     rom.setFileByName("bmp/album.R00", bytes(cur_data))
 
@@ -4730,16 +4822,12 @@ def patch_st0(rom, arm9, orig_rom):
     frame_template = bytearray(all_labels[9])
     frame_pixels = st0_tiles_to_pixels(frame_template[8:])
 
-    # Clear non-frame tiles to white
-    for t in range(96):
-        if not frame_mask[t]:
-            sprite = t // 32
-            local_t = t % 32
-            tx = sprite * 64 + (local_t % 8) * 8
-            ty = (local_t // 8) * 8
-            for y in range(8):
-                for x in range(8):
-                    frame_pixels[ty + y][tx + x] = 15
+    # Clear the lettering: every row between the caps is one colour (border, shadow
+    # or cream), so carry it across from the column beside the tiles that differ.
+    cols = [t // 32 * 8 + t % 8 for t in range(96) if not frame_mask[t]]
+    x0, x1 = min(cols) * 8, (max(cols) + 1) * 8
+    for row in frame_pixels:
+        row[x0:x1] = [row[x0 - 1]] * (x1 - x0)
 
     def render_quiz_button(text):
         pixels = [row[:] for row in frame_pixels]
@@ -4786,6 +4874,13 @@ def patch_st0(rom, arm9, orig_rom):
         new_ancg = all_labels[idx - 7][:8] + tile_data
         new_chunks[idx] = compress_with_header(new_ancg)
         print(f"  st0 [{idx:2d}]: {text}")
+
+    # The header over the questions (see quiz_header.py)
+    from quiz_header import draw_header
+    o, s = entries[4]
+    dec, _ = decode_lzss_blob(bytes(orig_st0[o : o + s]))
+    new_chunks[4] = compress_with_header(draw_header(dec))
+    print("  st0 [ 4]: question header")
 
     # Rebuild st0.R00 with all chunks + update the ARM9 chunk table
     new_st0 = rebuild_r00(rom, arm9, "bmp/st0.R00", ST0_TABLE, entries,
@@ -7131,6 +7226,7 @@ PATCH_OP_FILES = {
     "st2_tabs": ["bmp/st2.R00"],
     "st2_prompts": ["bmp/st2.R00"],
     "mg3_banners": ["bmp/mg3.R00"],
+    "mg3_words": ["bmp/mg3.R00"],
     "mg1_text": ["bmp/mg1.R00"],
     "st3_sysmenu": ["bmp/st3.R00"],
     "schedule": ["bmp/schedule.R00"],
@@ -7162,6 +7258,10 @@ PATCH_OP_FILES = {
     "notechr_page": ["bmp/note_chr.R00"],
     "notechr_bios": ["bmp/note_chr.R00"],
     "mg_guides": ["bmp/sn_bg.R00"],
+    "album_bubble": ["bmp/sn_bg.R00"],
+    "profile_labels": ["bmp/st3.R00"],
+    "title_tagline": ["bmp/title.R00"],
+    "sevens_rank": ["bmp/mg0.R00"],
     "shared_ok": [c[0] for c in SHARED_OK_CHUNKS],
     "scene_a_buttons": [c[0] for c in SCENE_A_BUTTONS],
     "schedule_tall": ["bmp/job.R00"],
@@ -7459,6 +7559,10 @@ def main() -> int:
         print("\nPatching mg3.R00 (START! + instruction banners)...")
         patch_mg3_banners(rom, arm9, orig_rom)
 
+    if "mg3_words" not in skip:
+        print("\nPatching mg3.R00 (proofreading word cards)...")
+        patch_word_cards(rom, arm9, orig_rom)
+
     if "mg1_text" not in skip:
         print("\nPatching mg1.R00 (interview minigame text)...")
         patch_mg1_text(rom, arm9, orig_rom)
@@ -7572,7 +7676,8 @@ def main() -> int:
         print("\nPatching mg1.R00 (card game labels, 96t)...")
         patch_r00_with_table(rom, arm9, orig_rom, "bmp/mg1.R00",
                              0x020E0434, 606, "mg1_labels.tsv",
-                             tile_count=96, label_start=0)
+                             tile_count=96, label_start=0,
+                             use_patched="mg1_text" not in skip)
 
     if "mg1_48" not in skip:
         print("\nPatching mg1.R00 (round headers, 48t)...")
@@ -7628,6 +7733,22 @@ def main() -> int:
     if "mg_guides" not in skip:
         print("\nPatching sn_bg.R00 (minigame rules pages and title cards)...")
         patch_mg_guides(rom, arm9, orig_rom)
+
+    if "album_bubble" not in skip:
+        print("\nPatching sn_bg.R00 (Album speech bubble)...")
+        patch_album_bubble(rom, arm9, orig_rom)
+
+    if "profile_labels" not in skip:
+        print("\nPatching st3.R00 (profile page labels)...")
+        patch_profile_labels(rom, arm9, orig_rom)
+
+    if "title_tagline" not in skip:
+        print("\nPatching title.R00 (tagline under the logo)...")
+        patch_title_tagline(rom, arm9, orig_rom)
+
+    if "sevens_rank" not in skip:
+        print("\nPatching mg0.R00 (Sevens placement emblem)...")
+        patch_sevens_rank(rom, arm9, orig_rom)
 
     if "shared_ok" not in skip:
         print("\nPatching shared 決定 OK button across multiple R00s...")
@@ -7730,6 +7851,10 @@ def main() -> int:
     if unreset:
         raise RuntimeError(f"patched without a from-orig reset: {unreset}; "
                            "add the op to PATCH_OP_FILES")
+
+    if DISCARDED:
+        raise RuntimeError(f"a later step undid the art of an earlier one: {DISCARDED}; "
+                           "it must rebuild from the current file, not the original")
 
     rom.arm9 = bytes(arm9)
     rb = rom.save()

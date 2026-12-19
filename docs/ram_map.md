@@ -193,6 +193,7 @@ The runtime translation patch grows the ARM9 image, appends a third autoload ent
 | `0x023C1100` | 216 B   | (within `boot_hook.bin`)               | Hook 7 (Schedule tab "Fri 1st"), data at `0x023C1200`. |
 | `0x023C1300` | 608 B   | (within `boot_hook.bin`)               | Hook 8 (date box line 1), data at `0x023C1600` (12.6 KB), 1 KB buffer at `0x023C4800`. |
 | `0x023C15A0` | 44 B    | (within `boot_hook.bin`)               | Hook 9 (item price " yen"). |
+| `0x023C4C00` | 264 B   | (within `boot_hook.bin`)               | Hook 10 (profile page date, site `0x02053178`), data at `0x023C4E00` (64 B). |
 | `0x023D0000` | 32 KB   | (debug builds only)                    | Trace buffer, written only by `build_boot_hook.py --trace` builds; 16-byte entries `(r0_in, r0_out, r1_mode, 0)`. Magic `'TRC1'` at +0x0C. Decoder: `src/investigation/_diag_decode_trace.py`. |
 
 These addresses are defined in `src/patch_layout.py`. The game's heap used to
