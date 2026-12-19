@@ -159,7 +159,20 @@ every message reached by walking the dialogue scripts down both sides of each br
   aligned rows now (0x02077a7c, 0x02077af8, 0x02077bb8).
 - Pre-edit copy: `translated_script.pre_coverage_20261218.tsv`. Every line was checked through the
   real hooks offline. **None has been seen in game yet.**
-- Left in Japanese on purpose: the copyright line and the kana keyboards (`KEEP` in the script).
+- Left in Japanese on purpose: the copyright line, the kana keyboards and the developers' effects
+  test script (`KEEP` in the script).
+
+### The other way round: rows that are not real text (2026-12-18)
+- **Command lengths corrected.** `op11_length` had `11 00`-`11 3F` as 2 bytes (they are 4) and
+  `11 5A` as 6 (it is 2), and `15` sometimes as 10 (always 2). All 23,623 commands in the scripts
+  now match the game's own decoder (FUN_0204143C run under unicorn).
+- Of the 6,880 rows, about 840 are **junk**: they start a byte or more early, so the Japanese opens
+  with garbage, or they hold no text at all. Nearly all sit next to the row for the real line.
+- **Open: 504 real lines show the English of their junk row**, because the build gives a junk row's
+  text to the real address it overlaps. Both wordings are in `translation_data/junk_row_pairs.tsv`
+  (git-ignored). Often they only differ in wording. Do not switch blindly: 48 real rows lack the
+  player's name. Plan: pick the better English per line, put it on the real row, delete the junk
+  rows, make the real row always win.
 
 ## Next
 No Japanese is known to be left on the screens visited so far. Not seen in game yet: the Sevens

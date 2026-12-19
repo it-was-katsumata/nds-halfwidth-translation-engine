@@ -305,7 +305,7 @@ def script_op_length(region: bytes, pos: int) -> int:
         return 1
     sub = region[pos + 1] if pos + 1 < end else 0
     if op == 0x15:
-        return 2 if sub == 0x00 or 0x7A <= sub <= 0x7F else 10
+        return 2                    # waits; every sub-code moves on by 2
     return 4 if sub == 0x03 else 10 if sub == 0x00 else 2  # 0x16
 
 
@@ -381,10 +381,8 @@ def op11_length(region: bytes, pos: int) -> int:
         return 2
     sub = region[pos + 1]
 
-    if sub < 0x40:
-        return 2
-    if sub == 0x40:
-        return 4
+    if sub <= 0x40:
+        return 4                    # two operand bytes (FUN_0204143C, default case)
     if 0x41 <= sub <= 0x48:
         return 5
     if 0x49 <= sub <= 0x4D:
@@ -450,6 +448,8 @@ def op11_length(region: bytes, pos: int) -> int:
 
     if sub == 0x58:
         return 4
+    if sub == 0x5A:
+        return 2
     if 0x59 <= sub <= 0x5C:
         return 6
     if sub == 0x5D:
@@ -506,21 +506,8 @@ def cf_walk_collect(region_bytes: bytes, msg_n_by_offset: dict[int, int],
                 pos += 1
                 continue
             if b == 0x15:
-                # Sub-codes 0x00, 0x7A-0x7F are 2-byte instructions.
-                # ALL other sub-codes trigger a 10-byte conditional
-                # (same structure as 0x16 sub 0x00: 16-bit skip at [8..9]).
-                sub15 = region_bytes[pos + 1] if pos + 1 < end else 0
-                if sub15 == 0x00 or 0x7A <= sub15 <= 0x7F:
-                    instr_ranges.append((pos, 2))
-                    pos += 2
-                else:
-                    if pos + 9 < end:
-                        skip = (region_bytes[pos + 8] << 8) | region_bytes[pos + 9]
-                        false_tgt = pos + 10 + skip
-                        if 0 <= false_tgt < end and false_tgt not in visited:
-                            queue.append(false_tgt)
-                    instr_ranges.append((pos, 10))
-                    pos += 10
+                instr_ranges.append((pos, 2))
+                pos += 2
                 continue
             if b == 0x16:
                 sub = region_bytes[pos + 1] if pos + 1 < end else 0

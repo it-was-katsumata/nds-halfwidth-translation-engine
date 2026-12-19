@@ -31,6 +31,9 @@ SCRIPT_START = 0x02084380           # dialogue scripts; tables and font data lie
 KEEP = {
     0x0207798C: "copyright line",
     0x020E9168: "hiragana keyboard", 0x020E9258: "katakana keyboard",
+    # lines of the developers' effects test script
+    0x020BB909: "test", 0x020BB9B0: "test", 0x020BBE4E: "test", 0x020BBEA0: "test",
+    0x020BC01E: "test",
 }
 
 
@@ -118,7 +121,7 @@ class Audit:
                         va += 1
                     elif 0x10 <= op <= 0x16:
                         n = script_op_length(arm, p)
-                        if op in (0x15, 0x16) and n == 10:      # conditional: both sides
+                        if op == 0x16 and n == 10:              # conditional: both sides
                             todo.append(va + 10 + (arm[p + 8] << 8 | arm[p + 9]))
                         elif op == 0x16 and n == 4:             # jump
                             n += arm[p + 2] << 8 | arm[p + 3]
@@ -134,7 +137,7 @@ class Audit:
         missing = []
         for va, start in self.scripts():
             self.n_messages += 1
-            if va not in self.remap and (t := self.japanese(va)):
+            if va not in self.remap and va not in KEEP and (t := self.japanese(va)):
                 missing.append((va, f"script 0x{start:08x}", t))
         return missing
 

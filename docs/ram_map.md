@@ -152,7 +152,7 @@ The parser dispatches on `*cursor`:
 
 | Sub-code byte[1] | Length            | Notes                                                          |
 | ---------------- | ----------------- | -------------------------------------------------------------- |
-| `0x00..0x3F`     | 2                 | No switch case; default initial pbVar13 = +2                   |
+| `0x00..0x3F`     | 4                 | No switch case; the default reads two operand bytes (was listed as 2 until 2026-12-18) |
 | `0x40`           | 4                 |                                                                |
 | `0x41..0x48`     | 5                 |                                                                |
 | `0x49..0x4D`     | 4                 | break → default fallthrough +4                                 |
@@ -162,7 +162,8 @@ The parser dispatches on `*cursor`:
 | `0x55`           | 3..15+ (variable) | Sub-sub on byte[2]; sub-sub-codes 0x1E/0x1F take `10 + byte[3]` |
 | `0x56..0x57`     | 4..16 (variable)  | Dispatch on `(byte[2] & 0xE0)` and byte[3]                     |
 | `0x58`           | 4                 |                                                                |
-| `0x59..0x5C`     | 6                 |                                                                |
+| `0x59`, `0x5B`, `0x5C` | 6           |                                                                |
+| `0x5A`           | 2                 | No operands                                                    |
 | `0x5D`           | 4                 |                                                                |
 | `0x5E`           | 7                 |                                                                |
 | `0x5F`           | 5                 |                                                                |
