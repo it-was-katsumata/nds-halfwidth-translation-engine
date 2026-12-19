@@ -140,6 +140,27 @@ old ones free: with the baseline on row 20 they fit, one row lower they do not. 
 To play with a normal save: `roms/YNAJA4_00_patched_normal.nds` (re-copy it after a rebuild),
 whose save is a copy of `YNAJA4 00 patched.SaveRAM`.
 
+## Japanese lines the patch missed (2026-12-18)
+The user had seen rare Japanese lines in Sevens and sometimes after sleeping. Cause: the hooks
+translate a line only when the game asks for its exact address. `src/audit_text_coverage.py`
+now lists every Japanese line the game can ask for that the remap lacks (stored pointers, and
+every message reached by walking the dialogue scripts down both sides of each branch). It found
+45 and runs as step 4b, so a new gap stops the build.
+- **Sevens**: two of the twelve opponents say "Pass" at 0x02065890 / 0x02065898, just below the
+  old lower bound of the lookup (`REGION_START`, now 0x02065890).
+- **Seven spoken lines were in no data file**: they follow the stage command `11 57 80 01` and had
+  been taken for part of it. Two are Ren and Reira visiting the player's room with a present after
+  a live (0x020c67d0, 0x020c69f7): most likely the line seen after sleeping.
+- **15 minigame reactions** are asked for at their leading newline, one byte early;
+  `relocate_script.py` now adds an entry for any stored pointer to a message's layout bytes.
+- Also added: four "the live begins" captions, the band and staff captions (these show the player's
+  name: "Guitar: [NAME]"), "Rare Item", and two notices for an invalid job.
+- Three caption rows started one byte late, which turned a layout command into a name; they have
+  aligned rows now (0x02077a7c, 0x02077af8, 0x02077bb8).
+- Pre-edit copy: `translated_script.pre_coverage_20261218.tsv`. Every line was checked through the
+  real hooks offline. **None has been seen in game yet.**
+- Left in Japanese on purpose: the copyright line and the kana keyboards (`KEEP` in the script).
+
 ## Next
 No Japanese is known to be left on the screens visited so far. Not seen in game yet: the Sevens
 card game text, the other jobs' work trials.

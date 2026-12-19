@@ -866,6 +866,7 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
         0x0206A178: "Seiji",     0x0206A180: "Uehara",
         0x0206A188: "Yasu",      0x0206A190: "Ando",
         0x0206A198: "Narita",    0x0206A1A0: "Sakagami",
+        0x0206A0F4: "",          # "さん" (-san suffix, omit in EN)
         0x0206A1A8: "",          # "ちゃん" (-chan suffix, omit in EN)
         0x0206A1B0: "Shion",     0x0206A1B8: "Nobu",
         0x0206A1C0: "Naoki",     0x0206A1C8: "Yasu",
@@ -1004,7 +1005,11 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
         0x02082944: (b"\x01\x90", " is a day off"),           # は、定休日です
     }
 
+    # What FUN_0203cc98 returns instead of a job's text when the job number is invalid.
+    INVALID_JOB_TEXT = {0x02082768: "Interview N/A", 0x020827B4: "Work N/A"}
+
     CATEGORY_B_TABLES = [
+        (0x02081830,  2,    4, 0, "invalid job"),
         # (table_va, max_entries, entry_size, ptr_offset, description)
         # Day names (FUN_0203da94 control code 01)
         (0x020818A4,  7,    4, 0, "day names"),
@@ -1047,8 +1052,9 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
                 continue
 
             # Check hardcoded translations first (day names etc.)
-            if ptr in DAY_NAME_TRANSLATIONS:
-                en_text = DAY_NAME_TRANSLATIONS[ptr]
+            fixed = {**DAY_NAME_TRANSLATIONS, **INVALID_JOB_TEXT}
+            if ptr in fixed:
+                en_text = fixed[ptr]
                 en_bytes_enc, _ = encode_english(en_text, inv)
                 en_addr = EN_TEXT_BANK_BASE + len(text_bank)
                 text_bank.extend(en_bytes_enc + b"\x00\x00")
@@ -1162,6 +1168,33 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
         n_shop += 1
     if n_shop:
         print(f"Shop order lines: {n_shop} remap entries added")
+
+    # ── Pointers to a message's layout bytes ──────────────────────
+    # Minigame reactions (0x020E9D50, 0x020EAA84) are asked for at their leading
+    # newline, one byte before the first known address. Any stored pointer to a run
+    # of newlines / layout CMDs that ends at a known address gets an entry that keeps
+    # the bytes in between.
+    entry_at = dict(reversed(msg_remap))
+    n_layout = 0
+    for off in range(0, len(arm9) - 3, 4):
+        ptr = struct.unpack_from("<I", arm9, off)[0]
+        if not region_start <= ptr < region_end or ptr in entry_at:
+            continue
+        # to the end of the run: an address inside it can be known too, but the text
+        # there does not repeat the layout bytes (09 00 places the line)
+        p = ptr - region_start
+        while p < region_size - 2 and (region_bytes[p] == 0x0A or region_bytes[p] in FMT_CMDS):
+            p += 1 if region_bytes[p] == 0x0A else 2
+        if p > ptr - region_start and region_start + p in entry_at:
+            src = entry_at[region_start + p] - EN_TEXT_BANK_BASE
+            en_addr = EN_TEXT_BANK_BASE + len(text_bank)
+            text_bank.extend(bytes(region_bytes[ptr - region_start:p])
+                             + text_bank[src:text_bank.index(b"\0\0", src) + 2])
+            msg_remap.append((ptr, en_addr))
+            entry_at[ptr] = en_addr
+            n_layout += 1
+    if n_layout:
+        print(f"Pointers to layout bytes: {n_layout} remap entries added")
 
     # ── Post-processing: 01 00 XX prefix entries ──────────────────
     # Entries starting with CMD 0x01 + null (01 00): the parser treats

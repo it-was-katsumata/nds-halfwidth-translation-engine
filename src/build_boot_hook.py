@@ -86,7 +86,7 @@ TRACE_CAPACITY_BYTES    = 0x8000          # 32 KB
 TRACE_MAGIC             = 0x31435254      # "TRC1"
 
 # Original script region bounds
-REGION_START            = 0x020658A0
+REGION_START            = 0x02065890   # two Sevens players' "パス" come first
 REGION_END              = 0x020EADF9
 
 # Script_Launch site

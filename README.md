@@ -151,6 +151,15 @@ translation or allowlist the row (see Step 2b); `--warn-only` builds anyway.
 **Input:** `roms/YNAJA4_00.nds`, `docs/user_encoding.tsv`, `translation_data/translated_wrapped.tsv`, `translation_data/script_map.tsv`
 **Output:** `translation_data/script_en.bin`, `script_msg_remap.bin`, `ptr_table_patches.bin`
 
+### Step 4b: Check text coverage
+
+```bash
+python src/audit_text_coverage.py
+```
+
+Lists Japanese text the game can ask for that has no translated entry, and exits 1 if there is
+any. The hooks match a line by its exact address, so such a line would show in Japanese.
+
 ### Step 5: Assemble ARM hook stubs
 
 ```bash
@@ -255,7 +264,7 @@ state; do not use it for new work.
 ### Quick build (steps 2b-8 in one go)
 
 ```bash
-python src/lint_translations.py && python src/wrap_english_lines.py && python src/relocate_script.py && python src/build_boot_hook.py && python src/build_patched_rom.py && python src/translate_r00_graphics.py && python src/verify_patched_rom.py
+python src/lint_translations.py && python src/wrap_english_lines.py && python src/relocate_script.py && python src/audit_text_coverage.py && python src/build_boot_hook.py && python src/build_patched_rom.py && python src/translate_r00_graphics.py && python src/verify_patched_rom.py
 ```
 
 ### Sample build (no translation work needed)
