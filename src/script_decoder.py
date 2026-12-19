@@ -43,6 +43,7 @@ OVERRIDE: dict[str, str] = {
 
 # CMD bytes that consume exactly one parameter byte after themselves.
 CMD_PARAM_1 = {0x01, 0x02, 0x03, 0x04, 0x05, 0x09, 0x0B}
+VALUE_MARKS = {0x01: "[NAME]", 0x05: "[NAME]", 0x02: "[VAL]", 0x03: "[VAL]"}
 
 OPEN_PAREN_CODE  = "0x1d"  # paren-mode opener (state-0 form)
 CLOSE_PAREN_CODE = "0x1e"  # paren-mode closer (state-0 form)
@@ -167,8 +168,13 @@ def _is_hiragana(ch: str) -> bool:
 def decode_bytes(buf: bytes, start: int, end: int,
                  primary: dict[str, str],
                  alternates: dict[str, tuple[str, str]],
-                 states: dict[str, tuple[str, str]]) -> Decoded:
-    """Walk the byte slice ``buf[start:end]`` and produce decoded text."""
+                 states: dict[str, tuple[str, str]],
+                 value_marks: bool = False) -> Decoded:
+    """Walk the byte slice ``buf[start:end]`` and produce decoded text.
+
+    With *value_marks*, the places where the game inserts a value show as ``[NAME]``
+    (CMD 01 / 05: a character, the player or a job) and ``[VAL]`` (CMD 02 / 03: a number).
+    """
     parts: list[str] = []
     tokens: list[str] = []
     last_visible = ""
@@ -204,6 +210,8 @@ def decode_bytes(buf: bytes, start: int, end: int,
             continue
         if b < 0x10:
             tokens.append(f"CMD_{b:02x}")
+            if value_marks and b in VALUE_MARKS:
+                parts.append(VALUE_MARKS[b])
             extra = 1 if b in CMD_PARAM_1 else 0
             pos += 1 + extra
             continue

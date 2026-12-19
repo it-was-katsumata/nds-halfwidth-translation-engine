@@ -1,12 +1,12 @@
 ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	english
-0x02066ac0	0x0006aac0	12			5	0	0	␤  ◎飲食	◎Dining
-0x02066ad0	0x0006aad0	12						␤  ◎飲食	◎Dining
-0x02066b30	0x0006ab30	13			7	0	0	  閉 佼 中	 Closed
-0x02066b40	0x0006ab40	13			7	0	0	  営 業 中	 Open
-0x02066b50	0x0006ab50	13			7	0	0	  閉 店 中	 Closed
-0x02066b70	0x0006ab70	13			7	0	0	  閉 館 中	 Closed
-0x02066b80	0x0006ab80	13			7	0	0	  開 園 中	 Open
-0x02066ba0	0x0006aba0	13			7	0	0	  開 佼 中	 Open
+0x02066ac0	0x0006aac0	12			5	0	0	␤  ◎飲食	 ◎Dining
+0x02066ad0	0x0006aad0	12						␤  ◎飲食	 ◎Dining
+0x02066b30	0x0006ab30	13			7	0	0	  閉 佼 中	    Closed
+0x02066b40	0x0006ab40	13			7	0	0	  営 業 中	     Open
+0x02066b50	0x0006ab50	13			7	0	0	  閉 店 中	    Closed
+0x02066b70	0x0006ab70	13			7	0	0	  閉 館 中	    Closed
+0x02066b80	0x0006ab80	13			7	0	0	  開 園 中	     Open
+0x02066ba0	0x0006aba0	13			7	0	0	  開 佼 中	     Open
 0x02066c50	0x0006ac50	15			9	0	0	 (24時間営業)	(Open 24 Hours)
 0x0206a1d0	0x0006e1d0	4			2	0	0	淳子	Junko
 0x02076ac4	0x0007aac4	150			92	0	0	まわりの友達が就職を意識しはじめたころ␤あたしは将来のことなんて␤あまり考えてなかったけど、␤␤都会に行けば␤いろんなことができると思って、␤やりたいことも見つかると思って、␤上京してもうすぐ1年…␤␤	When my friends started thinking about careers, I hadn't given the future much thought. But I figured if I moved to the city, I could do anything, find what I wanted to do. It's been almost a year since I came to Tokyo...
@@ -20,25 +20,22 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020cf075	0x000d3075	9		0x02099a34	5	0	0	あ、はい。	Ah, yes.
 0x020cf08b	0x000d308b	49			32	0	0	あたしは淳子。␤そしてこのお店は淳子の部屋っていうの。␤よろしくね。	I'm Junko. This place is called Junko's Room. Nice to meet you.
 0x020cf0c3	0x000d30c3	32			21	0	0	淳子さんですね？␤よ、よろしくお願いします！	You're Junko? N-nice to meet you!
-0x020cff47	0x000d3f47	37			28	0	0	おれもキミみたいなかわいいこに␤会えるなんて夢のようだよ。	I can't believe I get to meet someone as cute as you -- it's like a dream.
+0x020cff47	0x000d3f47	37			28	0	0	おれもキミみたいなかわいいこに␤会えるなんて夢のようだよ。	Meeting a cute girl like you feels like a dream to me, too.
 0x020d000f	0x000d400f	36			21	0	0	あたしの目の前でナンパか？␤いーーー度胸だ。	Flirting right in front of me? That takes some nerve.
 0x020d0070	0x000d4070	23			14	0	0	イヤ、ただの挨拶だよ、挨拶。	No no, it's just a greeting, a greeting.
 0x020d00a6	0x000d40a6	25			16	0	0	なーノブ。␤おれにもビールよこせ。	Hey Nobu, pass me a beer too.
 0x020d012a	0x000d412a	34			25	0	0	ったく…。␤あんたもあんなの␤相手にしなくていいのに。	Geez... You don't have to pay him any attention.
 0x020d0159	0x000d4159	10			6	0	0	は、はあ…。	H-haa...
-0x020d0169	0x000d4169	23	0x11		13	0	0	Wbf挨拶、まだだったね。	Oh, I haven't greeted you yet.
 0x020d0172	0x000d4172	14			10	0	0	挨拶、まだだったね。	We haven't introduced ourselves yet, have we?
 0x020d0193	0x000d4193	17			11	0	0	初めまして。␤ナナです。	Nice to meet you. I'm Nana.
-0x020d01aa	0x000d41aa	17	0x11		9	0	0	fあんた、名前は？	So, what's your name?
-0x020d01af	0x000d41af	12			8	0	0	あんた、名前は？	Hey, what's your name?
+0x020d01af	0x000d41af	12			8	0	0	あんた、名前は？	So, what's your name?
 0x020d01c2	0x000d41c2	31	0x7f		19	0	0	 って␤いいます。␤よろしくお願いします。	I'm [NAME] [NAME]. Nice to meet you.
 0x020d01e8	0x000d41e8	17			10	0	0	よろしくね。␤ちやん。	Nice to meet you, [NAME].
 0x020d0204	0x000d4204	56			38	0	0	あー、それから…␤あたしにもだけど、ここの連中に␤敬語とか使わなくていいからね。	And one more thing... You don't need to use polite language with me or anyone here.
 0x020d0243	0x000d4243	14			9	0	0	でも初対面ですし…	But this is our first time meeting...
 0x020d0258	0x000d4258	16			12	0	0	いいじやん、そうしろよ。	It's fine, just go with it.
 0x020d026f	0x000d426f	35			23	0	0	うん。␤わかった。そうするね。␤よろしくね、ナナ！	Yeah. Got it, I will. Nice to meet you, Nana!
-0x020d0783	0x000d4783	27	0x11		17	0	0	fこれからは、ブラストをよろしく♥	From now on, show BLAST some love!♥
-0x020d0788	0x000d4788	22			16	0	0	これからは、ブラストをよろしく♥	From now on, please support BLAST!♥
+0x020d0788	0x000d4788	22			16	0	0	これからは、ブラストをよろしく♥	From now on, show BLAST some love!♥
 0x020e42e0	0x000e82e0	29			16	0	0	イヌ小屋を建てる␤ならどこにする？	Where should the doghouse go?
 0x020e42e2	0x000e42e2	27						イヌ小屋を建てる␤ならどこにする？	Where should the doghouse go?
 0x020e438c	0x000e838c	36			23	0	0	料理を作るなら␤洋食と工ス二ツク␤のどっちにする？	Do you prefer cooking western or asian food?

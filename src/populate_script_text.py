@@ -27,6 +27,7 @@ preserved from prior runs or left empty for new entries.
 """
 from __future__ import annotations
 
+import argparse
 import io
 import sys
 from pathlib import Path
@@ -50,12 +51,17 @@ ROM_PATH = ROOT / "roms" / "YNAJA4_00.nds"
 ENC_TSV = ROOT / "docs" / "user_encoding.tsv"
 SKELETON = ROOT / "translation_data" / "script_map.tsv"
 OUTPUT = ROOT / "translation_data" / "translated_script.tsv"
+STARTER = ROOT / "translation_data" / "starter_lines.tsv"
 
 ARM9_ROM_OFF = 0x4000
 ARM9_RAM_BASE = 0x02000000
 
 
 def main() -> int:
+    ap = argparse.ArgumentParser(description="Fill translated_script.tsv from the ROM.")
+    ap.add_argument("--blank", action="store_true",
+                    help="leave every line empty instead of filling in starter_lines.tsv")
+    args = ap.parse_args()
     if not ROM_PATH.is_file():
         print(f"ERROR: {ROM_PATH} not found — place your ROM there"); return 1
     if not SKELETON.is_file():
@@ -84,6 +90,13 @@ def main() -> int:
                 existing_en[parts[exi_va]] = parts[exi_en]
         print(f"Existing translations found: {len(existing_en):,}")
 
+    # ── Lines that must be right for the game to work ───────────────
+    starter_en: dict[str, str] = {}
+    if STARTER.is_file() and not args.blank:
+        for ln in STARTER.read_text(encoding="utf-8").splitlines()[1:]:
+            va_str, _group, english = ln.split("\t")
+            starter_en[va_str] = english
+
     # ── Read skeleton and decode ────────────────────────────────────
     with open(SKELETON, "r", encoding="utf-8") as f:
         lines = f.readlines()
@@ -97,6 +110,7 @@ def main() -> int:
     n_decoded = 0
     n_skip = 0
     n_en_preserved = 0
+    n_starter = 0
     out_lines = [lines[0]]
 
     for line in lines[1:]:
@@ -127,13 +141,16 @@ def main() -> int:
         # Decode JP text from ROM
         raw = bytes(arm9[off:off + n_bytes])
         result = decode_bytes(raw, 0, len(raw),
-                              enc_primary, enc_alternates, enc_states)
+                              enc_primary, enc_alternates, enc_states, value_marks=True)
         parts[i_dec] = result.text.replace("\n", "␤")
 
         # Preserve existing english translation
         if va_str in existing_en:
             parts[i_en] = existing_en[va_str]
             n_en_preserved += 1
+        elif va_str in starter_en:
+            parts[i_en] = starter_en[va_str]
+            n_starter += 1
 
         out_lines.append("\t".join(parts) + "\n")
         n_decoded += 1
@@ -145,6 +162,7 @@ def main() -> int:
     print(f"  Entries decoded: {n_decoded:,}")
     print(f"  Entries skipped: {n_skip:,}")
     print(f"  Translations preserved: {n_en_preserved:,}")
+    print(f"  Starter lines filled in: {n_starter:,}")
     return 0
 
 

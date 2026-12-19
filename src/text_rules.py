@@ -185,6 +185,8 @@ assert set(PLACEHOLDER_WIDTH) == set(PLACEHOLDER_CMDS)
 # ---------------------------------------------------------------------------
 
 ALLOWLIST_TSV_NAME = "lint_allowlist.tsv"
+# The accepted findings of starter_lines.tsv; in the repo, always read with the allowlist.
+STARTER_ALLOWLIST_NAME = "starter_allowlist.tsv"
 
 # Check codes an allowlist row may name ("*" accepts every check for the VA).
 CHECK_CODES = (
@@ -202,6 +204,9 @@ def load_allowlist(path: Path) -> dict[int, set[str]]:
     ``ram_va`` header row are skipped.
     """
     allow: dict[int, set[str]] = {}
+    starter = path.with_name(STARTER_ALLOWLIST_NAME)
+    if starter != path and starter.is_file():
+        allow = load_allowlist(starter)
     if not path.is_file():
         return allow
     for n, ln in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):

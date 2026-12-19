@@ -17,6 +17,8 @@
 /translation_data/*
 !/translation_data/script_map.tsv
 !/translation_data/sample_translated_script.tsv
+!/translation_data/starter_lines.tsv
+!/translation_data/starter_allowlist.tsv
 !/translation_data/short_button_template.png
 !/translation_data/long_button_template.png
 !/translation_data/button_short_long_catalog.tsv

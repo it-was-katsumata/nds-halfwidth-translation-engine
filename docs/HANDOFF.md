@@ -177,6 +177,15 @@ every message reached by walking the dialogue scripts down both sides of each br
 - A row at a real address now always wins in `relocate_script.py`, which also gave 12 lines their
   first words back ("Yeah. Thanks!"). `audit_text_coverage.py` fails on a garbled row.
 
+## Starter lines for other translators (2026-12-18)
+The repo ships our English for 1,354 of the 6,037 lines (the user's choice): names, fixed layouts, lines
+that must match buttons, lines with an inserted name or number, emails, and the intro. The 934 lines that
+only mention a character stay out, unless they are in one of those groups. `populate_script_text.py` fills
+them in (`--blank` skips them) and marks inserted values in the Japanese as `[NAME]` / `[VAL]`.
+**After rewording one of these lines, run `python src/export_starter_lines.py`**: it rewrites
+`starter_lines.tsv`, `starter_allowlist.tsv` and the intro sample. Tested from two fresh clones: the
+starter build and the sample build both pass all 48 checks.
+
 ## Next
 No Japanese is known to be left on the screens visited so far. Not seen in game yet: the Sevens
 card game text, the other jobs' work trials.

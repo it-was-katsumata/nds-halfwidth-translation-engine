@@ -64,6 +64,23 @@ python src/populate_script_text.py
 If `translated_script.tsv` already exists, existing `english`
 translations are preserved — only the `decoded` column is regenerated.
 
+**Starter lines.** Most of the script is yours to translate freely, but 1,354 of the 6,037 lines
+break something when they are off, so the step fills in our English for them
+(`translation_data/starter_lines.tsv`):
+
+| Group | Lines | Why they are fixed |
+|-------|-------|--------------------|
+| `name` | 130 | Characters, places, jobs, weekdays: the game reuses them all over |
+| `layout` | 274 | Map info, Schedule, shop prices, pop-up warnings: small boxes with fixed line breaks |
+| `item` | 137 | Gift hints, "Sold ...", "Got ...", "New job added": must match the English buttons |
+| `value` | 689 | The game inserts a name or number while it runs |
+| `email` | 91 | `FROM:` / `SUBJ:` layout, checked by the build |
+| `intro` | 33 | The opening scenes, so there is something to play from the start |
+
+You can reword any of them; keep the placeholders, the line breaks and the names. Their accepted
+lint findings are in `starter_allowlist.tsv`. Use `--blank` to start from an empty script.
+Every other line starts empty and stays Japanese in the game until you translate it.
+
 ### Step 2: Translate
 
 Fill in the `english` column of `translation_data/translated_script.tsv`.
@@ -74,7 +91,7 @@ preserved exactly in the English translation:
 
 | Placeholder | Inserts | Example |
 |-------------|---------|---------|
-| `[NAME]` | Character or job name | `Ah! It's time for my [NAME] shift!` |
+| `[NAME]` | Character or job name | `Ah! It's time for my [NAME]shift!` |
 | `[MONEY]` | Yen amount | `Income: [MONEY] yen.` |
 | `[PRICE]` | Price amount | `Fee: [PRICE] yen.` |
 | `[TIME]` | Time value | `Let's practice guitar for [TIME] hours.` |
@@ -82,12 +99,15 @@ preserved exactly in the English translation:
 | `[COST]` | Cost amount | `Rent....[COST] yen` |
 | `[VAL]` | General number | `I placed [VAL], but it was fun!` |
 
+The `decoded` column shows where they go: `[NAME]` for a name or job, `[VAL]` for any number. In
+your English, use the number placeholder from the table that fits; they differ only in the width
+the line wrapper reserves.
+
 If a placeholder is removed, the dynamic value will not appear in-game.
 
-**Never place text directly after a placeholder without a space.** Some
-dynamic values include trailing spaces at runtime. Writing `[NAME]'s` or
-`[MONEY]yen` will produce visible gaps or broken wrapping. Always ensure
-a space or line break follows every placeholder.
+**Mind the space after a placeholder.** Character names have none, so `[NAME]'s` and `[NAME]-chan`
+are fine (the lint asks you to accept them). Job names bring their own trailing space, so write
+`my [NAME]shift` for those. Numbers need one: `[MONEY] yen`.
 
 **Account for dynamic value length.** Placeholders expand to
 variable-length text at runtime. Job names inserted by `[NAME]` can be
