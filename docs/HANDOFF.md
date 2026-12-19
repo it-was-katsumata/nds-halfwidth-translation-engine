@@ -88,9 +88,32 @@ them). Pre-edit copy `translated_script.pre_assistant_20261218.tsv`.
   "Stylist Assistant", as in the script.
 - 0x0208f89f: "Mr. Narita, this is who did the styling for me the other day."
 
+## Work shift screen (2026-12-18)
+The user won the Stage Design trial and landed on this screen, which was still Japanese. It
+opens after being hired and from Job Manager > Change Shift; the job overview before it uses
+the same labels.
+- **Art**: op `shift_screen` in step 7, drawn by `src/shift_screen.py`. Labels and units are
+  sprites in job.R00 chunk 0 (palette 1; live tile = OAM tile * 2), the weekday circles are
+  8bpp background tiles in chunk 5, map 13. Chunks 4 and 5 hold several maps each: a section
+  is {count, end offset of each entry in words, data}. Edited in place, no tile added.
+- **Status line** (day + time + message): templates at `0x02081860`, filled in by
+  `FUN_0203da94`. The build used to skip templates that start with a control code; three now
+  have English in `STATUS_TEMPLATES` (`relocate_script.py`): Available / Off hours / is a day off.
+- **Warnings** (pop-up of two lines, 21 letters; table `0x02081870`): they were wrapped for a
+  wider box and cut mid-word. New layout `shift_warning` in `text_rules.py`, centred by hand.
+- **Job names** in dialogue now match their buttons (21 rows), and the "job added" messages have
+  one form: New job added: "Place - Job". Pre-edit copy
+  `translated_script.pre_jobnames_20261218.tsv`.
+- "Um, I'm the one who called about the part-time job." replaces "I'm calling about" (0x020c8570:
+  she is there in person).
+- Seen in game: hired flow to "The interview is over.", both screens, Off hours, Available, and
+  the warnings for hours, days and one start per day. Not seen: "is a day off", the other three
+  warnings, the lines for not being hired.
+- The test save is now in the main room, Sun 3rd 6 PM, with the Live House job. The save from before
+  is next to it as `YNAJA4 00 patched test.before_hired_20261218.SaveRAM`.
+
 ## Next
-Play a job interview to the end (hired / not hired lines, unseen so far; route in
-`docs/SCREEN_RECIPES.md`), then the Japanese mood stamps on the Schedule and the skill
+The lines for failing an interview, then the Japanese mood stamps on the Schedule and the skill
 ratings on the status screen.
 
 ## Open items

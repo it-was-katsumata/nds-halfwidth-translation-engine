@@ -995,6 +995,15 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
         0x02082748: "Sunday",
     }
 
+    # Status line of the work shift screen. FUN_0203da94 fills in 01 = weekday and
+    # 02 = "AM 00"; everything else is copied. The line goes through a 52-byte stack
+    # buffer and a 200 px strip (6 px a letter).
+    STATUS_TEMPLATES = {
+        0x02082934: (b"\x01\x90 \x02:00  ", "Available"),      # 変更OK
+        0x02082A70: (b"\x01\x90 \x02:00  ", "Off hours"),      # 時間外です
+        0x02082944: (b"\x01\x90", " is a day off"),           # は、定休日です
+    }
+
     CATEGORY_B_TABLES = [
         # (table_va, max_entries, entry_size, ptr_offset, description)
         # Day names (FUN_0203da94 control code 01)
@@ -1041,6 +1050,17 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
             if ptr in DAY_NAME_TRANSLATIONS:
                 en_text = DAY_NAME_TRANSLATIONS[ptr]
                 en_bytes_enc, _ = encode_english(en_text, inv)
+                en_addr = EN_TEXT_BANK_BASE + len(text_bank)
+                text_bank.extend(en_bytes_enc + b"\x00\x00")
+                ptr_patches.append((arm9_off, en_addr))
+                n_patched += 1
+                continue
+
+            if ptr in STATUS_TEMPLATES:
+                head, en_text = STATUS_TEMPLATES[ptr]
+                en_bytes_enc = head + encode_english(en_text, inv)[0]
+                # weekday 1+9 bytes, time 1+5, a page byte after each
+                assert len(en_bytes_enc) + 18 < 52, en_text
                 en_addr = EN_TEXT_BANK_BASE + len(text_bank)
                 text_bank.extend(en_bytes_enc + b"\x00\x00")
                 ptr_patches.append((arm9_off, en_addr))

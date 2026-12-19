@@ -91,6 +91,11 @@ NARRATION_RANGE = (0x02074A00, 0x02079500)  # narration + emails
 ITEM_DESC_RANGE = (0x0207CA00, 0x0207EF00)  # shop / inventory descriptions
 MEMO_RANGE      = (0x0207EF00, 0x02080000)  # bottom-screen memo / character info
 SCHEDULE_RANGE  = (0x02080000, 0x02081000)  # character / band / fixed events
+# Warnings in the small pop-up of the work shift screen (pointer table 0x02081870,
+# drawn by FUN_0203d624): two lines of 21 letters. Each has a second row 2 bytes on.
+SHIFT_WARNING_VAS: frozenset[int] = frozenset(
+    va + d for d in (0, 2)
+    for va in (0x020833CC, 0x020835C4, 0x02083438, 0x0208360C, 0x020835E8, 0x02083708))
 JOB_HELP_RANGE  = (0x02083000, 0x02084000)  # job help, constraints, menu options
 SHOP_ORDER_RANGE = (0x020DE480, 0x020DEC40)  # '所持金 円 / < item...price円 >' order prompts
 # First line of every shop order prompt (所持金 [value] 円); relocate_script builds the
@@ -105,6 +110,7 @@ SCREEN_LAYOUT: dict[str, tuple[int, int, bool]] = {
     "location_bubble": (16,  6, True),
     "schedule":        (26,  3, True),
     "narration":       (34,  9, False),
+    "shift_warning":   (20,  2, True),
     "job_help":        (28,  8, False),
     "item_desc":       (14,  6, False),
     "memo":            (32,  8, False),
@@ -128,6 +134,8 @@ def screen_kind(va: int) -> str:
         return "schedule"
     if _in(va, NARRATION_RANGE):
         return "narration"
+    if va in SHIFT_WARNING_VAS:
+        return "shift_warning"
     if _in(va, JOB_HELP_RANGE):
         return "job_help"
     if _in(va, ITEM_DESC_RANGE):

@@ -7165,6 +7165,7 @@ PATCH_OP_FILES = {
     "shared_ok": [c[0] for c in SHARED_OK_CHUNKS],
     "scene_a_buttons": [c[0] for c in SCENE_A_BUTTONS],
     "schedule_tall": ["bmp/job.R00"],
+    "shift_screen": ["bmp/job.R00"],
     "map_ui_buttons": ["bmp/map.R00"],
     "yesno_dialog": ["bmp/st3.R00"],
     "char_confirm": ["bmp/st3.R00"],
@@ -7295,6 +7296,23 @@ def patch_job_cards(rom, arm9, orig_rom):
             replace[ci] = compress_with_header(render_job_card(dec, row))
     new = rebuild_r00(rom, arm9, fname, JOB_TABLE, entries, cur, replace)
     print(f"  {len(replace)} job cards: {len(cur):,} -> {len(new):,} bytes")
+
+
+def patch_shift_screen(rom, arm9, orig_rom):
+    """Labels, units and weekdays of the work shift screen (see shift_screen.py)."""
+    import shift_screen
+    fname = "bmp/job.R00"
+    cur = bytes(rom.getFileByName(fname))
+    entries = [read_chunk_entry(arm9, JOB_TABLE, i) for i in range(JOB_ENTRIES)]
+    replace = {}
+    for ci, draw in ((0, shift_screen.draw_labels), (5, shift_screen.draw_weekdays)):
+        o, s = entries[ci]
+        dec, _ = decode_lzss_blob(cur[o:o + s])
+        new = draw(dec)
+        assert len(new) == len(dec)
+        replace[ci] = compress_with_header(new)
+    new = rebuild_r00(rom, arm9, fname, JOB_TABLE, entries, cur, replace)
+    print(f"  shift screen: {len(cur):,} -> {len(new):,} bytes")
 
 
 # Fixed-width labels inside ARM9 messages (same byte count, so they are edited
@@ -7577,6 +7595,10 @@ def main() -> int:
     if "schedule_tall" not in skip:
         print("\nPatching schedule tall buttons (Back/Quit/OK)...")
         patch_schedule_tall_buttons(rom, arm9, orig_rom)
+
+    if "shift_screen" not in skip:
+        print("\nPatching job.R00 (work shift screen)...")
+        patch_shift_screen(rom, arm9, orig_rom)
 
     # DISABLED: patch_map_L_overlay was patching chunk 29 of map.R00 as
     # the L button label, but chunk 29 is actually the ファミレス

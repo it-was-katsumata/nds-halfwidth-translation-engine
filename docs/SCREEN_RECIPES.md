@@ -182,6 +182,13 @@ Setup: test save. Jobs > Find Work is empty until you own a job magazine.
    NOIZE. Refuse Reira's phone call. Kill Time → 1 Hour. At 17:00: "Ah! It's time
    for my Live House Management interview." → Kasai → the work trial (mini game).
 
+### Work shift screen
+Setup: test save with a job. Main room → R (Notebook) → Down → A (Job Manager) → Down → A
+(Change Shift): the job overview. A → phone call ("Shift change? What do you want?") → A: the
+hours grid. Touch a blue slot to add an hour (slot x = 37 + 7-9 px per hour, rows 24 px apart
+from y = 30); OK is at (243, 163). Too few hours or days brings up the warnings. Check that the
+highlight has moved before each A: a press while a page opens is lost.
+
 ### Schedule: rent line
 Setup: real or test save. Main room → R (Notebook) → A (Schedule) → R (next
 month) → move the cursor to month 2, day 30: "Expenses: Month-end bills /
