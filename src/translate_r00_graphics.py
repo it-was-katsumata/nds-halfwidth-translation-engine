@@ -92,6 +92,18 @@ def rebuild_r00(rom, arm9, fname, table_addr, entries, src, replace):
 
 # ── st1.R00: character creation labels ──────────────────────────────
 
+def _level(bb, font, stroke=0):
+    """*bb* with the top and bottom of a capital letter instead of the word's own.
+
+    Centring a word by its own ink moves it up for the tail of a y or p, and down for a t
+    (one pixel taller than a capital), so buttons next to each other did not line up.
+    Centred by this box, every label of one font size has the same baseline, and the
+    dots of "........." sit on it like full stops.
+    """
+    cap = font.getbbox("H", stroke_width=stroke)
+    return bb[0], cap[1], bb[2], cap[3]
+
+
 def render_st1_label(text, tiles, start, w_tiles, h_tiles, font_size,
                      expand=False, stride=0, fill_idx=14, outline_idx=3,
                      bg_idx=14):
@@ -491,6 +503,7 @@ def patch_st2_tabs(rom, arm9, orig_rom):
                 cv[y][x] = val[y][x] if val[y][x] is not None else fallback
             bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
                 (0, 0), text, font=f)
+            bb = _level(bb, f)
             tw, th = bb[2] - bb[0], bb[3] - bb[1]
             tx = gcx - tw // 2 - bb[0]
             ty = gcy - th // 2 - bb[1]
@@ -827,6 +840,7 @@ def patch_mg1_text(rom, arm9, orig_rom):
         for text, cy in lines:
             bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
                 (0, 0), text, font=f)
+            bb = _level(bb, f)
             tx = (W - (bb[2] - bb[0])) // 2 - bb[0]
             ty = cy - (bb[3] - bb[1]) // 2 - bb[1]
             ImageDraw.Draw(fimg).text((tx, ty), text, fill=0, font=f)
@@ -1021,6 +1035,7 @@ def patch_title(rom, arm9, orig_rom):
         bh = KANJI_Y1 - KANJI_Y0
         bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
             (0, 0), text, font=f)
+        bb = _level(bb, f)
         tw, th = bb[2] - bb[0], bb[3] - bb[1]
         tx = KANJI_X0 + (bw - tw) // 2 - bb[0]
         ty = KANJI_Y0 + (bh - th) // 2 - bb[1]
@@ -2622,6 +2637,7 @@ def patch_yesno_dialog(rom, arm9, orig_rom):
                         canvas[ry][rx] = bg
             f = ImageFont.truetype(FONT_PATH, fsize)
             bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
+            bb = _level(bb, f)
             tw, th = bb[2] - bb[0], bb[3] - bb[1]
             if cx is None:
                 tx = x0 + ((x1 - x0) - tw) // 2
@@ -2816,6 +2832,7 @@ def patch_char_confirm_buttons(rom, arm9, orig_rom):
                 canvas[y][x] = 15
         f = ImageFont.truetype(FONT_PATH, 14)
         bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
+        bb = _level(bb, f)
         tw, th = bb[2] - bb[0], bb[3] - bb[1]
         tx = CFG_X0 + ((CFG_X1 - CFG_X0) - tw) // 2 - bb[0]
         ty = CFG_Y0 + ((CFG_Y1 - CFG_Y0) - th) // 2 - bb[1]
@@ -3089,6 +3106,7 @@ def _render_text_on_sysmenu_button(tile_bytes, sprite_starts, sprite_widths,
 
     f = ImageFont.truetype(FONT_PATH, font_size)
     bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
+    bb = _level(bb, f)
     tw, th = bb[2] - bb[0], bb[3] - bb[1]
     region_w = tx_end - tx_start
     region_h = ty_end - ty_start
@@ -3228,6 +3246,7 @@ def _render_calendar_button(tile_bytes, sprite_starts, text, font_size,
 
     f = ImageFont.truetype(FONT_PATH, font_size)
     bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
+    bb = _level(bb, f)
     tw, th = bb[2] - bb[0], bb[3] - bb[1]
     if cx is None:
         tx = tx0 + ((tx1 - tx0) - tw) // 2 - bb[0]
@@ -4016,6 +4035,7 @@ def patch_mg0_sevens_buttons(rom, arm9, orig_rom):
                     cv[y][x] = stripe
         bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
             (0, 0), name, font=f_nm)
+        bb = _level(bb, f_nm)
         ntx = 32 - (bb[2] - bb[0]) // 2 - bb[0]
         nty = 9 - (bb[3] - bb[1]) // 2 - bb[1]
         fimg = Image.new("L", (64, 16), 255)
@@ -4062,6 +4082,7 @@ def patch_mg0_sevens_buttons(rom, arm9, orig_rom):
             f = ImageFont.truetype(FONT_PATH, 11)
             bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
                 (0, 0), text, font=f)
+            bb = _level(bb, f)
             tw, th = bb[2] - bb[0], bb[3] - bb[1]
             if align == "left":     # sit by the left red line (pass markers
                 tx = tx0 + 1 - bb[0]  # render to the right of the label)
@@ -4860,6 +4881,7 @@ def patch_st0(rom, arm9, orig_rom):
         pixels = [row[:] for row in frame_pixels]
         f = ImageFont.truetype(FONT_PATH, 18)
         bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
+        bb = _level(bb, f)
         tw, th = bb[2] - bb[0], bb[3] - bb[1]
         tx = (128 - tw) // 2
         ty = (32 - th) // 2 - bb[1]
@@ -5705,6 +5727,7 @@ def _render_mg_rslt_effect(tile_bytes, text):
     f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, MG_RSLT_EFFECT_SIZE)
     d0 = ImageDraw.Draw(Image.new("L", (1, 1)))
     b = d0.textbbox((0, 0), text, font=f, stroke_width=2)
+    b = _level(b, f, stroke=2)
     lx = 96 - (b[2] - b[0]) // 2 - b[0]
     ly = 16 - (b[3] - b[1]) // 2 - b[1]
     outer = Image.new("L", (W, H), 0)
@@ -6947,6 +6970,7 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
         while fs > 6:
             f = ImageFont.truetype(FONT_PATH, fs)
             bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
+            bb = _level(bb, f)
             tw, th = bb[2] - bb[0], bb[3] - bb[1]
             if tw <= local_text_w - 4:
                 break
@@ -6954,6 +6978,7 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
         else:
             f = ImageFont.truetype(FONT_PATH, 6)
             bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
+            bb = _level(bb, f)
             tw, th = bb[2] - bb[0], bb[3] - bb[1]
         # PIL's text() draws the bbox with its left edge at tx+bb[0]
         # (and top edge at ty+bb[1]).  To center the glyph rectangle
@@ -7246,6 +7271,7 @@ def patch_scenario_chr(rom, arm9, orig_rom):
                 f = ImageFont.truetype(FONT_PATH, fs)
                 bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
                     (0, 0), text, font=f)
+                bb = _level(bb, f)
                 tw, th = bb[2] - bb[0], bb[3] - bb[1]
                 if tw <= zone_w - 4:
                     break
@@ -7254,6 +7280,7 @@ def patch_scenario_chr(rom, arm9, orig_rom):
                 f = ImageFont.truetype(FONT_PATH, 6)
                 bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
                     (0, 0), text, font=f)
+                bb = _level(bb, f)
                 tw, th = bb[2] - bb[0], bb[3] - bb[1]
 
             tx = (zone_w - tw) // 2 - bb[0]

@@ -2,6 +2,52 @@
 
 Current branch: `image-cleanup`, from `main`. (`review-fixes` is merged and deleted.)
 
+## Start here (2026-12-20)
+**State.** Branch `image-cleanup`, three commits ahead of `main`, **not pushed** (push only when the user says
+so). The label heights are committed (user approved the sheets in `all_screens/changed_buttons/`; the
+button-critic was not run on them, Astra's offline check of 1,581 buttons found them clean). Both
+`roms/YNAJA4_00_patched.nds` and `_test.nds` are built from that commit. The full `translated_script.tsv`
+(6,021 rows) is git-ignored: back it up before editing.
+
+**Now: part 3 fixes** (user: "start working on the part 3 fixes"). The checked list of findings is
+`~/Documents/NANA_review/part3_comparison.md` (outside the repo; the reviewers must not see each
+other): found by both, Neon only, Astra only, mine. Reports: Neon
+`~/.gemini/antigravity/brain/ec2046aa-b2b6-4360-a020-086a4710bfb7/review_part3_findings.md`,
+Astra `~/Documents/Codex/2026-12-19/jus/outputs/03-*`. Evidence scripts: `tmp_lint_review/part3/`
+(`sheets.py` zooms pictures, `facts.py` quiz groups, `astra_q.py <va>...` prints script rows, `live*.py`).
+Rows marked "your choice" (A1 Sales Pitch pointers, A6 job stars, #16, #17, A33) wait for the user.
+Neon judges colours from preview sheets: check colour claims on the live screen.
+
+**Preferences the user stated**
+- Gemini's wording is welcome when it fits the line limits. Wording fixes for cohesion need no permission;
+  report them afterwards.
+- Buttons must look like the originals; the lettering style we use is good. All labels on one height.
+- Puu-saku, not "Buu-saku". "Let's see..." stays for えーっと.
+- Tiny unreadable Japanese in pictures may stay.
+
+**Seen in game 2026-12-20**: all 89 memo pages, all 59 item descriptions, the six shift warnings, the quiz
+pills, the new-game questions, name entry and look screens, the countdowns of eight minigames.
+Memos can all be shown at once: RAM `0x02036F50` (beq) -> `E1A00000`.
+
+**Not seen in game yet**: a real rental, a real ending, the new pills in a conversation, "Gyudon
+Machinoya" on the map, the bonus cards and arrival banners of the minigames.
+
+**Open questions for the user**
+- "Pro Stylist" is our wording for ★スタイリスト (the label font has no star).
+- The staff names in the credits are best readings (麓川, 谷ヶ城 and others), not checked anywhere.
+- `CLAUDE.md` still names the branch `review-fixes`.
+- The old local branches, worktrees and a stash hold the history from before the rewrite: never push them.
+
+**Tools.** `tmp_lint_review/session_tools/` (local, README inside): `build_all.sh` (full build + checks;
+`STEPS="translate_r00_graphics"` for art only), `close.py` before a build, `mktest.py` after it,
+`baselines.py` (baseline of every label, into a scratch ROM), `refresh_sheets.py <stem>...` (JP/EN sheets and
+`all_screens/changed_buttons/`), `unseen1.py`, `memos.py`, `shift_warnings.py`, `itemfix.py`, `qz.py`.
+Never name a script after a standard module (a `warnings.py` broke every script). Start BizHawk with
+`EmuHawk.exe --lua=C:/BizHawk-mcp/src/bizhawk_debug_api.lua roms/YNAJA4_00_patched_test.nds`; on New Game
+the overwrite question defaults to No, and never press Begin.
+Comparison sheets: `tools/_make_jp_vs_en.py` -> `all_screens/jp_vs_en/`; gallery:
+`tools/_render_all_graphics.py`, then `tools/_make_gallery.py`.
+
 ## Context
 - Project: NTR-YNAJ-JPN (Nintendo DS) JP to EN patch. Pipeline order:
   `populate_script_text` -> `wrap_english_lines` -> `relocate_script` ->

@@ -33,4 +33,9 @@ Notes:
   higher at y≈11.5 (bbox y5-20). Always measure where the original kanji sits in
   the *actual* OAM sprite shape before picking a y-range — the same chunk bytes
   read as a different shape land the text at a different height.
+- **One baseline for every word (user, 2026-12-20).** Never centre a label by its own ink box: the
+  tail of a y / p / g pushed the word up 1-2 px, and a "t" (1 px taller than a capital in Arial) pushed
+  it down 1, so buttons side by side sat at 19, 20 and 21. `_level()` in `translate_r00_graphics.py`
+  centres by the height of a capital letter instead; every 96-tile pill now has its baseline at 20,
+  the dots of "........." included (user: they must not float in the middle).
 - Verified in-game (map screen, System menu, Options screen, Album Back, Sound Back).
