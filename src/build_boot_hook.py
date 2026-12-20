@@ -657,6 +657,7 @@ def assemble_sched_tab_hook() -> bytes:
 #   (7 x 32x16), +4416 day pieces (32 x 32x16, by day).
 DATE_BOX_TEMPLATE = """
     strh    r1, [r0, r2]
+    push    {{fp}}                      @ the hooked function does not save it
     mov     fp, r4
     ldr     sl, =0x{data:08x}
     ldr     r1, =0x{objidx:08x}
@@ -758,6 +759,7 @@ db_copy2:
     cmp     r4, #4
     blt     db_blk
 db_done:
+    pop     {{fp}}
     pop     {{r4, r5, r6, r7, r8, sb, sl, pc}}
 
 @ db_blit(r0 = piece, r1 = width px, r2 = x in the 128-px frame): draws the

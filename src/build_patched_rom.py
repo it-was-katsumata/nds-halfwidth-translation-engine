@@ -203,12 +203,10 @@ def main() -> int:
     for f in [args.rom, args.script_bin, args.remap_bin, args.hook_bin]:
         if not f.is_file():
             print(f"ERROR: {f} not found"); return 1
-    if not SL_REPLACE_BIN.is_file():
-        print(f"ERROR: {SL_REPLACE_BIN} not found - run build_boot_hook.py"); return 1
-    if not NC_REPLACE_BIN.is_file():
-        print(f"ERROR: {NC_REPLACE_BIN} not found - run build_boot_hook.py"); return 1
-    if not NT_REPLACE_BIN.is_file():
-        print(f"ERROR: {NT_REPLACE_BIN} not found - run build_boot_hook.py"); return 1
+    for f in (SL_REPLACE_BIN, NC_REPLACE_BIN, NT_REPLACE_BIN, ST_REPLACE_BIN,
+              DB_REPLACE_BIN, PY_REPLACE_BIN, PD_REPLACE_BIN):
+        if not f.is_file():
+            print(f"ERROR: {f} not found - run build_boot_hook.py"); return 1
 
     print(f"Loading {args.rom} ...")
     rom = ndspy.rom.NintendoDSRom.fromFile(str(args.rom))

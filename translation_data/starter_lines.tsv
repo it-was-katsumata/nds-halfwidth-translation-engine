@@ -9,7 +9,7 @@ ram_va	group	english
 0x020669fc	name	Ando Shipping
 0x02066a08	layout	 •Clothing
 0x02066a14	name	Gallery
-0x02066a20	name	Gyudon Machiya
+0x02066a20	name	Gyudon Machinoya
 0x02066a2c	name	PARADISE
 0x02066a38	name	Yazawa Music Shop
 0x02066a44	name	Junko's Room
@@ -100,7 +100,7 @@ ram_va	group	english
 0x0206a1d8	name	Miu
 0x0206a1e0	name	Yuri
 0x0206a1e8	name	Tsutomu
-0x0206a1f0	name	Yazawa Ai
+0x0206a1f0	name	Ai Yazawa
 0x0206a1f8	name	Takumi
 0x0206a200	name	Office Clerk
 0x0206a210	name	Mikako
@@ -123,26 +123,61 @@ ram_va	group	english
 0x02074f32	email	TO: Naoki␤SUBJ: Hello␤How have you been? I'd love to see you again. By the way, .................. Anyway, when you have time, I'd love to hear back.
 0x02074fd4	email	TO: Hachi␤SUBJ: Hello␤How have you been? I'd love to see you again. By the way, .................. Anyway, when you have time, I'd love to hear back.
 0x02074fd6	email	TO: Hachi␤SUBJ: Hello␤How have you been? I'd love to see you again. By the way, .................. Anyway, when you have time, I'd love to hear back.
-0x0207507c	email	FROM: Nana␤SUBJ: Need to talk␤Come to Junko's room tonight. If you don't, you'll regret it for the rest of your life♥
-0x0207507e	email	FROM: Nana␤SUBJ: Need to talk␤Come to Junko's room tonight. If you don't, you'll regret it for the rest of your life♥
-0x020750e0	email	FROM: Nobu␤SUBJ: Need to talk␤Can you make it to Junko's room tonight? There's something important I want to talk about.
-0x020750e2	email	FROM: Nobu␤SUBJ: Need to talk␤Can you make it to Junko's room tonight? There's something important I want to talk about.
-0x02075138	email	FROM: Shin␤SUBJ: Need to talk♪␤I'd be so happy if you came to Junko's room tonight♪ There's something I want to talk about.
-0x0207513a	email	FROM: Shin␤SUBJ: Need to talk♪␤I'd be so happy if you came to Junko's room tonight♪ There's something I want to talk about.
-0x020751a0	email	FROM: Yasu␤SUBJ: Need to talk␤Could you come to Junko's room tonight? I need your advice on something important.
-0x020751a2	email	FROM: Yasu␤SUBJ: Need to talk␤Could you come to Junko's room tonight? I need your advice on something important.
-0x020751f8	email	FROM: Reira␤SUBJ: Need to talk␤Could you come to Junko's room tonight? There's something I want to ask you.
-0x020751fa	email	FROM: Reira␤SUBJ: Need to talk␤Could you come to Junko's room tonight? There's something I want to ask you.
-0x02075254	email	FROM: Takumi␤SUBJ: Need to talk␤I have something important to tell you. I'll be at Junko's room tonight.
-0x02075256	email	FROM: Takumi␤SUBJ: Need to talk␤I have something important to tell you. I'll be at Junko's room tonight.
-0x020752ac	email	FROM: Ren␤SUBJ: Need to talk␤Free tonight? I'll be waiting at Junko's room.
-0x020752ae	email	FROM: Ren␤SUBJ: Need to talk␤Free tonight? I'll be waiting at Junko's room.
-0x020752f8	email	FROM: Naoki␤SUBJ: Need to talk␤If you're free tonight, come to Junko's room! It's suuuper important!
-0x020752fa	email	FROM: Naoki␤SUBJ: Need to talk␤If you're free tonight, come to Junko's room! It's suuuper important!
+0x0207507c	email	FROM: Nana␤SUBJ: Need to talk␤Come to Junko's Room tonight. If you don't, you'll regret it for the rest of your life♥
+0x0207507e	email	FROM: Nana␤SUBJ: Need to talk␤Come to Junko's Room tonight. If you don't, you'll regret it for the rest of your life♥
+0x020750e0	email	FROM: Nobu␤SUBJ: Need to talk␤Can you make it to Junko's Room tonight? There's something important I want to talk about.
+0x020750e2	email	FROM: Nobu␤SUBJ: Need to talk␤Can you make it to Junko's Room tonight? There's something important I want to talk about.
+0x02075138	email	FROM: Shin␤SUBJ: Need to talk♪␤I'd be so happy if you came to Junko's Room tonight♪ There's something I want to talk about.
+0x0207513a	email	FROM: Shin␤SUBJ: Need to talk♪␤I'd be so happy if you came to Junko's Room tonight♪ There's something I want to talk about.
+0x020751a0	email	FROM: Yasu␤SUBJ: Need to talk␤Could you come to Junko's Room tonight? I need your advice on something important.
+0x020751a2	email	FROM: Yasu␤SUBJ: Need to talk␤Could you come to Junko's Room tonight? I need your advice on something important.
+0x020751f8	email	FROM: Reira␤SUBJ: Need to talk␤Could you come to Junko's Room tonight? There's something I want to ask you.
+0x020751fa	email	FROM: Reira␤SUBJ: Need to talk␤Could you come to Junko's Room tonight? There's something I want to ask you.
+0x02075254	email	FROM: Takumi␤SUBJ: Need to talk␤I have something important to tell you. I'll be at Junko's Room tonight.
+0x02075256	email	FROM: Takumi␤SUBJ: Need to talk␤I have something important to tell you. I'll be at Junko's Room tonight.
+0x020752ac	email	FROM: Ren␤SUBJ: Need to talk␤Free tonight? I'll be waiting at Junko's Room.
+0x020752ae	email	FROM: Ren␤SUBJ: Need to talk␤Free tonight? I'll be waiting at Junko's Room.
+0x020752f8	email	FROM: Naoki␤SUBJ: Need to talk␤If you're free tonight, come to Junko's Room! It's suuuper important!
+0x020752fa	email	FROM: Naoki␤SUBJ: Need to talk␤If you're free tonight, come to Junko's Room! It's suuuper important!
+0x0207535e	value	Three months ago I had no job and nothing to my name. Maybe it was the Demon King himself who led me to meet [PARTNER] and the others back then.
+0x020753c5	value	[PARTNER] and the others had made their dreams come true, and they shone so brightly. Deep down, I thought they were out of my reach. Working with them? I thought that could only ever be a dream.
+0x02075439	value	That's why I'm going to give this chance from [PARTNER] everything I have, as a hair and makeup artist. I want to stand in the same light as [PARTNER] and the others...
+0x020754a6	value	Three months ago I had no job and nothing to my name. Maybe it was the Demon King himself who led me to meet [PARTNER] and the others back then.
+0x0207550d	value	[PARTNER] and the others had made their dreams come true, and they shone so brightly. Deep down, I thought they were out of my reach. Working with them was something I could only dream of.
+0x02075582	value	Three months ago I had no job and nothing to my name. Maybe it was the Demon King himself who led me to meet [PARTNER] and the others back then.
+0x020755e9	value	[PARTNER] and the others had made their dreams come true, and they shone so brightly. Deep down, I thought they were out of my reach. Working with them was something I could only dream of.
+0x0207565d	value	That's why I'm going to give this chance from [PARTNER] everything I have, as a stage designer. I want to build a stage together with [PARTNER] and the others...
+0x020756c6	value	Three months ago I had no job and nothing to my name. Maybe it was the Demon King himself who led me to meet [PARTNER] and the others back then.
+0x0207572d	value	[PARTNER] and the others had made their dreams come true, and they shone so brightly. Deep down, I thought they were out of my reach. Working with them was something I could only dream of.
+0x020757a1	value	And then [PARTNER] gave me this chance. I'll go as far as I can as a musician. I want to stand in the same light as [PARTNER] and the others...
+0x02075812	value	Three months ago I had no job and nothing to my name. Maybe it was the Demon King himself who led me to meet [PARTNER] and the others back then.
+0x02075879	value	[PARTNER] and the others had made their dreams come true, and they shone so brightly. Deep down, I thought they were out of my reach. Working with them? I thought that could only ever be a dream.
+0x020758ed	value	[PARTNER] gave me this chance. I'll go as far as I can as a photographer. I want to share the brilliance of [PARTNER] and the others, even just a little...
+0x02075952	value	Three months ago I had no job and nothing to my name. Maybe it was the Demon King himself who led me to meet [PARTNER] and the others back then.
+0x020759b9	value	[PARTNER] and the others had made their dreams come true, and they shone so brightly. Deep down, I thought they were out of my reach. Working with them was something I could only dream of.
+0x02075a2d	value	But then [PARTNER] gave me this chance. I'll give it my all as a music writer. I want everyone to know how brightly [PARTNER] and the others shine...
+0x02075a96	value	Three months ago I had no job and nothing to my name. Maybe it was the Demon King himself who led me to meet [PARTNER] and the others back then.
+0x02075afd	value	[PARTNER] and the others had made their dreams come true, and they shone so brightly. Deep down, I thought they were out of my reach. Working with them? I thought that could only ever be a dream.
+0x02075b74	value	That's why I'm going to give this chance from [PARTNER] everything I have, as a hair and makeup artist. I want to stand in the same light as [PARTNER] and the others...
+0x02075be6	value	Three months ago I had no job and nothing to my name. Maybe it was the Demon King himself who led me to meet [PARTNER] and the others back then.
+0x02075c4d	value	[PARTNER] and the others had made their dreams come true, and they shone so brightly. Deep down, I thought they were out of my reach. Working with them? I thought that could only ever be a dream.
+0x02075cc5	value	That's why I'm going to give this chance from [PARTNER] everything I have, as a stylist. I want to stand in the same light as [PARTNER] and the others...
+0x02075d32	value	Three months ago I had no job and nothing to my name. Maybe it was the Demon King himself who led me to meet [PARTNER] and the others back then.
+0x02075d99	value	[PARTNER] and the others had made their dreams come true, and they shone so brightly. Deep down, I thought they were out of my reach. Working with them was something I could only dream of.
+0x02075e12	value	[PARTNER] gave me this chance. I'm going to give it everything I have, as a stage designer. I want to build a stage together with [PARTNER] and the others...
+0x02075e6e	value	Three months ago I had no job and nothing to my name. Maybe it was the Demon King himself who led me to meet [PARTNER] and the others back then.
+0x02075ed5	value	[PARTNER] and the others had made their dreams come true, and they shone so brightly. Deep down, I thought they were out of my reach. Working with them was something I could only dream of.
+0x02075f4c	value	And then [PARTNER] gave me this chance. I'll go as far as I can as a musician. I want to stand in the same light as [PARTNER] and the others...
+0x02075fbe	value	Three months ago I had no job and nothing to my name. Maybe it was the Demon King himself who led me to meet [PARTNER] and the others back then.
+0x02076025	value	[PARTNER] and the others had made their dreams come true, and they shone so brightly. Deep down, I thought they were out of my reach. Working with them? I thought that could only ever be a dream.
+0x0207609d	value	[PARTNER] gave me this chance. I'll go as far as I can as a photographer. I want to share the brilliance of [PARTNER] and the others, even just a little...
+0x02076102	value	Three months ago I had no job and nothing to my name. Maybe it was the Demon King himself who led me to meet [PARTNER] and the others back then.
+0x02076169	value	[PARTNER] and the others had made their dreams come true, and they shone so brightly. Deep down, I thought they were out of my reach. Working with them was something I could only dream of.
+0x020761e1	value	But then [PARTNER] gave me this chance. I'll give it my all as a music writer. I want everyone to know how brightly [PARTNER] and the others shine...
 0x02076ac4	intro	When my friends started thinking about jobs, I hardly gave my future a thought. I figured that in the big city I could do all kinds of things, and find something I really wanted to do. It's been almost a year since I moved to Tokyo...
 0x02076b61	intro	I found work to pay the bills, but city life is expensive. My savings are about to run out... Forget finding what I want to do, just getting by is hard enough.
-0x020771e8	email	FROM: Hachi␤SUBJ: An invitation♥␤Are you done with work yet? Why don't you come to Junko's room tonight? I'll be waiting♥
-0x020771ea	email	FROM: Hachi␤SUBJ: An invitation♥␤Are you done with work yet? Why don't you come to Junko's room tonight? I'll be waiting♥
+0x020771e8	email	FROM: Hachi␤SUBJ: An invitation♥␤Done with work yet? Won't you come to Junko's Room tonight? I'll be waiting♥
+0x020771ea	email	FROM: Hachi␤SUBJ: An invitation♥␤Done with work yet? Won't you come to Junko's Room tonight? I'll be waiting♥
 0x02077b1c	value	Guitar: [NAME]
 0x02077b38	value	Keyboard: [NAME]
 0x02077b58	value	Tambourine: [NAME]
@@ -157,25 +192,25 @@ ram_va	group	english
 0x02077ca2	email	FROM: Nana␤SUBJ: To [NAME]␤Can I come hang out at your place in [DAYS] day(s), at [TIME]:00?
 0x02077d04	email	FROM: Nobu␤SUBJ: To [NAME]␤I'm going to Right-On Unique in [DAYS] day(s), at [TIME]:00. Wanna come along, [NAME]?
 0x02077d06	email	FROM: Nobu␤SUBJ: To [NAME]␤I'm going to Right-On Unique in [DAYS] day(s), at [TIME]:00. Wanna come along, [NAME]?
-0x02077d74	email	FROM: Nobu␤SUBJ: To [NAME]␤Is it okay if I come over in [DAYS] day(s), at [TIME]:00? To your place, I mean, [NAME].
-0x02077d76	email	FROM: Nobu␤SUBJ: To [NAME]␤Is it okay if I come over in [DAYS] day(s), at [TIME]:00? To your place, I mean, [NAME].
+0x02077d74	email	FROM: Nobu␤SUBJ: To [NAME]␤Is it okay if I come over to your place in [DAYS] day(s), at [TIME]:00, [NAME]?
+0x02077d76	email	FROM: Nobu␤SUBJ: To [NAME]␤Is it okay if I come over to your place in [DAYS] day(s), at [TIME]:00, [NAME]?
 0x02077dd4	email	FROM: Yasu␤SUBJ: To [NAME]␤I'm going to the Dept. Store in [DAYS] day(s), at [TIME]:00. Would you come with me?
 0x02077dd6	email	FROM: Yasu␤SUBJ: To [NAME]␤I'm going to the Dept. Store in [DAYS] day(s), at [TIME]:00. Would you come with me?
-0x02077e44	email	FROM: Yasu␤SUBJ: To [NAME]␤Would it be all right if I came over in [DAYS] day(s), at [TIME]:00? To your place, [NAME].
-0x02077e46	email	FROM: Yasu␤SUBJ: To [NAME]␤Would it be all right if I came over in [DAYS] day(s), at [TIME]:00? To your place, [NAME].
-0x02077ea8	email	FROM: Takumi␤SUBJ: [NAME]␤Mind if I drop by in [DAYS] day(s), at [TIME]:00? I'd like to see your place, [NAME].
-0x02077eaa	email	FROM: Takumi␤SUBJ: [NAME]␤Mind if I drop by in [DAYS] day(s), at [TIME]:00? I'd like to see your place, [NAME].
+0x02077e44	email	FROM: Yasu␤SUBJ: To [NAME]␤Would it be all right if I came over to your place in [DAYS] day(s), at [TIME]:00, [NAME]?
+0x02077e46	email	FROM: Yasu␤SUBJ: To [NAME]␤Would it be all right if I came over to your place in [DAYS] day(s), at [TIME]:00, [NAME]?
+0x02077ea8	email	FROM: Takumi␤SUBJ: [NAME]␤Mind if I come and visit your place in [DAYS] day(s), at [TIME]:00, [NAME]?
+0x02077eaa	email	FROM: Takumi␤SUBJ: [NAME]␤Mind if I come and visit your place in [DAYS] day(s), at [TIME]:00, [NAME]?
 0x02077f14	email	FROM: Ren␤SUBJ: To [NAME]␤I'm heading to PARADISE in [DAYS] day(s), at [TIME]:00. Wanna come with me, [NAME]?
 0x02077f16	email	FROM: Ren␤SUBJ: To [NAME]␤I'm heading to PARADISE in [DAYS] day(s), at [TIME]:00. Wanna come with me, [NAME]?
-0x02077f90	email	FROM: Ren␤SUBJ: To [NAME]␤Can I come over in [DAYS] day(s), at [TIME]:00? To your place, [NAME].
-0x02077f92	email	FROM: Ren␤SUBJ: To [NAME]␤Can I come over in [DAYS] day(s), at [TIME]:00? To your place, [NAME].
-0x02077ff2	email	FROM: Ren␤SUBJ: To [NAME]␤Can I come over in [DAYS] day(s), at [TIME]:00? To your place, [NAME].
+0x02077f90	email	FROM: Ren␤SUBJ: To [NAME]␤Can I come over to your place in [DAYS] day(s), at [TIME]:00, [NAME]?
+0x02077f92	email	FROM: Ren␤SUBJ: To [NAME]␤Can I come over to your place in [DAYS] day(s), at [TIME]:00, [NAME]?
+0x02077ff2	email	FROM: Ren␤SUBJ: To [NAME]␤Can I come over to your place in [DAYS] day(s), at [TIME]:00, [NAME]?
 0x02078050	email	FROM: Reira␤SUBJ: Hello♪␤I'm going to Happy Berry in [DAYS] day(s), at [TIME]:00. Would you like to come with me, [NAME]?
 0x02078052	email	FROM: Reira␤SUBJ: Hello♪␤I'm going to Happy Berry in [DAYS] day(s), at [TIME]:00. Would you like to come with me, [NAME]?
 0x020780dc	email	FROM: Reira␤SUBJ: To [NAME]␤I'm going to the Family Diner in [DAYS] day(s), at [TIME]:00. Would you like to come too, [NAME]?
 0x020780de	email	FROM: Reira␤SUBJ: To [NAME]␤I'm going to the Family Diner in [DAYS] day(s), at [TIME]:00. Would you like to come too, [NAME]?
-0x02078160	email	FROM: Reira␤SUBJ: To [NAME]␤May I come and visit in [DAYS] day(s), at [TIME]:00? I'd love to see your place, [NAME].
-0x02078162	email	FROM: Reira␤SUBJ: To [NAME]␤May I come and visit in [DAYS] day(s), at [TIME]:00? I'd love to see your place, [NAME].
+0x02078160	email	FROM: Reira␤SUBJ: To [NAME]␤May I come and visit your place in [DAYS] day(s), at [TIME]:00, [NAME]?
+0x02078162	email	FROM: Reira␤SUBJ: To [NAME]␤May I come and visit your place in [DAYS] day(s), at [TIME]:00, [NAME]?
 0x020781cc	email	FROM: Naoki␤SUBJ: To [NAME]␤You free in [DAYS] day(s), at [TIME]:00, [NAME]? Let's hit the Family Diner again!
 0x020781ce	email	FROM: Naoki␤SUBJ: To [NAME]␤You free in [DAYS] day(s), at [TIME]:00, [NAME]? Let's hit the Family Diner again!
 0x02078234	email	FROM: Naoki␤SUBJ: To [NAME]␤Can I crash your place in [DAYS] day(s), at [TIME]:00? Pretty please, [NAME]!
@@ -186,31 +221,32 @@ ram_va	group	english
 0x0207830a	email	FROM: Hachi␤SUBJ: To [NAME]␤I'm thinking of going to Happy Berry in [DAYS] day(s), at [TIME]:00. Want to come with me?
 0x02078384	email	FROM: Hachi␤SUBJ: To [NAME]␤I'm thinking of going to the Family Diner in [DAYS] day(s), at [TIME]:00. Want to come with me?
 0x02078386	email	FROM: Hachi␤SUBJ: To [NAME]␤I'm thinking of going to the Family Diner in [DAYS] day(s), at [TIME]:00. Want to come with me?
-0x020783f4	email	FROM: Hachi␤SUBJ: To [NAME]␤Can I come over in [DAYS] day(s), at [TIME]:00? I want to see your place, [NAME]!
-0x020783f6	email	FROM: Hachi␤SUBJ: To [NAME]␤Can I come over in [DAYS] day(s), at [TIME]:00? I want to see your place, [NAME]!
-0x02078458	email	FROM: Nana␤SUBJ: Thanks for the email♥␤How are you doing? Anything happen today? So today, I... .................. Let's talk when you've got time. See ya!
-0x0207845a	email	FROM: Nana␤SUBJ: Thanks for the email♥␤How are you doing? Anything happen today? So today, I... .................. Let's talk when you've got time. See ya!
-0x02078500	email	FROM: Nobu␤SUBJ: Thanks for the email␤How's it going? Did anything fun happen today? So today, I... .................. Let's have a proper chat soon! Bye.
-0x02078502	email	FROM: Nobu␤SUBJ: Thanks for the email␤How's it going? Did anything fun happen today? So today, I... .................. Let's have a proper chat soon! Bye.
-0x020785a0	email	FROM: Yasu␤SUBJ: Thanks for the email␤Are you doing well? How was your day? As for me... .................. Let's talk more when we meet. See you.
-0x020785a2	email	FROM: Yasu␤SUBJ: Thanks for the email␤Are you doing well? How was your day? As for me... .................. Let's talk more when we meet. See you.
-0x02078648	email	FROM: Shin␤SUBJ: (no subject)␤How are you? Did anything fun happen today? As for me, today... .................. Next time, I want to see you. Bye for now.
-0x0207864a	email	FROM: Shin␤SUBJ: (no subject)␤How are you? Did anything fun happen today? As for me, today... .................. Next time, I want to see you. Bye for now.
+0x020783f4	email	FROM: Hachi␤SUBJ: To [NAME]␤Can I come hang out at your place in [DAYS] day(s), at [TIME]:00, [NAME]?
+0x020783f6	email	FROM: Hachi␤SUBJ: To [NAME]␤Can I come hang out at your place in [DAYS] day(s), at [TIME]:00, [NAME]?
+0x02078458	email	FROM: Nana␤SUBJ: Thanks♥␤How are you, [NAME]? Anything happen today? As for me... .................. Let's talk when you're free. See ya!
+0x0207845a	email	FROM: Nana␤SUBJ: Thanks♥␤How are you, [NAME]? Anything happen today? As for me... .................. Let's talk when you're free. See ya!
+0x02078500	email	FROM: Nobu␤SUBJ: Thanks␤Hey, [NAME]! Anything fun happen today? As for me... .................. Let's catch up soon! Bye.
+0x02078502	email	FROM: Nobu␤SUBJ: Thanks␤Hey, [NAME]! Anything fun happen today? As for me... .................. Let's catch up soon! Bye.
+0x020785a0	email	FROM: Yasu␤SUBJ: Thanks␤How are you, [NAME]? How was your day? As for me... .................. Let's talk when we meet. See you.
+0x020785a2	email	FROM: Yasu␤SUBJ: Thanks␤How are you, [NAME]? How was your day? As for me... .................. Let's talk when we meet. See you.
+0x02078648	email	FROM: Shin␤SUBJ: (no subject)␤How are you, [NAME]? Have fun today? I... .................. I'd love to see you next time, [NAME]. Bye!
+0x0207864a	email	FROM: Shin␤SUBJ: (no subject)␤How are you, [NAME]? Have fun today? I... .................. I'd love to see you next time, [NAME]. Bye!
 0x020786f8	email	FROM: Takumi␤SUBJ: Hey␤Thanks for the email. It made my day. Let's meet up when you have time. See you.
 0x020786fa	email	FROM: Takumi␤SUBJ: Hey␤Thanks for the email. It made my day. Let's meet up when you have time. See you.
-0x02078760	email	FROM: Ren␤SUBJ: (no subject)␤Thanks for the email. Let's take our time and meet up soon♥ Later.
-0x02078762	email	FROM: Ren␤SUBJ: (no subject)␤Thanks for the email. Let's take our time and meet up soon♥ Later.
-0x020787b8	email	FROM: Reira␤SUBJ: It's Reira!␤Thank you for the email! What did you do today? As for me... .................. Next time, let's meet and talk. Bye!
-0x020787ba	email	FROM: Reira␤SUBJ: It's Reira!␤Thank you for the email! What did you do today? As for me... .................. Next time, let's meet and talk. Bye!
-0x02078860	email	FROM: Naoki␤SUBJ: It's Naoki!␤Heyyy! How's life? So get this, today I... .................. Let's hang out again! Bye!
-0x02078862	email	FROM: Naoki␤SUBJ: It's Naoki!␤Heyyy! How's life? So get this, today I... .................. Let's hang out again! Bye!
-0x020788e8	email	FROM: Hachi␤SUBJ: Thanks for the email␤How are you? What did you do today? So today, I... .................. Let's have a nice long chat soon. See you!
-0x020788ea	email	FROM: Hachi␤SUBJ: Thanks for the email␤How are you? What did you do today? So today, I... .................. Let's have a nice long chat soon. See you!
+0x02078760	email	FROM: Ren␤SUBJ: (no subject)␤Thanks for the email. I'd love to hang out and take it easy soon♥ Later.
+0x02078762	email	FROM: Ren␤SUBJ: (no subject)␤Thanks for the email. I'd love to hang out and take it easy soon♥ Later.
+0x020787b8	email	FROM: Reira␤SUBJ: It's Reira!␤Thanks for writing! What did you do today, [NAME]? I... .................. Let's meet and talk soon. Bye!
+0x020787ba	email	FROM: Reira␤SUBJ: It's Reira!␤Thanks for writing! What did you do today, [NAME]? I... .................. Let's meet and talk soon. Bye!
+0x02078860	email	FROM: Naoki␤SUBJ: It's Naoki!␤[NAME]! How's life? So get this, today I... .................. Let's hang out again! Bye!
+0x02078862	email	FROM: Naoki␤SUBJ: It's Naoki!␤[NAME]! How's life? So get this, today I... .................. Let's hang out again! Bye!
+0x020788e8	email	FROM: Hachi␤SUBJ: Thanks␤How are you, [NAME]? What did you do today? I... .................. Let's have a long chat soon. See you!
+0x020788ea	email	FROM: Hachi␤SUBJ: Thanks␤How are you, [NAME]? What did you do today? I... .................. Let's have a long chat soon. See you!
+0x02079251	value	That's why I'm going to give this chance from [PARTNER] everything I have, as a stylist. I want to stand in the same light as [PARTNER] and the others...
 0x0207efa0	item	Nobu seems to want a guitar.
 0x0207eff4	item	Yasu seems to want the Afro.
 0x0207f010	item	Ren seems to want a guitar case.
 0x0207f02c	item	Naoki seems to want a game console.
-0x0207f04c	item	Hachi seems to want a Buu-saku.
+0x0207f04c	item	Hachi seems to want a Puu-saku.
 0x0207f06c	item	Nana seems to want a karaoke machine.
 0x0207f0ac	item	Nobu seems to want some candy.
 0x0207f12c	item	Yasu seems to want some sunglasses.
@@ -230,11 +266,10 @@ ram_va	group	english
 0x0207f5ec	item	Shin seems to want a Punk Ring.
 0x0207f614	item	Reira seems to want a Flower Hair Clip.
 0x0207f664	item	Nana seems to want the Plaid Skirt (RD).
-0x0207f6b4	item	Shin seems to want Neighborhood Wife 3.
+0x0207f6b4	item	Shin seems to want Wife Next Door 3.
 0x0207f77c	item	Shin seems to want a Wallet Chain.
 0x0207f844	item	Nobu seems to want ROCK ON JAPON #1.
-0x02080118	layout	Nene
-0x02080128	layout	Demon King Day
+0x02080128	layout	 ~ 
 0x02080130	layout	Demon King Day
 0x02080148	layout	Demon King Day
 0x02080154	layout	Demon King Day
@@ -242,22 +277,21 @@ ram_va	group	english
 0x0208016c	layout	CD Release Day
 0x0208017c	layout	CD Release Day
 0x0208018c	layout	Ran into Nana
-0x0208019c	layout	TRAPNEST Live
+0x0208019c	layout	TRAPNEST Show
 0x020801ac	layout	Ran into Nana
-0x020801bc	layout	BLAST Live
+0x020801bc	layout	BLAST Show
 0x020801cc	layout	Ran into Yasu
 0x020801dc	layout	Ran into Yasu
 0x020801ec	layout	Ran into Hachi
 0x020801fc	layout	Ran into Ren
-0x02080201	layout	Ran into someone
 0x0208020c	layout	Ran into Hachi
 0x0208021c	layout	Ran into Naoki
 0x0208022c	layout	  Rent....[COST] yen␤
-0x0208023c	layout	BLAST Guerrilla Live␤
-0x02080250	layout	TRAPNEST Guerrilla Live␤
+0x0208023c	layout	BLAST Guerrilla Show
+0x02080250	layout	TRAPNEST Guerrilla Show
 0x02080264	layout	Ran into Takumi
-0x02080278	layout	BLAST Guerrilla Live␤
-0x020802a0	layout	TRAPNEST Guerrilla Live␤
+0x02080278	layout	BLAST Guerrilla Show
+0x020802a0	layout	TRAPNEST Guerrilla Show
 0x020802b4	layout	Meal with Nana at the Family Diner
 0x020802c8	layout	Ran into Shin
 0x020802dc	layout	Meal with Naoki at the Family Diner
@@ -292,8 +326,8 @@ ram_va	group	english
 0x02080584	layout	Meet Reira at the Family Diner
 0x020805a4	layout	Meet Nobu at Right-On Unique
 0x020805c4	layout	Meet Hachi at Happy Berry
-0x020805e4	layout	BLAST live at the club NOIZE
-0x02080608	layout	TRAPNEST live at the club NOIZE
+0x020805e4	layout	BLAST show at the club NOIZE
+0x02080608	layout	TRAPNEST show at the club NOIZE
 0x0208062c	layout	Meet Nana at the Discount Shop
 0x02080650	layout	Meet Reira at Happy Berry
 0x02082728	name	Wednesday
@@ -319,7 +353,7 @@ ram_va	group	english
 0x02082808	name	Hair & Makeup 
 0x02082820	name	Music Writer 
 0x0208282c	name	Studio Photographer 
-0x02082838	name	Stylist 
+0x02082838	name	Pro Stylist 
 0x02082844	name	Cinema Technician 
 0x02082854	name	Moving Service 
 0x02082864	name	Store Cashier 
@@ -335,7 +369,7 @@ ram_va	group	english
 0x02082904	name	Cinema General Staff 
 0x02082914	name	Paper Route (Morning) 
 0x02082924	name	Photographer's Assistant 
-0x02082934	value	[HOUR]:00 Change OK
+0x02082934	layout	 [HOUR]:00 Available
 0x02082944	layout	 is closed today.
 0x02082954	name	Salon Assistant 
 0x02082964	name	Magazine Fashion 
@@ -353,7 +387,7 @@ ram_va	group	english
 0x02082a34	name	Karaoke Clerk 
 0x02082a48	layout	Interview at Junko's Room
 0x02082a5c	name	Event Setup Staff 
-0x02082a70	value	[HOUR]:00 After hours.
+0x02082a70	layout	 [HOUR]:00 Off hours
 0x02082a84	layout	Interview at Junko's Room
 0x02082a98	layout	Work at Junko's Room
 0x02082aac	layout	Work at Junko's Room
@@ -454,8 +488,8 @@ ram_va	group	english
 0x020835c6	layout	 Below the minimum␤   hours per day
 0x020835e8	layout	 Two jobs can't be␤    back to back
 0x020835ea	layout	 Two jobs can't be␤    back to back
-0x0208360c	layout	 You can only start␤    once per day
-0x0208360e	layout	 You can only start␤    once per day
+0x0208360c	layout	 You can only start␤  1 shift per day
+0x0208360e	layout	 You can only start␤  1 shift per day
 0x02083630	layout	Operations staff at the club NOIZE
 0x02083654	layout	Operations staff interview at the club NOIZE
 0x02083678	layout	Musician at COOKIE MUSIC
@@ -489,8 +523,8 @@ ram_va	group	english
 0x02084f38	item	You got a set of lenses!
 0x02084fec	item	You got a fancy hand mirror!
 0x020851b0	item	You got a music sequencer!
-0x0208527c	item	Got the Buu-saku Mini Room!
-0x020852c4	item	Got a top-of-the-line mini recorder!
+0x0208527c	item	You got the Puu-saku Mini Room!
+0x020852c4	item	You got a top-of-the-line mini cassette recorder!
 0x020852f8	value	[NAME], do you want kids?
 0x020853dc	value	[NAME], do you like to study?
 0x02085474	value	Hey, [NAME], what does "nagashi" mean?
@@ -526,11 +560,11 @@ ram_va	group	english
 0x02086038	value	[NAME], what do you think makes good everyday wear?
 0x02086090	value	Hey, [NAME], what do you think of mahjong?
 0x020860e8	value	By the way, [NAME], how do you like your food seasoned?
-0x02086140	value	[NAME], what comes to mind when you think of Nagoya food?
+0x02086140	value	[NAME], what comes to mind when you think of Nagoya specialties?
 0x02086198	value	Hey, [NAME], what would you give to someone you like?
 0x020861f0	value	[NAME], if you had time to kill at a lake, what would you do?
 0x02086248	value	Hey, [NAME], if you got a piercing, where would you want it?
-0x020862a4	value	Hey, [NAME], what kind of food do you like best?
+0x020862a4	value	Hey, [NAME], what kind of food do you think tastes best?
 0x02086300	value	[NAME], what do you think of men who can't hold their drink?
 0x0208635c	value	[NAME], what do you like to do when you're bored with friends?
 0x020863b8	value	Hey, [NAME]. What do you think of punk music?
@@ -552,7 +586,7 @@ ram_va	group	english
 0x02086a34	value	[NAME], what would you do if you got locked in an old storehouse?
 0x02086a94	value	If you and your best friend fell for the same guy, what would you do, [NAME]?
 0x02086af4	value	[NAME], what do you think of guys who always end up running errands for others?
-0x02086b54	value	Hey, [NAME], what food comes to mind when you think of Nagoya?
+0x02086b54	value	Hey, [NAME], what Nagoya specialty comes to mind?
 0x02086bb4	value	[NAME], how do you like your miso soup?
 0x02086c14	value	[NAME], what words would you want to hear in a proposal?
 0x02086c74	value	Hey, [NAME]. On a fresh, clear morning, what do you feel like drinking?
@@ -571,7 +605,7 @@ ram_va	group	english
 0x02087334	value	By the way, [NAME], what kind of music do you think is good?
 0x02087394	value	Hey, [NAME], what's good to eat in Hakata?
 0x020873f4	value	Hey, [NAME]. What song do you want someone to sing at your wedding?
-0x020874bc	value	Hey, [NAME], when Ren announces his wedding, I bet it'll be...
+0x020874bc	value	Hey, [NAME], about Ren's wedding press conference...
 0x02087520	value	[NAME], what simple, everyday food do you sometimes crave?
 0x02087584	value	[NAME], what food would you miss on a long trip abroad?
 0x020875e8	value	Hey, [NAME]. What would worry you about being a housewife?
@@ -587,8 +621,8 @@ ram_va	group	english
 0x02087b60	value	Oh, so you come here too, [NAME]. Got a favorite instrument?
 0x02087bc4	value	Say, [NAME], if someone proposed to you, what would you want to answer?
 0x02087c28	value	[NAME], what kind of watch do you think would suit me?
-0x02087cf0	value	Hey, [NAME], what do you like to buy to eat at the convenience store?
-0x02087db8	value	Hey, [NAME], what do you think of a grown man with bleached blond hair?
+0x02087cf0	value	Hey, [NAME], what do you like to grab from the convenience store?
+0x02087db8	value	Hey, [NAME], what do you think of a middle-aged guy with blond hair?
 0x02087e1c	value	Hey, [NAME]. If I took up knitting, what should I knit?
 0x02087e80	value	Hey, [NAME]. What do you do when you're bored, stuck in traffic?
 0x02087ee4	value	[NAME], if you were going to cook for me, what would you make?
@@ -602,7 +636,7 @@ ram_va	group	english
 0x020883b4	value	Hey, [NAME]. What do you think of a man who never answers your emails?
 0x0208841c	value	[NAME], for a child to grow up right, who needs to have their act together?
 0x02088484	value	[NAME], what do you think is the one thing I never forget, even on tour?
-0x020884ec	value	Hey, [NAME]. What should I do to find new band members?
+0x020884ec	value	Hey, [NAME]. How should you go about finding new band members?
 0x02088554	value	Say, [NAME], if you started a band, how would you find your members?
 0x020885bc	value	[NAME], could you throw away a steady life for the man you love?
 0x0208868c	value	Hey, [NAME], what should I do to kill time at the hotel on tour?
@@ -615,10 +649,10 @@ ram_va	group	english
 0x02088a3c	value	Hey, [NAME], which seat would you want at a TRAPNEST show?
 0x02088aa8	value	[NAME], what do you think I should do to kill time at the hotel?
 0x02088b80	value	Hey, [NAME], when you want to join a band, what do you check?
-0x02088bec	value	I'm curious, [NAME]. What accessory goes right on your body?
+0x02088bec	value	I'm curious, [NAME]. What accessory do you wear right on your body?
 0x02088c58	value	Hey, [NAME], if I bought a laptop, what should I use it for?
 0x02088d30	value	Hey. When you drink too much and end up late for work the next day, what do you do, [NAME]?
-0x02088d9c	value	[NAME]. Taking over the family home, or chasing your dream? Which would you choose?
+0x02088d9c	value	[NAME]. Taking over the family business, or chasing your dream? Which would you choose?
 0x02088e08	value	Hey, [NAME], what do you think I always take with me on tour?
 0x02088fb8	value	Hey, [NAME]. What dish would you want to cook first for someone you love?
 0x02089024	value	Hey, [NAME]. When you go to karaoke, what instrument do you end up picking up?
@@ -642,51 +676,50 @@ ram_va	group	english
 0x02089e74	value	Hey, [NAME]. They have fitness gear here too. What would you recommend for a pregnant woman?
 0x02089ee8	value	[NAME], what would you put as the subject of an email you want only one person to read?
 0x02089f5c	value	By the way, [NAME], did you know?
-0x02089fa9	value	If you see him too, [NAME], say hi, okay?
-0x0208a12c	value	I'm curious. When you sing on an empty stomach, what happens to you, [NAME]?
+0x02089fa9	value	If you run into him, [NAME], say hi, okay?
+0x0208a12c	value	I'm curious. What do you think happens when you sing on an empty stomach, [NAME]?
 0x0208a288	value	By the way, [NAME], did you know?
-0x0208a2d7	value	If you see him too, [NAME], say hi, okay?
+0x0208a2d7	value	If you run into him, [NAME], say hi, okay?
 0x0208aaf0	value	By the way, [NAME], did you know?
-0x0208ab40	value	If you see him too, [NAME], say hi, okay?
+0x0208ab40	value	If you run into him, [NAME], say hi, okay?
 0x0208ab68	value	By the way, [NAME], I ran into Nobu at the park the other day.
-0x0208abb8	value	If you see him too, [NAME], say hi, okay?
+0x0208abb8	value	If you run into him, [NAME], say hi, okay?
 0x0208ae38	value	Hey, [NAME], what would be a really wild disguise, so the paparazzi won't spot me?
 0x0208aeb0	value	By the way, [NAME], did you know?
-0x0208af03	value	If you see him too, [NAME], say hi, okay?
+0x0208af03	value	If you run into him, [NAME], say hi, okay?
 0x0208b018	value	By the way, [NAME], did you know?
-0x0208b069	value	If you see her too, [NAME], say hi, okay?
+0x0208b069	value	If you run into her, [NAME], say hi, okay?
 0x0208b090	value	By the way, [NAME], did you know?
-0x0208b0e3	value	If you see her too, [NAME], say hi, okay?
+0x0208b0e3	value	If you run into her, [NAME], say hi, okay?
 0x0208b108	value	By the way, [NAME], I ran into Yasu at the CD shop the other day.
-0x0208b15c	value	If you see him too, [NAME], say hi, okay?
-0x0208b200	value	Just for reference, [NAME]. What do you think you should have a hopeless delinquent do?
+0x0208b15c	value	If you run into him, [NAME], say hi, okay?
+0x0208b200	value	Just for reference, [NAME]. What do you think you should have a hopeless delinquent boy do?
 0x0208b27c	value	By the way, [NAME], I ran into Nana at the convenience store the other day.
-0x0208b2d0	value	If you see her too, [NAME], say hi, okay?
+0x0208b2d0	value	If you run into her, [NAME], say hi, okay?
 0x0208b374	value	By the way, [NAME], I ran into Nobu at the convenience store the other day.
-0x0208b3cb	value	If you see him too, [NAME], say hi, okay?
+0x0208b3cb	value	If you run into him, [NAME], say hi, okay?
 0x0208b3f0	value	By the way, [NAME], I ran into Reira at the live house the other day.
-0x0208b448	value	If you see her too, [NAME], say hi, okay?
+0x0208b448	value	If you run into her, [NAME], say hi, okay?
 0x0208b470	value	By the way, [NAME], did you know?
-0x0208b4c9	value	If you see him too, [NAME], say hi, okay?
+0x0208b4c9	value	If you run into him, [NAME], say hi, okay?
 0x0208b4f0	value	By the way, [NAME], I ran into Naoki at the drugstore the other day.
-0x0208b54a	value	If you see him too, [NAME], say hi, okay?
-0x0208b570	value	By the way, [NAME], I ran into Shin at the Discount Shop the other day.
-0x0208b5d2	value	If you see him too, [NAME], say hi, okay?
-0x0208b5f8	value	By the way, [NAME], I ran into Shin at a punk clothes shop the other day.
-0x0208b65c	value	If you see him too, [NAME], say hi, okay?
+0x0208b54a	value	If you run into him, [NAME], say hi, okay?
+0x0208b570	value	By the way, [NAME], I ran into Shin-chan at the Discount Shop the other day.
+0x0208b5d2	value	If you run into him, [NAME], say hi, okay?
+0x0208b5f8	value	By the way, [NAME], I ran into Shin-chan at a punk clothes shop the other day.
+0x0208b65c	value	If you run into him, [NAME], say hi, okay?
 0x0208b684	value	By the way, [NAME], I ran into Takumi at the karaoke place the other day.
-0x0208b6ed	value	If you see him too, [NAME], say hi, okay?
+0x0208b6ed	value	If you run into him, [NAME], say hi, okay?
 0x0208b714	value	By the way, [NAME], did you know?
-0x0208b780	value	If you see him too, [NAME], say hi, okay?
+0x0208b780	value	If you run into him, [NAME], say hi, okay?
 0x0208b901	value	#[VAL]! Nothing feels better than that.
-0x0208b924	value	I only came in #[VAL], but it was fun.
-0x0208b926	value	I only came in #[VAL], but it was fun.
-0x0208bc0b	value	Ah! It's time for my [NAME]interview.
-0x0208bc37	value	Ah! It's time for my [NAME]shift.
+0x0208b924	value	I had fun, whatever my rank.
+0x0208bc0b	value	Oh! It's time for my [NAME]interview.
+0x0208bc37	value	Oh! It's time for my [NAME]shift.
 0x0208bee6	value	[NAME], could you make a display card for the CDs out front?
 0x0208c43a	value	[NAME], everyone always loves the display cards you make!
-0x0208c613	value	Ah! It's time for my [NAME]interview.
-0x0208c63f	value	Ah! It's time for my [NAME]shift!
+0x0208c613	value	Oh! It's time for my [NAME]interview.
+0x0208c63f	value	Oh! It's time for my [NAME]shift!
 0x0208cb7b	value	The photo fee is [PRICE] yen.
 0x0208cd33	item	New job added: "Photo Studio - Studio Photographer".
 0x0208d1ae	item	New job added: "Design Office - Designer".
@@ -781,12 +814,12 @@ ram_va	group	english
 0x020998e0	item	New job added: "Talent Agency - Model".
 0x02099be4	item	and "Rental Studio - Studio Musician".
 0x0209a6cb	value	So, [NAME].
-0x0209a794	item	have been added to the list.
+0x0209a794	item	have been added to Find Work.
 0x0209b44e	value	Welcome, [NAME]. Have you been studying hair and makeup since then?
 0x0209b628	value	I could use some help right now. [NAME], how about doing hair and makeup with me?
 0x0209b6ba	item	New job added: "Talent Agency - Hair & Makeup".
 0x0209ba92	value	There, [NAME]. Your hair's all done.
-0x0209bb9e	value	Yes. With each new makeup, [NAME] shows us a whole different face.
+0x0209bb9e	value	Yes. With each new makeup look, [NAME] shows us a whole different face.
 0x0209bd13	item	New job added: "Talent Agency - Model".
 0x0209be8f	value	I've been waiting, [NAME]. Sorry for calling you out of the blue.
 0x0209c1fb	value	I've been waiting, [NAME]. Sorry for calling you out of the blue.
@@ -815,7 +848,6 @@ ram_va	group	english
 0x0209fcfa	value	Really?! It's all thanks to you, [NAME]. Thank you!
 0x0209fe29	value	Oh! [NAME].
 0x020a00ab	value	Huh? [NAME]. What's wrong?
-0x020a05d8	value	Your part-time job number is incorrect.
 0x020a0971	value	Yeah, let's come again, [NAME]!
 0x020a104e	value	[NAME], did you get your parents to understand?
 0x020a1219	value	Yeah. Seeing how hard you work, [NAME], keeps me going, too.
@@ -823,7 +855,7 @@ ram_va	group	english
 0x020a1ab0	value	Oh, right. We're off to the after-party. You should come too, [NAME].
 0x020a1ca1	value	Well, I want a new shirt. And I wanted you to help me choose, [NAME].
 0x020a1d6c	value	Man, there are way too many clothes here! Which one do you like, [NAME]?
-0x020a1f4f	value	Really? It's thanks to you, [NAME].
+0x020a1f4f	value	Really? It's thanks to you, [NAME]. Thanks.
 0x020a20f7	value	Oh! [NAME]! Over here!
 0x020a219f	value	Never mind that, [NAME], I have big news!
 0x020a25dd	value	Yeah, I want a new jacket. Will you help me choose, [NAME]?
@@ -840,7 +872,7 @@ ram_va	group	english
 0x020a4e6b	value	Yes, you did! Thanks to you, [NAME], I think I can write something good.
 0x020a570e	value	Right. You, [NAME].
 0x020a5780	value	I don't know why, but I want you to hear this song before anyone else, [NAME].
-0x020a5b5e	value	Mmm♪ I like your room, [NAME]. I can relax here somehow.
+0x020a5b5e	value	Mmm♪ I like your room, [NAME]. It's so relaxing here.
 0x020a68f3	value	Hello? Is this [NAME]?
 0x020a6c71	value	...[NAME]...
 0x020a6cb7	value	...I'm the one who should thank you. You've saved me so many times, [NAME].
@@ -869,7 +901,7 @@ ram_va	group	english
 0x020aae8b	value	Hello? Is this [NAME]?
 0x020aafe9	value	[NAME]. How are you doing?
 0x020ab05b	value	Thank you, [NAME].
-0x020ab094	value	Ahh, your room always calms me down, [NAME], no matter when I come.
+0x020ab094	value	Ahh, your room is always so relaxing, [NAME], no matter when I come.
 0x020ab1e6	value	I think your room is where I feel the most at home, [NAME].
 0x020ab23a	value	So... [NAME], you find what you want to do, too, and stay here forever, okay?
 0x020ab27e	value	I don't want you to go away, [NAME]...
@@ -895,20 +927,20 @@ ram_va	group	english
 0x020addca	value	Oh! What a coincidence! [NAME]!
 0x020adfba	value	By the way, [NAME], have you found what you want to do yet?
 0x020ae04b	value	Hey, [NAME].
-0x020ae1c1	value	It made me think, [NAME] is someone who truly cares about other people.
+0x020ae1c1	value	It made me think, "[NAME] is someone who truly cares about other people."
 0x020ae23a	value	You're so kind, [NAME]. With that, you can succeed at anything you do!
 0x020ae9dd	value	I'm in your neighborhood right now, [NAME]. Can I come over to your place?
 0x020aeb23	value	[NAME]. How are you doing?
-0x020aebde	value	I don't know why, [NAME], but your room calms me down♪
+0x020aebde	value	I don't know why, [NAME], but your room puts me at ease♪
 0x020aed5d	value	Oh... So you've got it tough too, [NAME].
 0x020aee1d	value	You'll be okay. I'm sure you'll find it, [NAME].
 0x020af77f	value	Oh, hey. [NAME], if you're free, want to go somewhere and have some tea?
 0x020af92d	value	By the way, [NAME], what do you do for work these days?
 0x020afad3	value	I see. You've got it tough too, [NAME].
-0x020afd6b	value	Oh, there you are♪ [NAME], thank you for coming♪
+0x020afd6b	value	There you are♪ Thank you for coming, [NAME]♪
 0x020aff55	value	Exactly! I'm so glad you understand, [NAME].
 0x020b0051	value	Oh, [NAME], look, look! What about this one?
-0x020b0165	value	Yeah! It's all thanks to you, [NAME]♪
+0x020b0165	value	Yeah! It's all thanks to you, [NAME]. Thank you♪
 0x020b0315	value	See you♪ [NAME]!
 0x020b0393	value	It's me. [NAME]?
 0x020b03ab	value	I'm in your neighborhood right now. Mind if I come over to your place, [NAME]?
@@ -924,7 +956,7 @@ ram_va	group	english
 0x020b1a97	value	Oh! Hide, [NAME]!
 0x020b1c83	value	Actually, it isn't, but you're special, [NAME]!
 0x020b1d57	value	[NAME], I hope you find what you want to do. Hang in there.
-0x020b234e	value	All right. I've had a good look at your room, [NAME], so I guess I'll head home.
+0x020b234e	value	All right. I've really enjoyed hanging out in your room, [NAME], so I guess I'll head home.
 0x020b256e	value	Oh! [NAME]!
 0x020b2609	value	Hey, [NAME]! If you've got time, want to have some tea with me?
 0x020b279b	value	By the way, [NAME], what kind of work do you do now?
@@ -957,19 +989,19 @@ ram_va	group	english
 0x020b5298	value	[NAME]. Did something happen?
 0x020b52c0	value	[NAME]? What is it?
 0x020b52e0	value	[NAME]. What's going on?
-0x020b5307	value	[NAME]! What's wrong, did something happen?
+0x020b5307	value	[NAME]! What's wrong? Did something happen?
 0x020b5333	value	[NAME]! What's up?
 0x020b5e75	value	It's me. [NAME]?
 0x020b5fc4	value	Thanks for coming all this way. I just felt like talking to you, [NAME].
 0x020b6177	value	But I bet your cooking tastes better, [NAME].
-0x020b61b8	value	Won't you treat me some time? To your home cooking, [NAME].
+0x020b61b8	value	Won't you treat me sometime? To your home cooking, [NAME].
 0x020b6224	value	By the way, [NAME], what kind of work do you do now?
 0x020b6345	value	Huh. They've got it tough. Your parents, I mean, [NAME].
 0x020b64e0	value	[NAME], if you get good enough, working with us might not be just a dream.
 0x020b6669	value	I've already moved [COUNT] times this month, so I'd better not...
-0x020b6b35	value	The deposit and key money come to [MONEY] yen, and the rent is [PRICE] yen. Will you take it?
+0x020b6b35	value	The deposit and key money come to [MONEY]00 yen, and the rent is [PRICE]00 yen. Will you take it?
 0x020b6ce3	value	Thank you. You can move in [DAYS] day(s) from now. We'll have it nice and clean for you.
-0x020b6d4f	value	Paid [MONEY] yen for the deposit and key money. Cash left: [MONEY] yen
+0x020b6d4f	value	Paid [MONEY]00 yen for the deposit and key money. Cash left: [MONEY] yen.
 0x020b70af	value	Is this about the job? Then I'll be waiting on day [DAYS] at [HOUR]:00♥
 0x020b70fa	value	Is this about the job? Then we'll expect you on day [DAYS] at [HOUR]:00.
 0x020b714b	value	About the job? Then come to the shop on day [DAYS] at [HOUR]:00.
@@ -995,7 +1027,7 @@ ram_va	group	english
 0x020b7722	value	Is this about the job? Then please come on day [DAYS] at [HOUR]:00.
 0x020b7da1	value	Yeah. They suit you, [NAME].
 0x020b815b	value	Yeah. You and your clothes are both really cute, [NAME]!
-0x020b9604	value	Ah! It's time for my [NAME]shift.
+0x020b9604	value	Oh! It's time for my [NAME]shift.
 0x020b97fe	value	[NAME]. You don't have to come anymore.
 0x020b98b3	value	Oh, [NAME]. You don't have to come anymore.
 0x020b9911	value	[NAME]. You needn't come anymore.
@@ -1007,12 +1039,12 @@ ram_va	group	english
 0x020bb6e9	value	[VAL] has been selected.
 0x020bb759	value	[VAL] has been selected.
 0x020bb9b0	value	CNT0 is [VAL]. CNT6 is [VAL]. CNT7 is [VAL].
-0x020bbb03	value	PRM00 is set. PRM10 is set. PRM3f is set.
-0x020bbb42	value	Adding CNT7 to PRM00. Currently, PRM00 is , CNT7 is .
-0x020bbb84	value	PRM00 has become . By the way, CNT7 remains unchanged.
-0x020bbc11	value	Current time is now [TIME].
-0x020bbc2e	value	Next, using CNT0, advance time by minutes.
-0x020bbca7	value	Current time is now [TIME].
+0x020bbb03	value	PRM00 is [VAL]. PRM10 is [VAL]. PRM3f is [VAL].
+0x020bbb42	value	Adding CNT7 to PRM00. Currently, PRM00 is [VAL], CNT7 is [VAL].
+0x020bbb84	value	PRM00 has become [VAL]. By the way, CNT7 remains [VAL].
+0x020bbc11	value	Current time is now [HOUR]:[MIN].
+0x020bbc2e	value	Next, using CNT0, advance time by [VAL] minutes.
+0x020bbca7	value	Current time is now [HOUR]:[MIN].
 0x020bc4e1	value	[NAME]! I never thought I'd meet you in a place like this. It makes me so happy.
 0x020bc554	value	Hey, [NAME]. What a coincidence. What are you doing?
 0x020bc587	value	[NAME]? What a coincidence. What were you doing?
@@ -1052,34 +1084,33 @@ ram_va	group	english
 0x020bdfd6	value	That's right. Let's leave it to [NAME].
 0x020bf03d	value	You skipped the [NAME]interview.
 0x020bf079	value	You skipped your [NAME]shift.
-0x020bf0d1	value	An invalid reservation cancel occurred. Type #, Number #
+0x020bf0d1	value	An invalid reservation cancel occurred. Type #[VAL], Number #[VAL]
 0x020bf20b	value	You skipped the [NAME]interview.
 0x020bf247	value	You skipped your [NAME]shift.
-0x020bf29f	value	An invalid reservation cancel occurred. Type #, Number #
+0x020bf29f	value	An invalid reservation cancel occurred. Type #[VAL], Number #[VAL]
 0x020bf31c	value	Oh no! I missed my [NAME]interview!
 0x020bf3e7	value	Oh no! I'll never make it to my [NAME]shift now...
 0x020bf460	value	Oh no! My [NAME]shift is already over...
-0x020bf563	value	[NAME]pay went up to [PRICE] yen.
-0x020bf565	value	Your pay went up to [PRICE] yen.
-0x020bf593	value	[NAME]pay went down to [PRICE] yen.
-0x020bf595	value	Your pay went down to [PRICE] yen.
-0x020bf5c4	value	You earned [MONEY] yen.
-0x020bf5c6	value	You earned [MONEY] yen.
+0x020bf563	value	[NAME]hourly pay went up to [PRICE] yen.
+0x020bf565	value	Your hourly pay went up to [PRICE] yen.
+0x020bf593	value	[NAME]hourly pay went down to [PRICE] yen.
+0x020bf595	value	Your hourly pay went down to [PRICE] yen.
+0x020bf5c4	value	You got paid.
 0x020bf932	value	[NAME]pay: [MONEY] yen.
 0x020bf934	value	Your pay: [MONEY] yen.
 0x020bf957	value	You now have [MONEY] yen.
 0x020bf9f0	value	You earned [MONEY] yen from your side job.
 0x020bfa16	value	You now have [MONEY] yen.
-0x020bfa92	value	Rent: [MONEY] yen.
+0x020bfa92	value	Rent: [MONEY]00 yen.
 0x020bfb72	value	Expense #[COUNT]: [MONEY] yen.
 0x020bfb9d	value	You now have [MONEY] yen.
-0x020bfbba	value	An invalid reservation has occurred. Type #, Number #
+0x020bfbba	value	An invalid reservation has occurred. Type #[VAL], Number #[VAL]
 0x020c0209	value	[NAME]! Relax, relax♪
 0x020c0390	value	[NAME]! Make me look pretty, okay♪
 0x020c03fd	value	You know what makes me attractive, [NAME], don't you? I'm expecting some lovely photos.
 0x020c5366	item	By the way, Nana wanted Art Poster A.
-0x020c53aa	item	By the way, Nobu wanted some candy.
-0x020c53ec	item	By the way, Yasu wanted an afro wig.
+0x020c53aa	item	By the way, Nobu wanted some Candy.
+0x020c53ec	item	By the way, Yasu wanted an Afro Wig.
 0x020c5431	item	By the way, Shin-chan wanted a Wallet Chain.
 0x020c547d	item	By the way, Takumi wanted a Men's Necktie.
 0x020c54c4	item	By the way, Ren wanted the Monthly Manga.
@@ -1096,25 +1127,25 @@ ram_va	group	english
 0x020c57bf	item	By the way, Nana wanted a Karaoke Machine.
 0x020c5800	item	By the way, Nobu wanted a Guitar.
 0x020c583c	item	By the way, Yasu wanted some Premium Sake.
-0x020c5881	item	By the way, Shin-chan wanted Neighborhood Wife 3.
+0x020c5881	item	By the way, Shin-chan wanted Wife Next Door 3.
 0x020c58cf	item	By the way, Takumi wanted some DTM Software.
 0x020c5914	item	By the way, Ren wanted a Guitar Case.
 0x020c5953	item	By the way, Reira wanted a Coat (YL).
 0x020c5998	item	By the way, Naoki wanted some Drumsticks.
-0x020c59f5	item	By the way, Hachi wanted a Buu-saku.
+0x020c59f5	item	By the way, Hachi wanted a Puu-saku.
 0x020c5a36	item	By the way, Hachi wanted a Jacket (WH).
 0x020c5a7d	item	By the way, Hachi wanted a Yumeko Doll.
 0x020c5d82	value	How's it going, [NAME]?
 0x020c5f0d	item	You got Nana's mic!
 0x020c5fed	value	I'm so glad we asked you, [NAME]!
-0x020c6117	item	You got a Terashima Inn ticket!
+0x020c6117	item	You got a Terashima Inn voucher!
 0x020c6208	value	I'm glad we asked you to do the job, [NAME].
 0x020c62be	value	Yeah. I'm sure you'll be busy from now on, [NAME], but let's play together sometimes.
 0x020c631e	item	You got mahjong tiles!
 0x020c63fd	value	It's all thanks to you, [NAME]!
 0x020c644e	value	It's okay. Everyone's saying they're glad we asked you, [NAME].
 0x020c64f4	value	Yeah. I'm sure it'll look good on you too, [NAME].
-0x020c6537	item	You got Shin's earring!
+0x020c6537	item	You got Shin's piercings!
 0x020c65bb	value	[NAME], what were you doing?
 0x020c6646	value	Maybe that's thanks to you, [NAME].
 0x020c674a	item	You got a rubber duck!
@@ -1126,7 +1157,7 @@ ram_va	group	english
 0x020c6ca4	value	Everyone's saying it. That you've got good taste, [NAME], and that you're a hard worker♪
 0x020c6d8c	item	You got a luxury crown!
 0x020c6fbf	item	You got a weekly job magazine!
-0x020c7068	item	Sold an afro wig to Yasu...
+0x020c7068	item	Sold an Afro Wig to Yasu...
 0x020c7128	item	Sold a Punk Ring to Shin...
 0x020c71f7	item	Sold a Punk Bangle to Ren...
 0x020c72ba	item	Sold a Wallet Chain to Shin...
@@ -1138,16 +1169,16 @@ ram_va	group	english
 0x020c775d	item	Sold a Plaid Skirt (RD) to Nana...
 0x020c782c	item	Sold ROCK ON JAPON #1 to Nobu...
 0x020c790c	item	Sold the Monthly Manga to Ren...
-0x020c79d0	item	Sold Neighborhood Wife 3 to Shin...
+0x020c79d0	item	Sold Wife Next Door 3 to Shin...
 0x020c7a9e	item	Sold a Guitar to Nobu...
 0x020c7b5c	item	Sold a Tambourine to Reira...
-0x020c7c19	item	Sold a Buu-saku to Hachi...
+0x020c7c19	item	Sold a Puu-saku to Hachi...
 0x020c7cd0	item	Sold a Yumeko Doll to Hachi...
 0x020c7d91	item	Sold a Karaoke Machine to Nana...
 0x020c7e58	item	Sold a Hair Dryer to Takumi...
 0x020c7f25	item	Sold DTM Software to Takumi...
 0x020c7ff5	item	Sold a Game Console to Naoki...
-0x020c80bc	item	Sold candy to Nobu...
+0x020c80bc	item	Sold Candy to Nobu...
 0x020c817b	item	Sold Art Poster A to Nana...
 0x020c8244	item	Sold Premium Sake to Yasu...
 0x020c8316	item	Sold a Guitar Case to Ren...
@@ -1182,20 +1213,19 @@ ram_va	group	english
 0x020cb1b6	value	Yeah, right?! I think so too! You and I totally get along, [NAME], so I'm super happy!
 0x020cb2a3	value	Huh. So that's what you think, [NAME]. Oh, it's almost time!
 0x020cb2f4	value	Ahahaha. You're so funny, [NAME]! Oh, it's almost time!
-0x020cb345	value	Ding-dong! That's right! Are you my soulmate, [NAME]? I want to be with you forever.
+0x020cb345	value	Ding-ding! That's right! Are you my soulmate, [NAME]? I want to be with you forever.
 0x020cb43f	value	No way. Are you being serious, [NAME]? Oh, it's almost time!
 0x020cb4fa	value	Yeah. I think so too. You and I get along, [NAME], so I'm super happy!
 0x020cb5db	value	So that's what you think, [NAME]. Yeah, I get it. Oh, well, I'm going now.
 0x020cb694	value	Oh, you know so much♪ It's like you know everything about me, [NAME].
 0x020cd920	value	You were amazing today, [NAME]! You're a huge help.
-0x020cd953	value	You worked so hard today, [NAME]. I, Misato, am deeply moved!
+0x020cd953	value	You worked so hard today, [NAME]. I'm deeply moved!
 0x020cd999	value	You were amazing today! I feel like I could leave the store to you, [NAME].
 0x020ceffa	intro	Good evening!
 0x020cf051	intro	Welcome. Oh? Is this your first time here?
 0x020cf075	intro	Oh, yes.
 0x020cf08b	intro	I'm Junko. And this place is called Junko's Room. Nice to meet you.
 0x020cf0c3	intro	Junko-san, right? N-Nice to meet you!
-0x020cf906	value	Hey, hey, Yasu. Aren't you scaring her?
 0x020cff47	intro	Meeting a cute girl like you is like a dream for me, too.
 0x020d000f	intro	Hitting on someone right in front of me? You've got some nerve.
 0x020d0070	intro	No, I was just saying hello. Just hello.
@@ -1225,10 +1255,10 @@ ram_va	group	english
 0x020d9d69	value	Oh, [NAME]! Sorry for calling you out so suddenly.
 0x020d9dbc	value	Actually, I've been hearing about you all over the place, [NAME].
 0x020d9ecd	value	Actually, everyone's saying your hair and makeup work is really good, [NAME].
-0x020da268	value	Yeah! I think the articles you write are awesomely interesting, [NAME]...
+0x020da268	value	Yeah! I think the articles you write are super interesting, [NAME]...
 0x020da2a6	value	And Mr. Kudo, who's in charge, knows how good you are, [NAME], and said yes right away...
 0x020da34c	value	Actually, everyone's saying your photos are really good, [NAME].
-0x020da38f	value	I think your work is awesomely cool too, [NAME].
+0x020da38f	value	I think your work is seriously cool too, [NAME].
 0x020da47c	value	Actually, everyone's saying your stage design is really good, [NAME].
 0x020da5e7	value	[NAME]! Sorry for calling you out so suddenly.
 0x020da64d	value	Actually, I've been hearing about you all over the place, [NAME].

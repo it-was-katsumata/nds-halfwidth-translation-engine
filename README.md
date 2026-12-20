@@ -72,13 +72,13 @@ For technical details see:
 python src/populate_script_text.py
 ```
 
-**Input:** `roms/YNAJA4_00.nds` + `translation_data/script_map.tsv` (6,037 text entries)
+**Input:** `roms/YNAJA4_00.nds` + `translation_data/script_map.tsv` (6,021 text entries)
 **Output:** `translation_data/translated_script.tsv` with the `decoded` column filled from ROM
 
 If `translated_script.tsv` already exists, existing `english`
 translations are preserved — only the `decoded` column is regenerated.
 
-**Starter lines.** Most of the script is yours to translate freely, but 1,354 of the 6,037 lines
+**Starter lines.** Most of the script is yours to translate freely, but 1,384 of the 6,021 lines
 break something when they are off, so the step fills in our English for them
 (`translation_data/starter_lines.tsv`):
 
@@ -87,7 +87,7 @@ break something when they are off, so the step fills in our English for them
 | `name` | 130 | Characters, places, jobs, weekdays: the game reuses them all over |
 | `layout` | 274 | Map info, Schedule, shop prices, pop-up warnings: small boxes with fixed line breaks |
 | `item` | 137 | Gift hints, "Sold ...", "Got ...", "New job added": must match the English buttons |
-| `value` | 689 | The game inserts a name or number while it runs |
+| `value` | 719 | The game inserts a name or number while it runs |
 | `email` | 91 | `FROM:` / `SUBJ:` layout, checked by the build |
 | `intro` | 33 | The opening scenes, so there is something to play from the start |
 
@@ -365,7 +365,7 @@ See Step 7 above for the coverage table and
 ## Coverage and known gaps
 
 This section describes a finished translation. The repository ships all of the
-English artwork and 1,354 of the 6,037 text lines; the rest is up to you.
+English artwork and 1,384 of the 6,021 text lines; the rest is up to you.
 
 - **Text:** the data files cover every line the game can ask for, as far as a
   walk through all stored pointers and dialogue scripts can tell (step 4b). Text

@@ -17,7 +17,7 @@ Inputs
 ------
 - ``roms/YNAJA4_00.nds`` — original ROM
 - ``docs/user_encoding.tsv`` — tile encoding table
-- ``translation_data/script_map.tsv`` — metadata skeleton (6,037 entries)
+- ``translation_data/script_map.tsv`` — metadata skeleton (6,021 entries)
 
 Output
 ------

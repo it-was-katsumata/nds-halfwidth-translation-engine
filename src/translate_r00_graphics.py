@@ -4749,7 +4749,7 @@ ST0_LABELS = {
     7: "Garden",    8: "Indoors",   9: "Neither",
     10: "Western",  11: "Ethnic",   12: "Sports",
     13: "Studying", 14: "Play",     15: "Work",
-    16: "Black",    17: "White",    18: "Beat",
+    16: "Black",    17: "White",    18: "Upbeat",
     19: "Ballad",   20: "Skirts",   21: "Pants",
     22: "Rock",     23: "Pop",      24: "Gold",
     25: "Red",
@@ -6448,7 +6448,7 @@ def patch_osyare(rom, arm9, orig_rom):
     # body content. Each button's own sub-OBJ palette colours the one template
     # (pal 4 -> pink, pal 5 -> orange). Falls back to the consensus fill if the
     # template PNG is absent.
-    long_template = _load_template("long")
+    long_template = _game_pill(orig_rom, "loc_com", "long")      # the same colour numbers
     if long_template is not None:
         for btn_start, text in OSYARE_BUTTONS:
             canvas = [row[:] for row in long_template]   # 32x192 index grid
@@ -6545,6 +6545,45 @@ _BUTTON_TEMPLATE_REF_PAL = [
 ]
 
 
+_GAME_PILLS = {}
+
+
+def _game_pill(orig_rom, stem, kind):
+    """The game's own blank pill for bmp/<stem>.R00 (see game_pills), else our template.
+
+    The user's templates (short/long_button_template.png) stay as the fallback.
+    """
+    if not _GAME_PILLS:
+        import game_pills
+
+        def lettered(name, table, count):
+            data = orig_rom.getFileByName(f"bmp/{name}.R00")
+            shapes = {}
+            for i in range(count):
+                o, s = read_chunk_entry(orig_rom.arm9, table, i)
+                try:
+                    dec, info = decode_lzss_blob(bytes(data[o:o + s]))
+                except Exception:
+                    continue
+                if info.get("match") and dec[:4] == b"ANCG" and len(dec) - 8 == 96 * 32:
+                    px = tiles_to_pixels(dec[8:], 96)
+                    shapes.setdefault(_pill_frame(px), {}).setdefault(bytes(dec[8:]), px)
+            return sorted((list(v.values()) for v in shapes.values()), key=len, reverse=True)
+
+        guide = game_pills.blank_pill(
+            lettered("scenario_chr", SCENARIO_CHR_TABLE, SCENARIO_CHR_ENTRIES)[0])
+        _GAME_PILLS["scenario_chr", "long"] = guide
+        for name, table, count in (("shop", 0x020810DC, 231), ("loc_com", LOC_COM_TABLE, 111),
+                                   ("job", 0x02081E40, 123), ("note", 0x0207E99C, 25)):
+            shapes = lettered(name, table, count)
+            _GAME_PILLS[name, "long"] = game_pills.blank_pill(
+                shapes[0], game_pills.recolour(guide, shapes[0]))
+            if name == "loc_com":
+                _GAME_PILLS[name, "short"] = game_pills.blank_pill(
+                    shapes[1], _GAME_PILLS[name, "long"], middle=(77, 115))
+    return _GAME_PILLS.get((stem, kind)) or _load_template(kind)
+
+
 def _load_template(kind):
     """Load and quantize a button template PNG into a 32×192 palette
     index canvas.  kind is "short" or "long".  Pixels that are pure
@@ -6611,11 +6650,51 @@ def _load_template(kind):
 
 # ── Generic: ARM9-table R00 files with 96-tile labels ───────────────
 
+# mg1 answer pills: the JP lettering starts right after the speech bubble.
+BUBBLE_TEXT_ZONE = (25, 183)
+_PILL_INK = {3, 13, 15}                 # outline and fill of the JP lettering
+
+
+def _pill_frame(px):
+    """What tells the pill variants apart: the rows above and below the lettering."""
+    return tuple(tuple(px[y]) for y in (0, 1, 2, 28, 29, 30, 31))
+
+
+def _blank_bubble_pills(all_pixels):
+    """{frame: 192x32 pill without lettering}, from the game's own pixels.
+
+    The bubble and the end caps are the commonest pixel over every button of the variant,
+    lettering colours aside; in between, each row is one flat colour.
+    """
+    from collections import Counter, defaultdict
+    groups = defaultdict(list)
+    for px in all_pixels:
+        groups[_pill_frame(px)].append(px)
+    blanks = {}
+    odd = [f for f, pxs in groups.items() if len(pxs) < 5]
+    for frame, pxs in groups.items():
+        if frame in odd:
+            continue
+
+        def common(x, y):
+            seen = Counter(px[y][x] for px in pxs)
+            clean = Counter({v: n for v, n in seen.items() if v not in _PILL_INK})
+            return (clean or seen).most_common(1)[0][0]
+        blanks[frame] = [[common(150 if 25 <= x < 150 else x, y) for x in range(192)]
+                         for y in range(32)]
+    # chunk 592 is drawn 8 px too far left in the original: give it the nearest normal pill
+    for frame in odd:
+        blanks[frame] = blanks[min(blanks, key=lambda f: sum(
+            a != b for ra, rb in zip(f, frame) for a, b in zip(ra, rb)))]
+    return blanks
+
+
 def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
                          table_addr: int, num_entries: int,
                          labels_tsv: str, tile_count: int = 96,
                          label_start: int = 0,
-                         use_patched: bool = False):
+                         use_patched: bool = False,
+                         own_pill: bool = False):
     """Patch an R00 file using its ARM9 chunk table.
 
     Generic version of patch_st0 — works for any R00 with a chunk table
@@ -6624,6 +6703,8 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
     label_start: first chunk index that is a label (skip header chunks).
     use_patched: read file/table from rom+arm9 instead of orig_rom (for
                  second pass on files with multiple tile counts).
+    own_pill: keep the game's own pill instead of our template, and start the text
+              where the JP does (mg1: a speech bubble on the left, plain stripes).
     """
     import csv
 
@@ -6752,8 +6833,10 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
     # OAM bytecode that builds each menu — paired buttons get the short
     # pill graphic, solo buttons get the long pill graphic.  We replace
     # the original stripe-and-dot pill with the matching custom template.
-    short_template = _load_template("short") if tile_count == 96 else None
-    long_template = _load_template("long") if tile_count == 96 else None
+    stem = filepath.split("/")[-1].split(".")[0]
+    short_template = _game_pill(orig_rom, stem, "short") if tile_count == 96 else None
+    long_template = _game_pill(orig_rom, stem, "long") if tile_count == 96 else None
+    blank_pills = _blank_bubble_pills(all_pixels) if own_pill else {}
 
     # Auto-classify each unique chunk as SHORT vs LONG by measuring its
     # ORIGINAL pill body width — short pills span ~99 px (x=46..144),
@@ -6798,7 +6881,10 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
         orig_pixels = tiles_to_pixels(orig_ancg_data[8:], tile_count)
         kind = _short_or_long(tsv_idx)
         chosen = None
-        if kind == "short" and short_template is not None:
+        if own_pill:
+            chosen = blank_pills[_pill_frame(orig_pixels)]
+            local_text_x_start, local_text_end = BUBBLE_TEXT_ZONE
+        elif kind == "short" and short_template is not None:
             chosen = short_template
             local_text_x_start, local_text_end = SHORT_TEXT_ZONE
         elif kind == "long" and long_template is not None:
@@ -6873,7 +6959,7 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
         # (and top edge at ty+bb[1]).  To center the glyph rectangle
         # we have to subtract bb[0] / bb[1] explicitly, otherwise
         # fonts with non-zero left-bearing render shifted right.
-        tx = (local_text_w - tw) // 2 - bb[0]
+        tx = (2 if own_pill else (local_text_w - tw) // 2) - bb[0]
         ty = (h_px - th) // 2 - bb[1]
         # 64-tile location-name overlays (map.R00 chunks 14+) render at
         # the top of the card image area in-game; the OBJ sprite covers
@@ -7107,8 +7193,8 @@ def patch_scenario_chr(rom, arm9, orig_rom):
         from collections import Counter as _Ctr2
         all_pixels = [st0_tiles_to_pixels(lb[8:]) for lb in all_labels]
 
-        short_template = _load_template("short")
-        long_template = _load_template("long")
+        short_template = _game_pill(orig_rom, "scenario_chr", "short")
+        long_template = _game_pill(orig_rom, "scenario_chr", "long")
         SHORT_ZONE = (45, 145)
         LONG_ZONE = (24, 168)
 
@@ -7717,7 +7803,7 @@ def main() -> int:
         patch_r00_with_table(rom, arm9, orig_rom, "bmp/mg1.R00",
                              0x020E0434, 606, "mg1_labels.tsv",
                              tile_count=96, label_start=0,
-                             use_patched="mg1_text" not in skip)
+                             use_patched="mg1_text" not in skip, own_pill=True)
 
     if "mg1_48" not in skip:
         print("\nPatching mg1.R00 (round headers, 48t)...")

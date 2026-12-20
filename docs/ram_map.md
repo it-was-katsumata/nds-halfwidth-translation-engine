@@ -182,7 +182,7 @@ The runtime translation patch grows the ARM9 image, appends a third autoload ent
 | RAM addr     | Size    | Source                                 | Purpose                                                                               |
 | ------------ | ------- | -------------------------------------- | ------------------------------------------------------------------------------------- |
 | `0x02300000` | ~282 KB | `/sou/script_en.bin` (NitroFS, lazy)   | Packed EN text bank (CMD prefix + EN glyphs + 0x00 0x00 per message). Loaded on first `Script_Launch` call (Phase 1). |
-| `0x023A0000` | ~60 KB  | `/sou/script_remap.bin` (NitroFS, lazy)| Sorted `(jp_va, en_va)` pair table (7,650 entries) for binary-search address translation. Includes message VAs, shifted bogus VAs, embedded-null segment VAs, CMD prefix VAs, narration pointer table entries, and job name VAs. Room for 128 KB. |
+| `0x023A0000` | ~60 KB  | `/sou/script_remap.bin` (NitroFS, lazy)| Sorted `(jp_va, en_va)` pair table (7,630 entries) for binary-search address translation. Includes message VAs, shifted bogus VAs, embedded-null segment VAs, CMD prefix VAs, narration pointer table entries, and job name VAs. Room for 128 KB. |
 | `0x023C0000` | 32 B    | `boot_hook.bin` (autoload init-data)   | Hook 1 (Script_Launch): r0 translation for narration, chain. |
 | `0x023C0400` | 28 B    | (within `boot_hook.bin`)               | Hook 2 (Translate_Script_To_TileIndices): remap redirect for dialog. |
 | `0x023C0600` | 352 B   | (within `boot_hook.bin`)               | Info block (`NANAHOOK`, two file sizes), then the loader/lookup routine (`xlat`, +0x10) shared by Hooks 1-4. |

@@ -63,7 +63,7 @@ How it works:
   a corner, hold its horizontal arrow for 400 frames, then its vertical arrow
   for 400 frames.
 - In the top-right view, the Back and Move buttons cover Family Diner and
-  Gyudon Machiya, so use the routes below for those two.
+  Gyudon Machinoya, so use the routes below for those two.
 - Leaving a location: its last menu item (Leave Store / Go Elsewhere), usually
   near (128, 166); Cookie Music's Go Elsewhere is at (128, 134). B on the map
   goes back to the main room.
@@ -79,7 +79,7 @@ How it works:
 
 Every route below was replayed and checked against the location's card
 (2026-12-15, test save). 24 locations are on the map in this save: top-left 6,
-top-right 7 (including Family Diner and Gyudon Machiya), bottom-left 8,
+top-right 7 (including Family Diner and Gyudon Machinoya), bottom-left 8,
 bottom-right 3. Junko's Room (Day)/(Night) is one location. About six
 placeholder buildings may become locations later. Not on the map yet: Ando
 Shipping, Design Office, AKINDO, Coffee Shop, Serizawa-ken, Stylist Office,
@@ -88,7 +88,7 @@ LOOK! Editorial, Event Planning Co., Gatten Ginpei.
 | Location | Route (from the map, opened from the main room) |
 |---|---|
 | Family Diner | default view, tap (175, 75) |
-| Gyudon Machiya | default view, hold right 400f, tap (192, 62) |
+| Gyudon Machinoya | default view, hold right 400f, tap (192, 62) |
 | Dept. Store | top-left, tap (52, 36) |
 | Terminal Records | top-left, tap (196, 36) |
 | studio NOIZE | top-left, tap (52, 60) |
@@ -123,7 +123,7 @@ left on any of these screens apart from signs in the background art.
 | Location | Menu | Notes |
 |---|---|---|
 | Family Diner | Place Order + standard | Gyoza 300, Ramen 500, Chashu Ramen 1000, Fried Rice 1000, Pasta Set 1000, Grilled Meat Set 1000, Garlic Soy Sauce Pickles 1500, Hamburger Set 1500, Steak Set 2000 |
-| Gyudon Machiya | Place Order + standard | Ren is there at 6 PM; the talk takes an hour |
+| Gyudon Machinoya | Place Order + standard | Ren is there at 6 PM; the talk takes an hour |
 | Dept. Store | Go Shopping + standard | Naoki at 6 PM; takes an hour |
 | Terminal Records | Go Shopping + standard | Nobu at 6 PM; takes an hour |
 | studio NOIZE | Practice + standard | Usage fee 3000; Nana at 6 PM; takes an hour |
@@ -171,12 +171,12 @@ locked on this save ("only authorized personnel").
 
 ### Ren conversation (question + Hachi's email)
 Setup: test save (affinity 1000). Boot → Go Out → hold right arrow 400f →
-tap (192, 62) (Gyudon Machiya) → A. Ren is there at 6 PM ("Ah, hello."); at 7 PM
+tap (192, 62) (Gyudon Machinoya) → A. Ren is there at 6 PM ("Ah, hello."); at 7 PM
 he says "Ah, good evening." Press A through: Kana's line → "(Chatted for a
 while...)" → Ren's question "Kana, what flavor miso soup do you like?" with
 3 answers → his reply → goodbye → back at the location. Then an email arrives:
 "Oh, an email. Who's it from?", then Hachi's invite. From arriving at
-Gyudon Machiya, the email screen is exactly the 10th A press (A, sleep 2.3 s
+Gyudon Machinoya, the email screen is exactly the 10th A press (A, sleep 2.3 s
 each). It can't be reopened from the phone (Email there only sends mail).
 
 ### Finding a job and the interview appointment

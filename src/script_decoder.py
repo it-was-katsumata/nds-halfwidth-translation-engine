@@ -9,17 +9,11 @@ validated by paired sample comparison and ghidra disassembly of
     LAB_02026214). 0x16 is **not** a line break — it's a glyph byte.
   - CMD bytes 0x01..0x05, 0x09, 0x0B consume exactly one parameter byte.
     All other 0x00..0x0F bytes pass through with no parameter.
-  - Bytes 0x10..0x8F resolve via the **single-byte** mapping (the inferred
-    one) first, falling back to the 2-byte ``0x90.0xCC`` mapping. The
-    single-byte mappings have been validated against on-screen text in 12/13
-    paired captures.
+  - Bytes 0x10..0x8F are cells on the current page: the last 0x90..0x9F byte seen,
+    0x90 at the start of a message. 0x92 0x1D is therefore く and 0x94 0x1D is (.
   - Bytes 0x90..0x9F are 2-byte glyph leads; the next byte is the cell.
   - For codes with a ``"X or Y"`` annotation (e.g. ``き or ァ``), pick the
     variant whose script category matches the previous decoded character.
-  - For codes with ``[state=N]`` annotations, ``0x1D`` at line start opens a
-    state-0 paren region (rendering its state-0 form, e.g. ``（``); ``0x1E``
-    inside that region renders state-0 form (``）``) and exits. Any other
-    state-dependent code inside the region also renders its state-0 form.
   - Hard-coded overrides for codes whose on-screen rendering disagrees with
     every entry in user_encoding: ``0x10 -> ネ``, ``0x16 -> が``.
 """
@@ -43,10 +37,8 @@ OVERRIDE: dict[str, str] = {
 
 # CMD bytes that consume exactly one parameter byte after themselves.
 CMD_PARAM_1 = {0x01, 0x02, 0x03, 0x04, 0x05, 0x09, 0x0B}
-VALUE_MARKS = {0x01: "[NAME]", 0x05: "[NAME]", 0x02: "[VAL]", 0x03: "[VAL]"}
-
-OPEN_PAREN_CODE  = "0x1d"  # paren-mode opener (state-0 form)
-CLOSE_PAREN_CODE = "0x1e"  # paren-mode closer (state-0 form)
+VALUE_MARKS = {0x01: "[NAME]", 0x05: "[NAME]", 0x02: "[VAL]", 0x03: "[VAL]",
+               0x06: "[PARTNER]"}
 
 _STATE_RE = re.compile(r"\s*\[state=([01])\]")
 
@@ -178,8 +170,6 @@ def decode_bytes(buf: bytes, start: int, end: int,
     parts: list[str] = []
     tokens: list[str] = []
     last_visible = ""
-    at_line_start = True
-    paren_state = False
     n_resolved = n_missing = n_out_of_range = 0
     pos = start
 
@@ -205,7 +195,6 @@ def decode_bytes(buf: bytes, start: int, end: int,
             parts.append("␤")
             tokens.append("LF")
             last_visible = ""
-            at_line_start = True
             pos += 1
             continue
         if b < 0x10:
@@ -220,19 +209,8 @@ def decode_bytes(buf: bytes, start: int, end: int,
             single_code = f"0x{b:02x}"
             page_code   = f"0x{current_page:02x}.0x{b:02x}"
             two_code    = f"0x90.0x{b:02x}"
-            if (single_code == OPEN_PAREN_CODE and at_line_start
-                    and single_code in states):
-                paren_state = True
-                ch = states[single_code][1]
-            elif (single_code == CLOSE_PAREN_CODE and paren_state
-                    and single_code in states):
-                ch = states[single_code][1]
-                paren_state = False
-            elif paren_state and single_code in states:
-                ch = states[single_code][1]
-            else:
-                ch = lookup(page_code) or lookup(single_code) or lookup(two_code)
-                ch = pick_variant(page_code, ch) or pick_variant(single_code, ch) or ch
+            ch = lookup(page_code) or lookup(single_code) or lookup(two_code)
+            ch = pick_variant(page_code, ch) or pick_variant(single_code, ch) or ch
             if ch:
                 parts.append(ch)
                 last_visible = ch
@@ -240,7 +218,6 @@ def decode_bytes(buf: bytes, start: int, end: int,
             else:
                 parts.append(f"[?{b:02x}]")
                 n_missing += 1
-            at_line_start = False
             pos += 1
             continue
         if 0x90 <= b <= 0xFF:
@@ -280,7 +257,6 @@ def decode_bytes(buf: bytes, start: int, end: int,
             else:
                 parts.append(f"[?{b:02x}{b2:02x}]")
                 n_missing += 1
-            at_line_start = False
             pos += 2
             continue
     return Decoded("".join(parts), tokens, n_resolved, n_missing, n_out_of_range)

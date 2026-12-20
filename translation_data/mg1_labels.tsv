@@ -39,12 +39,12 @@ index	japanese	english
 37	オレンジの服で決まり！	Orange Outfit, Decided!
 38	青い服で決まり！	Blue Outfit, Decided!
 39	紫の服で決まり！	Purple Outfit, Decided!
-40	カシガ	Kashiga
-41	トシガ	Toshiga
-42	リシガ	Rishiga
-43	アオサイ	Blue Sai
-44	アカサイ	Red Sai
-45	クロサイ	Black Sai
+40	カンガ	Kanga
+41	トンガ	Tonga
+42	リンガ	Ringa
+43	アオザイ	Ao Dai
+44	アカザイ	Aka Dai
+45	クロザイ	Kuro Dai
 46	サリー	Sari
 47	セリー	Seri
 48	ソリー	Sori
@@ -154,16 +154,16 @@ index	japanese	english
 152	ドレット！	Dreads!
 153	ストレートパーマ！	Straight Perm!
 154	ヘアワックス！	Hair Wax!
-155	髪を通く！	Comb Your Hair!
+155	髪を透く！	Thin Out Hair!
 156	トリートメント！	Treatment!
 157	ハードスプレー！	Hard Spray!
-158	ヘアポイント！	Hair Point!
+158	ヘアボンド！	Hair Glue!
 159	弾むようなパーマ！	Bouncy Perm!
 160	チリチリなパーマ！	Frizzy Perm!
 161	ツヤの出るスタイリング剤！	Glossy Styling Product!
 162	マットなスタイリング剤！	Matte Styling Product!
 163	黒髪！	Black Hair!
-164	墨髪！	Ink-Black Hair!
+164	墨髪！	Sumi-Ink Hair!
 165	カラーケア！	Color Care!
 166	まつげパーマ！	Eyelash Perm!
 167	眉毛パーマ！	Eyebrow Perm!
@@ -174,7 +174,7 @@ index	japanese	english
 172	・・・・・・・・・	.........
 173	やめて～！	Stop~!
 174	シャギーカット	Shaggy Cut
-175	パスカット	Buzz Cut
+175	パスカット	Pass Cut
 176	ツイストパーマ	Twist Perm
 177	前髪だけアフロ	Bangs-Only Afro
 178	スウィート、ゆるふわ系！	Sweet, Loose & Fluffy!
@@ -224,7 +224,7 @@ index	japanese	english
 222	浮かんでる	Float
 223	バク転をする	Do a Backflip
 224	座って壁に寄りかかる	Sit Against a Wall
-225	カゴ飯を作る	Make Basket Lunch
+225	力こぶを作る	Flex Your Biceps
 226	背中を丸める	Hunch Over
 227	自信ありげな顔をする	Look Confident
 228	お茶くみをする	Serve Tea
@@ -237,7 +237,7 @@ index	japanese	english
 235	ひざまづいてお祈り	Kneel and Pray
 236	幹に背で寄りかかる	Lean Back on a Tree
 237	木に登る	Climb a Tree
-238	木をロつけする	Mouth a Tree
+238	木を口づけする	Kiss a Tree
 239	恋人に寄り添って歩く	Walk Close to Lover
 240	頭突きしあう	Headbutt Each Other
 241	離れて歩く	Walk Apart
@@ -311,8 +311,8 @@ index	japanese	english
 309	不安なだけ	Just Anxious
 310	つまんない	Boring
 311	ですます調	Polite Speech
-312	なり調	Assertive Speech
-313	である調	Formal Speech
+312	なり調	Archaic (-nari)
+313	である調	Bookish Speech
 314	ガッツ！！	Guts!!
 315	ゴー！！	Go!!
 316	ストップ！！	Stop!!
@@ -390,10 +390,10 @@ index	japanese	english
 388	タイムセールス中！	Time Sale in Progress!
 389	休憩中！	On Break!
 390	帰宅中！	Heading Home!
-391	早い者勝ちですよ！	First Come, First Serve!
+391	早い者勝ちですよ！	First Come, First Served!
 392	限定品ですよ！	Limited Edition!
 393	売り切れですよ！	Sold Out!
-394	お待ちしてまーす！	We're Waiting!
+394	お待ちしてまーす！	We're Waaaiting!
 395	お待ちしてます！	We're Waiting!
 396	お待ちしておりまーす！	We Await You!
 397	青森	Aomori

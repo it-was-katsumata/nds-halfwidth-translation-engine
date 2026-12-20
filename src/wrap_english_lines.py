@@ -48,6 +48,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from text_rules import PLACEHOLDER_WIDTH, SCREEN_LAYOUT, screen_kind  # noqa: E402
+from text_rules import JOB_NAME_WIDTH, WIDE_CHARS  # noqa: E402
 
 _PH_RE = re.compile("|".join(re.escape(p) for p in PLACEHOLDER_WIDTH))
 
@@ -78,6 +79,9 @@ def normalise_newlines(text: str) -> str:
     return text
 
 
+_PAD = "\uF8FF"
+
+
 def wrap_line(line: str, max_width: int) -> list[str]:
     """Greedy wrap a single line; return list of wrapped sub-lines.
 
@@ -92,18 +96,24 @@ def wrap_line(line: str, max_width: int) -> list[str]:
     """
     tokens: list[str] = []
 
+    widths: list[int] = []
+
     def _stand_in(m: re.Match) -> str:
         tokens.append(m.group(0))
-        return chr(0xE000 + len(tokens) - 1) * PLACEHOLDER_WIDTH[m.group(0)]
+        job = m.group(0) == "[NAME]" and line[m.end():m.end() + 1].isalpha()
+        widths.append(JOB_NAME_WIDTH if job else PLACEHOLDER_WIDTH[m.group(0)])
+        return chr(0xE000 + len(tokens) - 1) * widths[-1]
 
     measured = _PH_RE.sub(_stand_in, line)
-    pieces = _wrap_plain(measured, max_width)
+    # full-width symbols take two columns: pad each one while measuring
+    measured = "".join(c + _PAD if c in WIDE_CHARS else c for c in measured)
+    pieces = [p.replace(_PAD, "") for p in _wrap_plain(measured, max_width)]
     if not tokens:
         return pieces
     out = []
     for piece in pieces:
         for k, tok in enumerate(tokens):
-            piece = piece.replace(chr(0xE000 + k) * PLACEHOLDER_WIDTH[tok], tok)
+            piece = piece.replace(chr(0xE000 + k) * widths[k], tok)
         out.append(piece)
     if any(0xE000 <= ord(c) < 0xE000 + len(tokens) for p in out for c in p):
         return _wrap_plain(line, max_width)   # a placeholder was hard-split; fall back
@@ -178,6 +188,9 @@ def format_email(text: str, leading_newlines: int = 0) -> str:
     # two columns wide.
     pad = "　" * EMAIL_HEADER_INDENT
     lines = [pad + sender, pad + subject, ""]
+    for head in lines[:2]:
+        if len(wrap_line(head, EMAIL_WIDTH)) > 1:
+            raise ValueError(f"email header is wider than {EMAIL_WIDTH} columns: {head.strip()!r}")
     lines += ["　" * EMAIL_BODY_INDENT + ln
               for ln in wrap_line(body, EMAIL_WIDTH - 2 * EMAIL_BODY_INDENT)]
     if len(lines) > EMAIL_MAX_ROWS:
@@ -333,6 +346,8 @@ def main() -> int:
         print(f"  WARNING: {n_truncated} entries TRUNCATED (text exceeded max lines):")
         for va, ml, total, txt in truncated_examples:
             print(f"    {va}  ({total} lines, max {ml})  {txt!r}")
+        print("ERROR: shorten these lines; their last words would be lost.")
+        return 1
     return 0
 
 

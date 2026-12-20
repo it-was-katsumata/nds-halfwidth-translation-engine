@@ -152,15 +152,17 @@ def screen_kind(va: int) -> str:
 # Value CMDs, per Translate_Script_To_TileIndices (0x02029CB4):
 #   0x01 XX  character / player name     0x05 XX  job name (Job_Text_Lookup)
 #   0x02 XX  number, JP digit tiles      0x03 XX  number, sprintf on page 0x90
+#   0x06     the character who likes the player most (one byte; endings only)
 # 0x04 / 0x09 / 0x0B XX are copied through verbatim (layout / formatting) and
 # never stand in for a placeholder.
 TEXT_CMDS   = frozenset({0x01, 0x05})
 NUMBER_CMDS = frozenset({0x02, 0x03})
-VALUE_CMDS  = TEXT_CMDS | NUMBER_CMDS
+PARTNER_CMDS = frozenset({0x06})
+VALUE_CMDS  = TEXT_CMDS | NUMBER_CMDS | PARTNER_CMDS
 
 # Placeholder -> the CMD bytes it may bind to.
 PLACEHOLDER_CMDS: dict[str, frozenset[int]] = {
-    "[NAME]": TEXT_CMDS, "[STR]": TEXT_CMDS,
+    "[NAME]": TEXT_CMDS, "[STR]": TEXT_CMDS, "[PARTNER]": PARTNER_CMDS,
     "[TIME]": NUMBER_CMDS, "[DAYS]": NUMBER_CMDS, "[MONEY]": NUMBER_CMDS,
     "[PRICE]": NUMBER_CMDS, "[INCOME]": NUMBER_CMDS, "[PAYMENT]": NUMBER_CMDS,
     "[COUNT]": NUMBER_CMDS, "[HOUR]": NUMBER_CMDS, "[MIN]": NUMBER_CMDS,
@@ -171,13 +173,23 @@ PLACEHOLDER_CMDS: dict[str, frozenset[int]] = {
 # [NAME] is usually the player's name. It is typed in full-width letters, but
 # Hook 5 (build_boot_hook.py) prints it with the half-width cells, so it takes
 # at most 8 columns (the game copies at most 16 bytes = 8 letters); character
-# names are shorter. Job names bound through CMD 05 can be longer than this.
+# names are shorter. A [NAME] with a letter right after it ("[NAME]shift") is a job
+# name, which brings its own space and takes up to JOB_NAME_WIDTH columns.
+JOB_NAME_WIDTH = 26
 PLACEHOLDER_WIDTH: dict[str, int] = {
-    "[NAME]": 8, "[STR]": 8,
+    "[NAME]": 8, "[STR]": 8, "[PARTNER]": 9,
     "[MONEY]": 6, "[PRICE]": 6, "[INCOME]": 6, "[PAYMENT]": 6, "[COST]": 6,
     "[TIME]": 3, "[DAYS]": 3, "[COUNT]": 3, "[HOUR]": 3, "[MIN]": 3, "[VAL]": 3,
 }
 assert set(PLACEHOLDER_WIDTH) == set(PLACEHOLDER_CMDS)
+
+# Symbols drawn from the full-width font: two columns each.
+WIDE_CHARS = frozenset("♥♪☆★◎◇•\u3000")
+
+
+def columns(text: str) -> int:
+    """Columns a line without placeholders takes on screen."""
+    return len(text) + sum(c in WIDE_CHARS for c in text)
 
 
 # ---------------------------------------------------------------------------

@@ -1,31 +1,12 @@
 ram_va	check	note
-0x02078458	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0207845a	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02078500	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02078502	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020785a0	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020785a2	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02078648	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0207864a	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020787b8	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020787ba	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02078860	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02078862	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020788e8	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020788ea	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
 0x02089538	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208b926	cmd_missing	fragment_no_value: mid-message start; the value CMD sits before this VA, so the JP at this address has no value either. Real message 0x0208b924 binds correctly
 0x0208bc0b	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
 0x0208bc37	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
 0x0208c613	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
 0x0208c63f	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space: renders 'Convenience Store shift'
+0x020b6b35	placeholder_adjacent	price in units of 100 yen: the JP prints 00 after the number
+0x020b6d4f	placeholder_adjacent	price in units of 100 yen: the JP prints 00 after the number
 0x020b9604	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
-0x020bbb03	cmd_dropped	debug_menu: developer debug/error text, not seen in normal play
-0x020bbb42	cmd_dropped	debug_menu: developer debug/error text, not seen in normal play
-0x020bbb84	cmd_dropped	debug_menu: developer debug/error text, not seen in normal play
-0x020bbc11	cmd_dropped	debug_menu: developer debug/error text, not seen in normal play
-0x020bbc2e	cmd_dropped	debug_menu: developer debug/error text, not seen in normal play
-0x020bbca7	cmd_dropped	debug_menu: developer debug/error text, not seen in normal play
 0x020bce5f	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
 0x020bcea6	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
 0x020bcef3	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
@@ -39,15 +20,12 @@ ram_va	check	note
 0x020bd7d7	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
 0x020bf03d	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
 0x020bf079	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
-0x020bf0d1	cmd_dropped	debug_menu: developer debug/error text, not seen in normal play
 0x020bf20b	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
 0x020bf247	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
-0x020bf29f	cmd_dropped	debug_menu: developer debug/error text, not seen in normal play
 0x020bf31c	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
 0x020bf3e7	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
 0x020bf460	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
 0x020bf563	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
 0x020bf593	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
-0x020bf5c6	cmd_missing	fragment_no_value: mid-message start; the value CMD sits before this VA, so the JP at this address has no value either. Real message 0x020bf5c4 binds correctly
 0x020bf932	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
-0x020bfbba	cmd_dropped	debug_menu: developer debug/error text, not seen in normal play
+0x020bfa92	placeholder_adjacent	price in units of 100 yen: the JP prints 00 after the number

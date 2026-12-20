@@ -41,7 +41,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from patch_layout import SCRIPT_REGION_BASE, check_sizes
 from text_rules import (  # noqa: E402
-    ALLOWLIST_TSV_NAME, NUMBER_CMDS, PLACEHOLDER_CMDS, SHOP_MONEY_LINE,
+    ALLOWLIST_TSV_NAME, NUMBER_CMDS, PARTNER_CMDS, PLACEHOLDER_CMDS, SHOP_MONEY_LINE,
     SHOP_ORDER_RANGE, VALUE_CMDS,
     is_allowed, load_allowlist, screen_kind,
 )
@@ -178,8 +178,7 @@ def bind_placeholders(text: str, prefix_cmds: list[bytes],
     problems being ``(check_code, detail)`` pairs.
     """
     # (in_prefix, index, (cmd, param)) in JP order
-    pool = [(True, i, (c[0], c[1])) for i, c in enumerate(prefix_cmds)
-            if len(c) == 2 and c[0] in VALUE_CMDS]
+    pool = [(True, i, tuple(c)) for i, c in enumerate(prefix_cmds) if c[0] in VALUE_CMDS]
     pool += [(False, i, c) for i, c in enumerate(body_cmds)]
     used: set[int] = set()
     bound: list[tuple[int, int] | None] = []
@@ -238,7 +237,7 @@ def encode_english(text: str, inv: dict[str, int],
                 cmd = bound[n_placeholders] if n_placeholders < len(bound) else None
                 n_placeholders += 1
                 if cmd is not None:
-                    cmd_byte, param = cmd
+                    cmd_byte, *param = cmd
                     # CMD 0x02 formats numbers using page-3 digit
                     # tiles which don't exist in the EN font.
                     # CMD 0x03 uses sprintf("%d") on page 0 (ASCII).
@@ -246,7 +245,7 @@ def encode_english(text: str, inv: dict[str, int],
                     if cmd_byte == 0x02:
                         cmd_byte = 0x03
                     out.append(cmd_byte)
-                    out.append(param)
+                    out.extend(param)
                 i = m.end()
                 continue
         if ch == "\n":
@@ -334,6 +333,10 @@ def text_cmds(msg: bytes, start: int, stream_start: bool = True,
             pos += 1
             continue
         if 0x90 <= b <= 0x9F:
+            pos += 1
+            continue
+        if b in PARTNER_CMDS:
+            cmds.append((b,))
             pos += 1
             continue
         if b in CMD_2BYTE and pos + 1 < len(msg):
@@ -515,16 +518,18 @@ def cf_walk_collect(region_bytes: bytes, msg_n_by_offset: dict[int, int],
                 sub = region_bytes[pos + 1] if pos + 1 < end else 0
                 if sub == 0x03:
                     if pos + 3 < end:
-                        skip = (region_bytes[pos + 2] << 8) | region_bytes[pos + 3]
+                        skip = struct.unpack_from(">h", region_bytes, pos + 2)[0]   # loops jump back
                         instr_ranges.append((pos, 4))
                         if pos + 4 < end and pos + 4 not in visited:
                             queue.append(pos + 4)
                         pos += skip + 4
+                        if pos < 0:
+                            break
                     else:
                         pos += 4
                 elif sub == 0x00:
                     if pos + 9 < end:
-                        skip = (region_bytes[pos + 8] << 8) | region_bytes[pos + 9]
+                        skip = struct.unpack_from(">h", region_bytes, pos + 8)[0]
                         false_tgt = pos + 10 + skip
                         if 0 <= false_tgt < end and false_tgt not in visited:
                             queue.append(false_tgt)
@@ -535,7 +540,7 @@ def cf_walk_collect(region_bytes: bytes, msg_n_by_offset: dict[int, int],
                 continue
             p = pos
             while p < end and region_bytes[p] != 0:
-                p += 1
+                p += 2 if region_bytes[p] in CMD_2BYTE else 1   # a parameter can be 00
             pos = p + 1
     return visited, instr_ranges
 
@@ -697,18 +702,26 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
     for va in sorted_vas:
         msg = msg_by_va[va]
         is_narr = va in narr_target_vas
+        centred = False
         if _is_email(clean_by_va.get(va, "")):
             # Mails get the JP mail layout (header indent, blank line, body
-            # indent), keeping the JP message's own leading newlines.
-            jp = _jp_msg(va)
-            en_text = _format_email(clean_by_va[va], len(jp) - len(jp.lstrip(b"\x0a")))
+            # indent). The JP message's own leading newlines are in prefix_cmds.
+            en_text = _format_email(clean_by_va[va])
         elif is_narr:
             en_text = clean_by_va.get(va, "")
             if en_text.strip():
-                en_text, _ = _wrap(en_text, max_width=34, max_lines=9)
-                lines = en_text.split("\n")
-                lines = ["   " + ln for ln in lines]
-                en_text = "\n" + "\n".join(lines)
+                en_text, cut = _wrap(en_text, max_width=34, max_lines=9)
+                if cut:
+                    print(f"ERROR: 0x{va:08x} needs more than 9 rows; shorten it")
+                    return 1
+                lead = leading_cmd_list(_jp_msg(va))
+                centred = bool(lead) and lead[-1] == b"\x09\x00"
+                if not centred:
+                    en_text = "\n".join("   " + ln for ln in en_text.split("\n"))
+                # one blank row at the top, unless the JP brings its own: the screen
+                # edge cuts into the first row
+                if b"\x0a" not in lead:
+                    en_text = "\n" + en_text
         else:
             en_text = msg["english"]
         if not en_text.strip():
@@ -729,6 +742,10 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
         body_cmds = text_cmds(actual_jp, prefix_len,
                               stream_start=not prefix_cmds or prefix_cmds[-1][-1] == 0x00)
 
+        # A layout CMD that places a two-row question hides the third row of ours.
+        if screen_kind(va) == "question" and en_text.replace("␤", "\n").count("\n") > 1:
+            prefix_cmds = [c for c in prefix_cmds if c[0] != 0x0B]
+
         cmd_prefix, bound, problems = bind_placeholders(
             en_text, prefix_cmds, [c for c in body_cmds if c[0] in VALUE_CMDS])
         for check, detail in problems:
@@ -739,6 +756,22 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
         en_bytes, unmapped = encode_english(en_text, inv, bound)
         if unmapped:
             unmapped_total.append((va, unmapped))
+
+        # 09 00 centres one row of narration; like the JP, put it before every row.
+        if centred:
+            en_bytes = en_bytes.replace(b"\x0a\x90", b"\x0a\x09\x00\x90")
+
+        # Job help: the heading colour (04 04) ends after the first sentence (04 10),
+        # and a blank row sets the heading apart, as in the JP.
+        if (screen_kind(va) == "job_help" and b"\x04\x04" in prefix_cmds
+                and (0x04, 0x10) in body_cmds and ". " in clean_by_va.get(va, "")):
+            parts = clean_by_va[va].split(". ", 1)
+            (head, cut1), (rest, cut2) = (_wrap(parts[0] + ".", 28, 2), _wrap(parts[1], 28, 8))
+            if cut1 or cut2:
+                print(f"ERROR: the job help at 0x{va:08x} is too long")
+                return 1
+            en_bytes = (encode_english(head, inv)[0] + b"\x04\x10\x0a\x0a"
+                        + encode_english(rest, inv)[0])
 
         en_addr = EN_TEXT_BANK_BASE + len(text_bank)
         new_msg = cmd_prefix + en_bytes + b"\x00\x00"
@@ -1026,6 +1059,10 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
         (0x02038114,  1,    4, 0, "fixed: moving day"),
         (0x02038118,  1,    4, 0, "fixed: payday"),
         (0x0203811C,  1,    4, 0, "fixed: side job pay"),
+        # The names CMD 06 copies into the endings, and the name given to a blank entry
+        (0x02066FDC,  9,    4, 0, "ending partner names"),
+        (0x0203FE10,  1,    4, 0, "default player name"),
+        (0x02051E34,  1,    4, 0, "default player name"),
         (0x02038120,  1,    4, 0, "fixed: month expenses"),
     ]
     # For fixed-pointer DATs, the address IS the pointer (not a table of
@@ -1048,6 +1085,15 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
 
             # Check hardcoded translations first (day names etc.)
             fixed = {**DAY_NAME_TRANSLATIONS, **INVALID_JOB_TEXT}
+            if desc == "ending partner names":
+                fixed = {**CHAR_NAME_TRANSLATIONS, 0x0206A220: "Shin-chan", 0x0206A22C: "Reira-san"}
+            if desc == "default player name":
+                # full-width letters, as the name screen stores them
+                name = b"".join(bytes((0x93, ord(c) - (6 if c.isupper() else 12))) for c in "Player")
+                ptr_patches.append((arm9_off, EN_TEXT_BANK_BASE + len(text_bank)))
+                text_bank.extend(name + b"\x00\x00")
+                n_patched += 1
+                continue
             if ptr in fixed:
                 en_text = fixed[ptr]
                 en_bytes_enc, _ = encode_english(en_text, inv)

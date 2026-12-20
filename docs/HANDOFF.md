@@ -56,6 +56,33 @@ close/rebuild/open to reload). Game state autosaves only through the game, but
 BizHawk flushes SaveRAM on close: test on a copied ROM name with a copied save.
 Bridge (`C:\BizHawk-mcp`) fixes are on its branch `fix-write-verify`.
 
+## Review fixes: done 2026-12-19
+Two reviewers (Astra, and Neon = Gemini) checked the decoding (part 1) and the English (part 2) of
+0e50a7a. Their findings, each checked by us, are in `Documents/NANA_review/` (outside the repo).
+Backup from before the fixes: `E:/ds_translation_backups/2026-12-19_before_review_fixes/`.
+- **Character table**: 53 entries of `docs/user_encoding.tsv` were lookalikes (ピ, ロ, 終, 一, 技, small
+  kana...). The decoder no longer guesses brackets at the start of a line.
+- **Rows**: 6,021 now. 17 false ones are gone (16 starting in the middle of a command, word or page,
+  one of blanks only), 今 at 0x0209ed94 is new, every `rom_off` is right, and three endings have their
+  full length (they stopped after one sentence).
+- **`[PARTNER]`** is CMD 06, one byte: the character with the highest score, used in the endings. Its
+  name table (0x02066FDC) and the default name of a blank entry ("Player") are pointer patches.
+- **Layout**, seen in game: 09 00 centres ONE row, so centred narration needs it before every row; 0B 06
+  hides a third question row, so it is dropped when ours has three; 04 10 ends the red heading of the
+  job help; leading newlines of a mail are not drawn. Hearts and notes are two columns wide, a job name
+  up to 26. Mail headers are limited to 34 columns, and a line that does not fit now stops the build.
+- Rent and deposit are stored in units of 100 yen: keep the `00` after the number.
+- Jumps in scripts are signed (`relocate_script.py`, `audit_text_coverage.py`). Hook 8 saves r11.
+- **Buttons** misread from the art: Kanga, Ao Dai, Flex Your Biceps, Kiss a Tree, Little sister type and
+  others. Read the picture, not the `japanese` column.
+- **Pills** (user, 2026-12-20): every 96-tile button now uses the game's own pill, not our template. mg1
+  has a speech bubble and plain stripes, text right after the bubble (`own_pill`). The pink and purple
+  ones (dialogue, shop, locations, jobs, notebook, Fashion) are recovered from the lettered originals by
+  `src/game_pills.py`. `short/long_button_template.png`, the user's own drawings, stay as the fallback.
+- Names: Puu-saku, Demon King, Wife Next Door 3, Gyudon Machinoya, Pro Stylist (the starred job).
+- **Left as they were**: the text loader does not retry a missing file (a test asks for that); "It was!"
+  at 0x020b3d3e; Kasai-san; "day(s)"; Blast / Trapnest in title case on the ending labels.
+
 ## Full script revision: done 2026-12-19
 Every English line was reread against the Japanese; 4,891 of the 6,037 rows changed. Pre-edit copy:
 `translated_script.pre_revision_20261219.tsv`. The shared files were exported again
@@ -198,7 +225,7 @@ every message reached by walking the dialogue scripts down both sides of each br
   first words back ("Yeah. Thanks!"). `audit_text_coverage.py` fails on a garbled row.
 
 ## Starter lines for other translators (2026-12-18)
-The repo ships our English for 1,354 of the 6,037 lines (the user's choice): names, fixed layouts, lines
+The repo ships our English for 1,384 of the 6,021 lines (the user's choice): names, fixed layouts, lines
 that must match buttons, lines with an inserted name or number, emails, and the intro. The 934 lines that
 only mention a character stay out, unless they are in one of those groups. `populate_script_text.py` fills
 them in (`--blank` skips them) and marks inserted values in the Japanese as `[NAME]` / `[VAL]`.

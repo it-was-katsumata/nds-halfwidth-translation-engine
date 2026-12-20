@@ -191,22 +191,22 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x02066f20	0x0006af20	3			2	0	0		
 0x02066f24	0x0006af24	3			2	0	0		
 0x0206a0f8	0x0006e0f8	3			2	0	0		
-0x0206a0fc	0x0006a0fc	3							
+0x0206a0fc	0x0006e0fc	3							
 0x0206a100	0x0006e100	3			2	0	0		
-0x0206a108	0x0006a108	4							
+0x0206a108	0x0006e108	4							
 0x0206a110	0x0006e110	4			2	0	0		
-0x0206a118	0x0006a118	4							
+0x0206a118	0x0006e118	4							
 0x0206a120	0x0006e120	4			2	0	0		
-0x0206a128	0x0006a128	4							
-0x0206a130	0x0006a130	4							
+0x0206a128	0x0006e128	4							
+0x0206a130	0x0006e130	4							
 0x0206a138	0x0006e138	4			2	0	0		
-0x0206a140	0x0006a140	4							
+0x0206a140	0x0006e140	4							
 0x0206a148	0x0006e148	4			2	0	0		
 0x0206a150	0x0006e150	4			3	0	0		
 0x0206a158	0x0006e158	4			2	0	0		
 0x0206a168	0x0006e168	4			2	0	0		
 0x0206a178	0x0006e178	4			2	0	0		
-0x0206a180	0x0006a180	4							
+0x0206a180	0x0006e180	4							
 0x0206a190	0x0006e190	4			2	0	0		
 0x0206a198	0x0006e198	4			2	0	0		
 0x0206a1a0	0x0006e1a0	4			2	0	0		
@@ -215,7 +215,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x0206a1c8	0x0006e1c8	4			2	0	0		
 0x0206a1d0	0x0006e1d0	4			2	0	0		
 0x0206a1d8	0x0006e1d8	4			2	0	0		
-0x0206a1e0	0x0006a1e0	4							
+0x0206a1e0	0x0006e1e0	4							
 0x0206a1e8	0x0006e1e8	5			3	0	0		
 0x0206a1f0	0x0006e1f0	5			3	0	0		
 0x0206a1f8	0x0006e1f8	5			3	0	0		
@@ -272,8 +272,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020757a1	0x000797a1	104			61	0	0		
 0x02075812	0x00079812	97		0x0207535e	55	0	0		
 0x02075879	0x00079879	110		0x020753c5	64	0	0		
-0x020758ed	0x00079ced	20			10	0	0		
-0x020758ee	0x000798ee	91			53	0	0		
+0x020758ed	0x000798ed	92			10	0	0		
 0x02075952	0x00079952	97		0x0207535e	55	0	0		
 0x020759b9	0x000799b9	110		0x0207550d	64	0	0		
 0x02075a2d	0x00079a2d	98			54	0	0		
@@ -285,15 +284,13 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x02075cc5	0x00079cc5	102			55	0	0		
 0x02075d32	0x00079d32	97		0x0207535e	55	0	0		
 0x02075d99	0x00079d99	113			64	0	0		
-0x02075e12	0x00079e12	19			10	0	0		
-0x02075e13	0x00079e13	83			47	0	0		
+0x02075e12	0x00079e12	84			10	0	0		
 0x02075e6e	0x00079e6e	97		0x0207535e	55	0	0		
 0x02075ed5	0x00079ed5	113		0x02075d99	64	0	0		
 0x02075f4c	0x00079f4c	107			62	0	0		
 0x02075fbe	0x00079fbe	97		0x0207535e	55	0	0		
 0x02076025	0x0007a025	113		0x02075afd	64	0	0		
-0x0207609d	0x0007a09d	20			10	0	0		
-0x0207609e	0x0007a09e	90			53	0	0		
+0x0207609d	0x0007a09d	91			10	0	0		
 0x02076102	0x0007a102	97		0x0207535e	55	0	0		
 0x02076169	0x0007a169	113		0x02075d99	64	0	0		
 0x020761e1	0x0007a1e1	98		0x02075a2d	54	0	0		
@@ -761,8 +758,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x0207fc6c	0x00083c6c	60			33	0	0		
 0x0207fcac	0x00083cac	62			36	0	0		
 0x0207fcec	0x00083cec	66			41	0	0		
-0x02080118	0x00084118	4			3	0	0		
-0x02080128	0x00080128	6							
+0x02080128	0x00084128	6							
 0x02080130	0x00084130	10			5	0	0		
 0x02080148	0x00084148	10		0x02080130	5	0	0		
 0x02080154	0x00084154	10		0x02080130	5	0	0		
@@ -777,7 +773,6 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020801dc	0x000841dc	14		0x020801cc	7	0	0		
 0x020801ec	0x000841ec	14			7	0	0		
 0x020801fc	0x000841fc	14			7	0	0		
-0x02080201	0x00084201	9			4	0	0		
 0x0208020c	0x0008420c	14		0x020801ec	7	0	0		
 0x0208021c	0x0008421c	14			8	0	0		
 0x0208022c	0x0008422c	15			8	0	0		
@@ -967,11 +962,11 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x0208338c	0x0008738c	31			20	0	0		
 0x020833ac	0x000873ac	31			19	0	0		
 0x020833cc	0x000873cc	32			17	0	0		
-0x020833ce	0x000833ce	30							
+0x020833ce	0x000873ce	30							
 0x020833f0	0x000873f0	32			19	0	0		
 0x02083414	0x00087414	32			18	0	0		
 0x02083438	0x00087438	33			18	0	0		
-0x0208343a	0x0008343a	31							
+0x0208343a	0x0008743a	31							
 0x0208345c	0x0008745c	33			20	0	0		
 0x02083480	0x00087480	33			19	0	0		
 0x020834a4	0x000874a4	33			24	0	0		
@@ -983,11 +978,11 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x0208357c	0x0008757c	34			18	0	0		
 0x020835a0	0x000875a0	34			17	0	0		
 0x020835c4	0x000875c4	34			18	0	0		
-0x020835c6	0x000835c6	32							
+0x020835c6	0x000875c6	32							
 0x020835e8	0x000875e8	34			18	0	0		
-0x020835ea	0x000835ea	32							
+0x020835ea	0x000875ea	32							
 0x0208360c	0x0008760c	35			18	0	0		
-0x0208360e	0x0008360e	33							
+0x0208360e	0x0008760e	33							
 0x02083630	0x00087630	35			25	0	0		
 0x02083654	0x00087654	35			24	0	0		
 0x02083678	0x00087678	35			24	0	0		
@@ -995,7 +990,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020836c0	0x000876c0	35			20	0	0		
 0x020836e4	0x000876e4	35			19	0	0		
 0x02083708	0x00087708	36			20	0	0		
-0x0208370a	0x0008370a	34							
+0x0208370a	0x0008770a	34							
 0x02083730	0x00087730	37			19	0	0		
 0x02083758	0x00087758	37			18	0	0		
 0x02083780	0x00087780	37			19	0	0		
@@ -1013,9 +1008,9 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x02083960	0x00087960	38			19	0	0		
 0x02083988	0x00087988	38			18	0	0		
 0x020839b0	0x000879b0	164			106	0	0		
-0x020839b2	0x000839b2	162							
+0x020839b2	0x000879b2	162							
 0x02083a58	0x00087a58	170			99	0	0		
-0x02083a5a	0x00083a5a	168							
+0x02083a5a	0x00087a5a	168							
 0x02084aee	0x00088aee	11			9	0	0		
 0x02084efc	0x00088efc	20			12	0	0		
 0x02084f38	0x00088f38	21			12	0	0		
@@ -1280,7 +1275,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x0208b8ac	0x0008f8ac	18		0x0208b85d	12	0	0		
 0x0208b901	0x0008f901	20			11	0	0		
 0x0208b924	0x0008f924	19			11	0	0		
-0x0208b926	0x0008b926	17							
+0x0208b926	0x0008f926	17							
 0x0208b972	0x0008f972	26			17	0	0		
 0x0208b9a7	0x0008f9a7	23			15	0	0		
 0x0208b9c9	0x0008f9c9	47			32	0	0		
@@ -1351,7 +1346,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x0208dc5c	0x00091c5c	17			9	0	0		
 0x0208dc82	0x00091c82	17			9	0	0		
 0x0208dc9e	0x00091c9e	16			9	0	0		
-0x0208dcc3	0x0008dcc3	20							
+0x0208dcc3	0x00091cc3	20							
 0x0208dcfa	0x00091cfa	19		0x0208cbb2	11	0	0		
 0x0208dd52	0x00091d52	36			22	0	0		
 0x0208de1a	0x00091e1a	17			11	0	0		
@@ -1423,7 +1418,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x0208ee2f	0x00092e2f	33			20	0	0		
 0x0208ee67	0x00092e67	38			26	0	0		
 0x0208ee94	0x00092e94	25		0x0208ed2b	17	0	0		
-0x0208eeec	0x0008eeec	20							
+0x0208eeec	0x00092eec	20							
 0x0208ef07	0x00092f07	32		0x0208ed9e	23	0	0		
 0x0208ef2e	0x00092f2e	9		0x0208edc5	7	0	0		
 0x0208ef6e	0x00092f6e	20	0x7f		13	0	0		
@@ -1467,7 +1462,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x0208f85a	0x0009385a	15		0x0208e882	9	0	0		
 0x0208f880	0x00093880	20			13	0	0		
 0x0208f89f	0x0009389f	49			35	0	0		
-0x0208f8e3	0x0008f8e3	19							
+0x0208f8e3	0x000938e3	19							
 0x0208f8fd	0x000938fd	13		0x0208e135	11	0	0		
 0x0208f921	0x00093921	24			16	0	0		
 0x0208f950	0x00093950	46			32	0	0		
@@ -1491,7 +1486,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x0208fd9d	0x00093d9d	22			17	0	0		
 0x0208fdbe	0x00093dbe	39	0x7f		24	0	0		
 0x0208fdf2	0x00093df2	44			27	0	0		
-0x0208ffcb	0x0008ffcb	20							
+0x0208ffcb	0x00093fcb	20							
 0x02090002	0x00094002	19		0x0208cbb2	11	0	0		
 0x020900ec	0x000940ec	12			8	0	0		
 0x0209057e	0x0009457e	40			23	0	0		
@@ -1526,7 +1521,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x02090cf5	0x00094cf5	21			12	0	0		
 0x02090d15	0x00094d15	36			26	0	0		
 0x02090d40	0x00094d40	13		0x0208fac2	11	0	0		
-0x02090d68	0x00090d68	65							
+0x02090d68	0x00094d68	65							
 0x02090db0	0x00094db0	14			9	0	0		
 0x02090dd1	0x00094dd1	31			20	0	0		
 0x02090dfd	0x00094dfd	43			26	0	0		
@@ -1728,7 +1723,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x02094260	0x00098260	36		0x020914c0	21	0	0		
 0x02094341	0x00098341	15			10	0	0		
 0x02094577	0x00098577	48			33	0	0		
-0x020945b7	0x000945b7	20							
+0x020945b7	0x000985b7	20							
 0x020945ee	0x000985ee	19		0x0208cbb2	11	0	0		
 0x0209462d	0x0009862d	19			13	0	0		
 0x02094651	0x00098651	14			10	0	0		
@@ -1830,7 +1825,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x02095da6	0x00099da6	11		0x02092790	9	0	0		
 0x02095db8	0x00099db8	48			32	0	0		
 0x02095def	0x00099def	38			24	0	0		
-0x02095e28	0x00095e28	30							
+0x02095e28	0x00099e28	30							
 0x02095e4d	0x00099e4d	28			20	0	0		
 0x02095e80	0x00099e80	53			37	0	0		
 0x02095ebc	0x00099ebc	18			12	0	0		
@@ -1851,7 +1846,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x02096175	0x0009a175	59			38	0	0		
 0x020961b7	0x0009a1b7	5		0x0208eaa8	3	0	0		
 0x02096216	0x0009a216	34			21	0	0		
-0x0209625d	0x0009625d	14							
+0x0209625d	0x0009a25d	14							
 0x02096282	0x0009a282	12			8	0	0		
 0x02096299	0x0009a299	55			39	0	0		
 0x020962e7	0x0009a2e7	24			17	0	0		
@@ -1861,7 +1856,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x02096383	0x0009a383	20			15	0	0		
 0x020963ae	0x0009a3ae	42			29	0	0		
 0x020963eb	0x0009a3eb	17			10	0	0		
-0x02096456	0x00096456	25							
+0x02096456	0x0009a456	25							
 0x02096476	0x0009a476	14			8	0	0		
 0x0209648b	0x0009a48b	32			20	0	0		
 0x020964c2	0x0009a4c2	49			34	0	0		
@@ -1906,7 +1901,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x02096cc8	0x0009acc8	13			9	0	0		
 0x02096ce0	0x0009ace0	37			27	0	0		
 0x02096d12	0x0009ad12	43		0x0208e6bf	25	0	0		
-0x02096d9a	0x00096d9a	26							
+0x02096d9a	0x0009ad9a	26							
 0x02096dcb	0x0009adcb	45			32	0	0		
 0x02096e0b	0x0009ae0b	37			24	0	0		
 0x02096e3b	0x0009ae3b	63			43	0	0		
@@ -2020,7 +2015,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x0209981e	0x0009d81e	23	0x7f		14	0	0		
 0x0209983c	0x0009d83c	35			23	0	0		
 0x02099876	0x0009d876	32			22	0	0		
-0x020998a1	0x000998a1	11							
+0x020998a1	0x0009d8a1	11							
 0x020998bf	0x0009d8bf	20			13	0	0		
 0x020998e0	0x0009d8e0	51			30	0	0		
 0x02099923	0x0009d923	35			27	0	0		
@@ -2127,8 +2122,8 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x0209bbde	0x0009fbde	69			43	0	0		
 0x0209bc2a	0x0009fc2a	54			34	0	0		
 0x0209bc67	0x0009fc67	43			28	0	0		
-0x0209bca9	0x0009bca9	32							
-0x0209bcd4	0x0009bcd4	11							
+0x0209bca9	0x0009fca9	32							
+0x0209bcd4	0x0009fcd4	11							
 0x0209bcf2	0x0009fcf2	20		0x020998bf	13	0	0		
 0x0209bd13	0x0009fd13	51		0x020998e0	30	0	0		
 0x0209bd56	0x0009fd56	35		0x02099923	27	0	0		
@@ -2164,11 +2159,8 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x0209cf22	0x000a0f22	10			8	0	0		
 0x0209cf5b	0x000a0f5b	41			27	0	0		
 0x0209cfbb	0x000a0fbb	8			6	0	0		
-0x0209cfbf	0x0009cfbf	4							
 0x0209cfca	0x000a0fca	10			5	0	0		
-0x0209cfce	0x000a0fce	6			3	0	0		
 0x0209cfdf	0x000a0fdf	28			21	0	0		
-0x0209cfe2	0x000a0fe2	25			19	0	0		
 0x0209d012	0x000a1012	17			13	0	0		
 0x0209d02e	0x000a102e	58			35	0	0		
 0x0209d0f1	0x000a10f1	30	0x24		18	0	0		
@@ -2192,7 +2184,6 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x0209e401	0x000a2401	37			23	0	0		
 0x0209e42d	0x000a242d	36			26	0	0		
 0x0209e468	0x000a2468	29			19	0	0		
-0x0209e46c	0x000a246c	25			17	0	0		
 0x0209e48c	0x000a248c	9			6	0	0		
 0x0209e4ac	0x000a24ac	48			34	0	0		
 0x0209e4e3	0x000a24e3	16			11	0	0		
@@ -2227,6 +2218,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x0209ec7c	0x000a2c7c	32			22	0	0		
 0x0209ecb3	0x000a2cb3	18			13	0	0		
 0x0209ed06	0x000a2d06	30			18	0	0		
+0x0209ed94	0x000a2d94	2							
 0x0209ed9d	0x000a2d9d	7			4	0	0		
 0x0209edab	0x000a2dab	22			13	0	0		
 0x0209edd8	0x000a2dd8	20			12	0	0		
@@ -2266,7 +2258,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x0209f4d4	0x000a34d4	24			17	0	0		
 0x0209f501	0x000a3501	11			7	0	0		
 0x0209f521	0x000a3521	31			21	0	0		
-0x0209f5a8	0x0009f5a8	21							
+0x0209f5a8	0x000a35a8	21							
 0x0209f61d	0x000a361d	24			15	0	0		
 0x0209f640	0x000a3640	30			17	0	0		
 0x0209f665	0x000a3665	33			20	0	0		
@@ -2287,7 +2279,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x0209f8f3	0x000a38f3	30			20	0	0		
 0x0209f918	0x000a3918	34			22	0	0		
 0x0209f94b	0x000a394b	15			9	0	0		
-0x0209f9bc	0x0009f9bc	21							
+0x0209f9bc	0x000a39bc	21							
 0x0209fa1d	0x000a3a1d	12			9	0	0		
 0x0209fa30	0x000a3a30	29			15	0	0		
 0x0209fa58	0x000a3a58	27			18	0	0		
@@ -2325,10 +2317,8 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020a0101	0x000a4101	7			5	0	0		
 0x020a0113	0x000a4113	23			16	0	0		
 0x020a016b	0x000a416b	31			18	0	0		
-0x020a05d8	0x000a45d8	25	0x01		14	0	0		
-0x020a05dd	0x000a45dd	20			13	0	0		
 0x020a05de	0x000a45de	19			12	0	0		
-0x020a0610	0x000a0610	21							
+0x020a0610	0x000a4610	21							
 0x020a0671	0x000a4671	12		0x0209fa1d	9	0	0		
 0x020a0684	0x000a4684	24			15	0	0		
 0x020a06a7	0x000a46a7	47			30	0	0		
@@ -2372,7 +2362,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020a0dcb	0x000a4dcb	22			17	0	0		
 0x020a0df6	0x000a4df6	15			11	0	0		
 0x020a0e1a	0x000a4e1a	13			10	0	0		
-0x020a0e8e	0x000a0e8e	21							
+0x020a0e8e	0x000a4e8e	21							
 0x020a0f11	0x000a4f11	9			5	0	0		
 0x020a0f25	0x000a4f25	21			14	0	0		
 0x020a0f41	0x000a4f41	19			13	0	0		
@@ -2394,7 +2384,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020a11ca	0x000a51ca	56			39	0	0		
 0x020a1219	0x000a5219	43			27	0	0		
 0x020a125b	0x000a525b	21			15	0	0		
-0x020a1281	0x000a1281	15							
+0x020a1281	0x000a5281	15							
 0x020a1297	0x000a5297	12			8	0	0		
 0x020a13bc	0x000a53bc	26			16	0	0		
 0x020a13dd	0x000a53dd	27			17	0	0		
@@ -2433,7 +2423,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020a1b04	0x000a5b04	43			26	0	0		
 0x020a1b3a	0x000a5b3a	39			25	0	0		
 0x020a1b68	0x000a5b68	14			9	0	0		
-0x020a1bf0	0x000a1bf0	21							
+0x020a1bf0	0x000a5bf0	21							
 0x020a1c51	0x000a5c51	29			21	0	0		
 0x020a1c79	0x000a5c79	33			19	0	0		
 0x020a1ca1	0x000a5ca1	53			33	0	0		
@@ -2477,7 +2467,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020a2404	0x000a6404	25			16	0	0		
 0x020a2424	0x000a6424	45			35	0	0		
 0x020a2468	0x000a6468	32			22	0	0		
-0x020a2500	0x000a2500	21							
+0x020a2500	0x000a6500	21							
 0x020a2577	0x000a6577	34			21	0	0		
 0x020a25a0	0x000a65a0	38			22	0	0		
 0x020a25dd	0x000a65dd	48			27	0	0		
@@ -2525,7 +2515,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020a36ab	0x000a76ab	25			15	0	0		
 0x020a36d9	0x000a76d9	27			17	0	0		
 0x020a3709	0x000a7709	26			17	0	0		
-0x020a376e	0x000a376e	21							
+0x020a376e	0x000a776e	21							
 0x020a37e9	0x000a77e9	11			9	0	0		
 0x020a37fb	0x000a77fb	25			17	0	0		
 0x020a381f	0x000a781f	12			9	0	0		
@@ -2557,7 +2547,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020a42d0	0x000a82d0	14			10	0	0		
 0x020a42e9	0x000a82e9	44			29	0	0		
 0x020a4320	0x000a8320	18			13	0	0		
-0x020a4356	0x000a4356	39							
+0x020a4356	0x000a8356	39							
 0x020a43e6	0x000a83e6	23			12	0	0		
 0x020a4404	0x000a8404	15			10	0	0		
 0x020a441a	0x000a841a	44			29	0	0		
@@ -2565,7 +2555,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020a448a	0x000a848a	45			29	0	0		
 0x020a44be	0x000a84be	13			8	0	0		
 0x020a44f2	0x000a84f2	37			24	0	0		
-0x020a4522	0x000a4522	18							
+0x020a4522	0x000a8522	18							
 0x020a45f5	0x000a85f5	5			3	0	0		
 0x020a4605	0x000a8605	49			35	0	0		
 0x020a4669	0x000a8669	21			14	0	0		
@@ -2587,7 +2577,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020a49ec	0x000a89ec	16			11	0	0		
 0x020a4a10	0x000a8a10	24			16	0	0		
 0x020a4a35	0x000a8a35	10			6	0	0		
-0x020a4ac8	0x000a4ac8	21							
+0x020a4ac8	0x000a8ac8	21							
 0x020a4b29	0x000a8b29	32			20	0	0		
 0x020a4b54	0x000a8b54	22			15	0	0		
 0x020a4b7d	0x000a8b7d	37			24	0	0		
@@ -2627,21 +2617,21 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020a529d	0x000a929d	13			7	0	0		
 0x020a52c5	0x000a92c5	15			9	0	0		
 0x020a52f3	0x000a92f3	15			10	0	0		
-0x020a5321	0x000a5321	15							
+0x020a5321	0x000a9321	15							
 0x020a534f	0x000a934f	19			14	0	0		
-0x020a5381	0x000a5381	17							
+0x020a5381	0x000a9381	17							
 0x020a53b1	0x000a93b1	17			12	0	0		
 0x020a53e1	0x000a93e1	14			8	0	0		
 0x020a540e	0x000a940e	20			14	0	0		
 0x020a5437	0x000a9437	19			12	0	0		
 0x020a5451	0x000a9451	28			19	0	0		
-0x020a54be	0x000a54be	21							
+0x020a54be	0x000a94be	21							
 0x020a5535	0x000a9535	8			5	0	0		
 0x020a5544	0x000a9544	21			14	0	0		
 0x020a5560	0x000a9560	19			12	0	0		
 0x020a557a	0x000a957a	7			5	0	0		
 0x020a5588	0x000a9588	41			26	0	0		
-0x020a55c8	0x000a55c8	13							
+0x020a55c8	0x000a95c8	13							
 0x020a55fb	0x000a95fb	24			17	0	0		
 0x020a561e	0x000a961e	39			23	0	0		
 0x020a5650	0x000a9650	18			13	0	0		
@@ -2665,8 +2655,8 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020a591a	0x000a991a	13			8	0	0		
 0x020a5941	0x000a9941	16			10	0	0		
 0x020a5958	0x000a9958	12		0x020a1297	8	0	0		
-0x020a59c2	0x000a59c2	21							
-0x020a5a3d	0x000a5a3d	11							
+0x020a59c2	0x000a99c2	21							
+0x020a5a3d	0x000a9a3d	11							
 0x020a5a4f	0x000a9a4f	19			13	0	0		
 0x020a5a6d	0x000a9a6d	33			20	0	0		
 0x020a5a95	0x000a9a95	20			11	0	0		
@@ -2695,7 +2685,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020a5e2b	0x000a9e2b	7		0x020a557a	5	0	0		
 0x020a5e4c	0x000a9e4c	10			6	0	0		
 0x020a5e5d	0x000a9e5d	11		0x0209b9ec	7	0	0		
-0x020a68f3	0x000a68f3	15							
+0x020a68f3	0x000aa8f3	15							
 0x020a6909	0x000aa909	34			21	0	0		
 0x020a695e	0x000aa95e	21			14	0	0		
 0x020a699e	0x000aa99e	51			35	0	0		
@@ -2716,13 +2706,13 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020a6cf7	0x000aacf7	46			32	0	0		
 0x020a6d4b	0x000aad4b	26			17	0	0		
 0x020a6d6c	0x000aad6c	12		0x020a1297	8	0	0		
-0x020a6e02	0x000a6e02	21							
-0x020a6e7d	0x000a6e7d	11							
+0x020a6e02	0x000aae02	21							
+0x020a6e7d	0x000aae7d	11							
 0x020a6e8f	0x000aae8f	18			12	0	0		
 0x020a6eac	0x000aaeac	40			22	0	0		
 0x020a6edb	0x000aaedb	15			10	0	0		
 0x020a6ef1	0x000aaef1	34			21	0	0		
-0x020a6f2a	0x000a6f2a	17							
+0x020a6f2a	0x000aaf2a	17							
 0x020a6f61	0x000aaf61	22			16	0	0		
 0x020a6f8a	0x000aaf8a	14			8	0	0		
 0x020a6fac	0x000aafac	23			16	0	0		
@@ -2744,12 +2734,12 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020a7272	0x000ab272	13			10	0	0		
 0x020a7299	0x000ab299	23			12	0	0		
 0x020a72b7	0x000ab2b7	14			10	0	0		
-0x020a7322	0x000a7322	21							
+0x020a7322	0x000ab322	21							
 0x020a7395	0x000ab395	16	0x20		7	0	0		
 0x020a73ac	0x000ab3ac	16			10	0	0		
 0x020a73d3	0x000ab3d3	13			8	0	0		
 0x020a73eb	0x000ab3eb	34			23	0	0		
-0x020a7424	0x000a7424	13							
+0x020a7424	0x000ab424	13							
 0x020a7457	0x000ab457	31			21	0	0		
 0x020a747d	0x000ab47d	7		0x020a557a	5	0	0		
 0x020a748b	0x000ab48b	33			21	0	0		
@@ -2800,7 +2790,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020a7f43	0x000abf43	29			20	0	0		
 0x020a7f77	0x000abf77	33			20	0	0		
 0x020a8005	0x000ac005	23			16	0	0		
-0x020a802f	0x000a802f	10							
+0x020a802f	0x000ac02f	10							
 0x020a8044	0x000ac044	22			13	0	0		
 0x020a8071	0x000ac071	17			10	0	0		
 0x020a808d	0x000ac08d	26			16	0	0		
@@ -2883,7 +2873,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020a9205	0x000ad205	40			27	0	0		
 0x020a9238	0x000ad238	22			15	0	0		
 0x020a925f	0x000ad25f	13		0x020a77c8	9	0	0		
-0x020a9352	0x000a9352	13							
+0x020a9352	0x000ad352	13							
 0x020a936a	0x000ad36a	36			22	0	0		
 0x020a93a1	0x000ad3a1	27			16	0	0		
 0x020a93d7	0x000ad3d7	69			41	0	0		
@@ -2917,7 +2907,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020a9a6a	0x000ada6a	9			6	0	0		
 0x020a9a9b	0x000ada9b	45			27	0	0		
 0x020a9ad5	0x000adad5	30			20	0	0		
-0x020a9b1b	0x000a9b1b	53							
+0x020a9b1b	0x000adb1b	53							
 0x020a9b5d	0x000adb5d	30			20	0	0		
 0x020a9ba3	0x000adba3	44			29	0	0		
 0x020a9bdc	0x000adbdc	25			17	0	0		
@@ -2952,7 +2942,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020aa284	0x000ae284	22			14	0	0		
 0x020aa2a5	0x000ae2a5	24			16	0	0		
 0x020aa2ce	0x000ae2ce	10		0x020a1ff6	8	0	0		
-0x020aa362	0x000aa362	21							
+0x020aa362	0x000ae362	21							
 0x020aa3e1	0x000ae3e1	8			4	0	0		
 0x020aa3f0	0x000ae3f0	21			13	0	0		
 0x020aa410	0x000ae410	37			21	0	0		
@@ -3013,11 +3003,11 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020aadb1	0x000aedb1	32			20	0	0		
 0x020aaddc	0x000aeddc	48			31	0	0		
 0x020aae19	0x000aee19	55		0x0209386e	34	0	0		
-0x020aae8b	0x000aae8b	15							
+0x020aae8b	0x000aee8b	15							
 0x020aaea1	0x000aeea1	37			24	0	0		
-0x020aaef9	0x000aaef9	21							
+0x020aaef9	0x000aeef9	21							
 0x020aaf45	0x000aef45	50			34	0	0		
-0x020aafe9	0x000aafe9	17							
+0x020aafe9	0x000aefe9	17							
 0x020ab005	0x000af005	24			16	0	0		
 0x020ab024	0x000af024	32			22	0	0		
 0x020ab05b	0x000af05b	15			9	0	0		
@@ -3037,8 +3027,8 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020ab306	0x000af306	22			12	0	0		
 0x020ab330	0x000af330	51			33	0	0		
 0x020ab36a	0x000af36a	13			9	0	0		
-0x020ab388	0x000ab388	9							
-0x020ab41c	0x000ab41c	21							
+0x020ab388	0x000af388	9							
+0x020ab41c	0x000af41c	21							
 0x020ab479	0x000af479	14			10	0	0		
 0x020ab492	0x000af492	10			6	0	0		
 0x020ab4a3	0x000af4a3	46			29	0	0		
@@ -3070,7 +3060,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020ab90b	0x000af90b	22			16	0	0		
 0x020ab932	0x000af932	10		0x020a4a35	6	0	0		
 0x020ab943	0x000af943	35			22	0	0		
-0x020aba22	0x000aba22	14							
+0x020aba22	0x000afa22	14							
 0x020aba37	0x000afa37	30			18	0	0		
 0x020aba5c	0x000afa5c	33			23	0	0		
 0x020aba94	0x000afa94	37			21	0	0		
@@ -3098,7 +3088,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020abe70	0x000afe70	42			30	0	0		
 0x020abea1	0x000afea1	42			27	0	0		
 0x020abed6	0x000afed6	24			18	0	0		
-0x020abeff	0x000abeff	13							
+0x020abeff	0x000afeff	13							
 0x020ac595	0x000b0595	5		0x020a45f5	3	0	0		
 0x020ac5a5	0x000b05a5	52			34	0	0		
 0x020ac60c	0x000b060c	33			22	0	0		
@@ -3129,7 +3119,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020aca9a	0x000b0a9a	19			13	0	0		
 0x020acaca	0x000b0aca	13			10	0	0		
 0x020acae2	0x000b0ae2	24			15	0	0		
-0x020acb66	0x000acb66	21							
+0x020acb66	0x000b0b66	21							
 0x020acbe1	0x000b0be1	11			9	0	0		
 0x020acbf3	0x000b0bf3	14			10	0	0		
 0x020acc0c	0x000b0c0c	26			19	0	0		
@@ -3170,7 +3160,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020ad34d	0x000b134d	34			22	0	0		
 0x020ad376	0x000b1376	19			12	0	0		
 0x020ad394	0x000b1394	33			21	0	0		
-0x020ad417	0x000ad417	14							
+0x020ad417	0x000b1417	14							
 0x020ad430	0x000b1430	33			21	0	0		
 0x020ad458	0x000b1458	44			32	0	0		
 0x020ad497	0x000b1497	11			7	0	0		
@@ -3274,7 +3264,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020ae9dd	0x000b29dd	38			24	0	0		
 0x020aea36	0x000b2a36	24			15	0	0		
 0x020aea85	0x000b2a85	44			30	0	0		
-0x020aeb23	0x000aeb23	17							
+0x020aeb23	0x000b2b23	17							
 0x020aeb3f	0x000b2b3f	14		0x020acbf3	10	0	0		
 0x020aeb54	0x000b2b54	36			23	0	0		
 0x020aeb8f	0x000b2b8f	25			17	0	0		
@@ -3301,10 +3291,10 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020aeefe	0x000b2efe	25			16	0	0		
 0x020aef22	0x000b2f22	31			21	0	0		
 0x020aef4c	0x000b2f4c	19			13	0	0		
-0x020aef6a	0x000aef6a	8							
+0x020aef6a	0x000b2f6a	8							
 0x020aef8b	0x000b2f8b	13			9	0	0		
 0x020af622	0x000b3622	30			20	0	0		
-0x020af6de	0x000af6de	13							
+0x020af6de	0x000b36de	13							
 0x020af6f2	0x000b36f2	25			17	0	0		
 0x020af716	0x000b3716	61			37	0	0		
 0x020af75a	0x000b375a	14			8	0	0		
@@ -3335,8 +3325,8 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020afbd8	0x000b3bd8	48			29	0	0		
 0x020afc0f	0x000b3c0f	40			26	0	0		
 0x020afc42	0x000b3c42	12			8	0	0		
-0x020afc5b	0x000afc5b	10							
-0x020afcf0	0x000afcf0	21							
+0x020afc5b	0x000b3c5b	10							
+0x020afcf0	0x000b3cf0	21							
 0x020afd6b	0x000b3d6b	37			24	0	0		
 0x020afd9b	0x000b3d9b	47			31	0	0		
 0x020afde1	0x000b3de1	57			38	0	0		
@@ -3405,7 +3395,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020b0940	0x000b4940	24			15	0	0		
 0x020b0972	0x000b4972	21			12	0	0		
 0x020b098e	0x000b498e	14			9	0	0		
-0x020b0a82	0x000b0a82	23							
+0x020b0a82	0x000b4a82	23							
 0x020b0aa4	0x000b4aa4	31			19	0	0		
 0x020b0aca	0x000b4aca	57			39	0	0		
 0x020b0b0a	0x000b4b0a	24			16	0	0		
@@ -3424,14 +3414,14 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020b0e3c	0x000b4e3c	23			14	0	0		
 0x020b0e6e	0x000b4e6e	41			25	0	0		
 0x020b0e9e	0x000b4e9e	6		0x020aeebc	4	0	0		
-0x020b0f15	0x000b0f15	32							
+0x020b0f15	0x000b4f15	32							
 0x020b0f3c	0x000b4f3c	27			17	0	0		
 0x020b0f6e	0x000b4f6e	23			13	0	0		
 0x020b0f8c	0x000b4f8c	36			23	0	0		
 0x020b0fc7	0x000b4fc7	43			27	0	0		
 0x020b1028	0x000b5028	13			9	0	0		
 0x020b103c	0x000b503c	11		0x0209b9ec	7	0	0		
-0x020b112a	0x000b112a	11							
+0x020b112a	0x000b512a	11							
 0x020b113c	0x000b513c	28			18	0	0		
 0x020b115f	0x000b515f	69			44	0	0		
 0x020b11bb	0x000b51bb	43			27	0	0		
@@ -3462,8 +3452,8 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020b1680	0x000b5680	18			12	0	0		
 0x020b1699	0x000b5699	25			17	0	0		
 0x020b16b9	0x000b56b9	28			19	0	0		
-0x020b16e6	0x000b16e6	16							
-0x020b1780	0x000b1780	21							
+0x020b16e6	0x000b56e6	16							
+0x020b1780	0x000b5780	21							
 0x020b17fb	0x000b57fb	13			9	0	0		
 0x020b1813	0x000b5813	12			7	0	0		
 0x020b1836	0x000b5836	52			34	0	0		
@@ -3502,7 +3492,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020b1d85	0x000b5d85	8			5	0	0		
 0x020b1db3	0x000b5db3	8			6	0	0		
 0x020b1dc2	0x000b5dc2	23			16	0	0		
-0x020b1e36	0x000b1e36	21							
+0x020b1e36	0x000b5e36	21							
 0x020b1eb1	0x000b5eb1	11			9	0	0		
 0x020b1ec3	0x000b5ec3	21			14	0	0		
 0x020b1ee3	0x000b5ee3	41			24	0	0		
@@ -3534,7 +3524,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020b23f3	0x000b63f3	30		0x020a58e5	21	0	0		
 0x020b2438	0x000b6438	24			14	0	0		
 0x020b2457	0x000b6457	7		0x020aa830	4	0	0		
-0x020b2484	0x000b2484	13							
+0x020b2484	0x000b6484	13							
 0x020b2498	0x000b6498	15			11	0	0		
 0x020b256e	0x000b656e	9			4	0	0		
 0x020b2582	0x000b6582	25			15	0	0		
@@ -3569,7 +3559,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020b2c09	0x000b6c09	37			27	0	0		
 0x020b2c61	0x000b6c61	26			17	0	0		
 0x020b2cb2	0x000b6cb2	40			27	0	0		
-0x020b2d32	0x000b2d32	13							
+0x020b2d32	0x000b6d32	13							
 0x020b2d4a	0x000b6d4a	12		0x020b1813	7	0	0		
 0x020b2d6d	0x000b6d6d	19			14	0	0		
 0x020b2d8b	0x000b6d8b	28			17	0	0		
@@ -3598,7 +3588,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020b315a	0x000b715a	15			9	0	0		
 0x020b3193	0x000b7193	40			28	0	0		
 0x020b31c2	0x000b71c2	18			12	0	0		
-0x020b31df	0x000b31df	14							
+0x020b31df	0x000b71df	14							
 0x020b3213	0x000b7213	18			12	0	0		
 0x020b322c	0x000b722c	22			14	0	0		
 0x020b32db	0x000b72db	11			6	0	0		
@@ -3696,7 +3686,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020b4dc5	0x000b8dc5	22			15	0	0		
 0x020b4de2	0x000b8de2	56			37	0	0		
 0x020b4e21	0x000b8e21	30			18	0	0		
-0x020b4e56	0x000b4e56	13							
+0x020b4e56	0x000b8e56	13							
 0x020b4e77	0x000b8e77	39			26	0	0		
 0x020b4ea5	0x000b8ea5	29			20	0	0		
 0x020b4ecd	0x000b8ecd	7			5	0	0		
@@ -3894,22 +3884,22 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020b7aff	0x000bbaff	34			21	0	0		
 0x020b7b30	0x000bbb30	8			6	0	0		
 0x020b7b3f	0x000bbb3f	22			15	0	0		
-0x020b7b8d	0x000b7b8d	21							
+0x020b7b8d	0x000bbb8d	21							
 0x020b7bad	0x000bbbad	15			9	0	0		
 0x020b7bc3	0x000bbbc3	8		0x020ab730	5	0	0		
 0x020b7be2	0x000bbbe2	17			10	0	0		
 0x020b7c02	0x000bbc02	8		0x020b7b30	6	0	0		
 0x020b7c11	0x000bbc11	22		0x020b7b3f	15	0	0		
-0x020b7c5f	0x000b7c5f	23							
+0x020b7c5f	0x000bbc5f	23							
 0x020b7c91	0x000bbc91	19			11	0	0		
 0x020b7caf	0x000bbcaf	8		0x020ab730	5	0	0		
 0x020b7cce	0x000bbcce	17			10	0	0		
 0x020b7cee	0x000bbcee	30			20	0	0		
 0x020b7d44	0x000bbd44	25			17	0	0		
-0x020b7d6c	0x000b7d6c	15							
+0x020b7d6c	0x000bbd6c	15							
 0x020b7d86	0x000bbd86	8		0x020ab730	5	0	0		
 0x020b7da1	0x000bbda1	24			14	0	0		
-0x020b7dc4	0x000b7dc4	8							
+0x020b7dc4	0x000bbdc4	8							
 0x020b7dd3	0x000bbdd3	23		0x020b7a4a	15	0	0		
 0x020b7e22	0x000bbe22	23			15	0	0		
 0x020b7e44	0x000bbe44	20			12	0	0		
@@ -3923,7 +3913,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020b7f77	0x000bbf77	18			13	0	0		
 0x020b7f98	0x000bbf98	8		0x020b7b30	6	0	0		
 0x020b7fa7	0x000bbfa7	23		0x020b7a4a	15	0	0		
-0x020b7fea	0x000b7fea	17							
+0x020b7fea	0x000bbfea	17							
 0x020b8016	0x000bc016	23			14	0	0		
 0x020b8038	0x000bc038	17			11	0	0		
 0x020b806e	0x000bc06e	23			18	0	0		
@@ -4031,7 +4021,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020bb693	0x000bf693	48			28	0	0		
 0x020bb6e9	0x000bf6e9	16			10	0	0		
 0x020bb70a	0x000bf70a	46			28	0	0		
-0x020bb759	0x000bb759	16							
+0x020bb759	0x000bf759	16							
 0x020bb774	0x000bf774	64			41	0	0		
 0x020bb7ce	0x000bf7ce	60			42	0	0		
 0x020bb846	0x000bf846	41			29	0	0		
@@ -4079,24 +4069,24 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020bc1ed	0x000c01ed	7		0x0209a5de	5	0	0		
 0x020bc209	0x000c0209	8			6	0	0		
 0x020bc21c	0x000c021c	6			4	0	0		
-0x020bc249	0x000bc249	7							
-0x020bc265	0x000bc265	8							
-0x020bc278	0x000bc278	8							
+0x020bc249	0x000c0249	7							
+0x020bc265	0x000c0265	8							
+0x020bc278	0x000c0278	8							
 0x020bc2a7	0x000c02a7	12			10	0	0		
-0x020bc2c8	0x000bc2c8	12							
-0x020bc2df	0x000bc2df	8							
+0x020bc2c8	0x000c02c8	12							
+0x020bc2df	0x000c02df	8							
 0x020bc30e	0x000c030e	6			4	0	0		
 0x020bc329	0x000c0329	8		0x02095042	6	0	0		
 0x020bc33c	0x000c033c	13			9	0	0		
-0x020bc370	0x000bc370	6							
-0x020bc38b	0x000bc38b	8							
-0x020bc39e	0x000bc39e	8							
+0x020bc370	0x000c0370	6							
+0x020bc38b	0x000c038b	8							
+0x020bc39e	0x000c039e	8							
 0x020bc3cd	0x000c03cd	13			11	0	0		
-0x020bc3ef	0x000bc3ef	9							
+0x020bc3ef	0x000c03ef	9							
 0x020bc403	0x000c0403	9			7	0	0		
-0x020bc433	0x000bc433	13							
-0x020bc455	0x000bc455	9							
-0x020bc469	0x000bc469	8							
+0x020bc433	0x000c0433	13							
+0x020bc455	0x000c0455	9							
+0x020bc469	0x000c0469	8							
 0x020bc498	0x000c0498	6		0x020bc30e	4	0	0		
 0x020bc4b3	0x000c04b3	8		0x02095042	6	0	0		
 0x020bc4c6	0x000c04c6	8		0x020bc1be	6	0	0		
@@ -4126,7 +4116,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020bc93c	0x000c093c	7			5	0	0		
 0x020bc95c	0x000c095c	7			5	0	0		
 0x020bc97c	0x000c097c	16			12	0	0		
-0x020bc9a5	0x000bc9a5	7							
+0x020bc9a5	0x000c09a5	7							
 0x020bc9c5	0x000c09c5	6			4	0	0		
 0x020bc9e4	0x000c09e4	7			5	0	0		
 0x020bca04	0x000c0a04	8			6	0	0		
@@ -4207,7 +4197,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020bd773	0x000c1773	10		0x020bd71f	8	0	0		
 0x020bd78a	0x000c178a	44			25	0	0		
 0x020bd7d7	0x000c17d7	20			12	0	0		
-0x020bd7d9	0x000bd7d9	18							
+0x020bd7d9	0x000c17d9	18							
 0x020bd7f2	0x000c17f2	9		0x020bcfaf	7	0	0		
 0x020bd80c	0x000c180c	28			19	0	0		
 0x020bd833	0x000c1833	13			9	0	0		
@@ -4253,14 +4243,14 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020be39b	0x000c239b	78			50	0	0		
 0x020be400	0x000c2400	27		0x020bdb9b	19	0	0		
 0x020bf03d	0x000c303d	19			11	0	0		
-0x020bf03f	0x000bf03f	17							
+0x020bf03f	0x000c303f	17							
 0x020bf079	0x000c3079	19			12	0	0		
-0x020bf07b	0x000bf07b	17							
+0x020bf07b	0x000c307b	17							
 0x020bf0d1	0x000c30d1	49			26	0	0		
 0x020bf14b	0x000c314b	40		0x0209057e	23	0	0		
-0x020bf20b	0x000bf20b	19							
+0x020bf20b	0x000c320b	19							
 0x020bf20d	0x000c320d	17		0x020bf03f	11	0	0		
-0x020bf247	0x000bf247	19							
+0x020bf247	0x000c3247	19							
 0x020bf249	0x000c3249	17		0x020bf07b	12	0	0		
 0x020bf29f	0x000c329f	49		0x020bf0d1	26	0	0		
 0x020bf31c	0x000c331c	26			14	0	0		
@@ -4268,26 +4258,26 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020bf3e7	0x000c33e7	34			19	0	0		
 0x020bf460	0x000c3460	28			17	0	0		
 0x020bf563	0x000c3563	27			13	0	0		
-0x020bf565	0x000bf565	25							
+0x020bf565	0x000c3565	25							
 0x020bf593	0x000c3593	27			13	0	0		
-0x020bf595	0x000bf595	25							
+0x020bf595	0x000c3595	25							
 0x020bf5c4	0x000c35c4	18			10	0	0		
-0x020bf5c6	0x000bf5c6	16							
+0x020bf5c6	0x000c35c6	16							
 0x020bf680	0x000c3680	15			11	0	0		
 0x020bf856	0x000c3856	17			11	0	0		
 0x020bf8b5	0x000c38b5	16			11	0	0		
 0x020bf8da	0x000c38da	20			13	0	0		
 0x020bf932	0x000c3932	21			9	0	0		
-0x020bf934	0x000bf934	19							
+0x020bf934	0x000c3934	19							
 0x020bf957	0x000c3957	18			10	0	0		
 0x020bf995	0x000c3995	23			16	0	0		
 0x020bf9f0	0x000c39f0	22			11	0	0		
-0x020bfa16	0x000bfa16	18							
-0x020bfa54	0x000bfa54	14							
+0x020bfa16	0x000c3a16	18							
+0x020bfa54	0x000c3a54	14							
 0x020bfa92	0x000c3a92	18			10	0	0		
 0x020bfade	0x000c3ade	17			10	0	0		
 0x020bfb72	0x000c3b72	27			13	0	0		
-0x020bfb9d	0x000bfb9d	18							
+0x020bfb9d	0x000c3b9d	18							
 0x020bfbba	0x000c3bba	46			25	0	0		
 0x020bfced	0x000c3ced	34			23	0	0		
 0x020bfd16	0x000c3d16	40		0x020bd94a	31	0	0		
@@ -4332,7 +4322,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020c07e9	0x000c47e9	32			22	0	0		
 0x020c082a	0x000c482a	74			48	0	0		
 0x020c088b	0x000c488b	27		0x020bdb9b	19	0	0		
-0x020c26c6	0x000c26c6	24							
+0x020c26c6	0x000c66c6	24							
 0x020c2735	0x000c6735	28			19	0	0		
 0x020c276c	0x000c676c	21			16	0	0		
 0x020c279c	0x000c679c	28			21	0	0		
@@ -4531,7 +4521,6 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020c6c1b	0x000cac1b	12			8	0	0		
 0x020c6c3e	0x000cac3e	50			29	0	0		
 0x020c6c77	0x000cac77	22			17	0	0		
-0x020c6c79	0x000cac79	20			16	0	0		
 0x020c6ca4	0x000caca4	46			30	0	0		
 0x020c6cd9	0x000cacd9	7			5	0	0		
 0x020c6ceb	0x000caceb	24			14	0	0		
@@ -4545,7 +4534,6 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020c6e5e	0x000cae5e	22			14	0	0		
 0x020c6e7f	0x000cae7f	19			12	0	0		
 0x020c6e99	0x000cae99	38			27	0	0		
-0x020c6ea5	0x000caea5	26			19	0	0		
 0x020c6ed6	0x000caed6	27			16	0	0		
 0x020c6efc	0x000caefc	57			39	0	0		
 0x020c6f3c	0x000caf3c	14			8	0	0		
@@ -4554,22 +4542,22 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020c6fbf	0x000cafbf	25			14	0	0		
 0x020c7050	0x000cb050	17			11	0	0		
 0x020c7068	0x000cb068	19			11	0	0		
-0x020c7088	0x000c7088	16							
+0x020c7088	0x000cb088	16							
 0x020c7109	0x000cb109	24			15	0	0		
 0x020c7128	0x000cb128	26			14	0	0		
-0x020c714f	0x000c714f	13							
+0x020c714f	0x000cb14f	13							
 0x020c71cd	0x000cb1cd	35			26	0	0		
 0x020c71f7	0x000cb1f7	25			14	0	0		
-0x020c721d	0x000c721d	13							
-0x020c729b	0x000c729b	24							
+0x020c721d	0x000cb21d	13							
+0x020c729b	0x000cb29b	24							
 0x020c72ba	0x000cb2ba	30			17	0	0		
-0x020c72e5	0x000c72e5	13							
-0x020c7363	0x000c7363	17							
+0x020c72e5	0x000cb2e5	13							
+0x020c7363	0x000cb363	17							
 0x020c737b	0x000cb37b	23			13	0	0		
-0x020c739f	0x000c739f	16							
+0x020c739f	0x000cb39f	16							
 0x020c7420	0x000cb420	33			23	0	0		
 0x020c7448	0x000cb448	28			19	0	0		
-0x020c7471	0x000c7471	13							
+0x020c7471	0x000cb471	13							
 0x020c74ef	0x000cb4ef	30			22	0	0		
 0x020c7514	0x000cb514	27			14	0	0		
 0x020c753c	0x000cb53c	10		0x020a4f56	6	0	0		
@@ -4585,12 +4573,12 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020c7805	0x000cb805	32			21	0	0		
 0x020c782c	0x000cb82c	33			23	0	0		
 0x020c7867	0x000cb867	10		0x020a1ff6	8	0	0		
-0x020c78e2	0x000c78e2	35							
+0x020c78e2	0x000cb8e2	35							
 0x020c790c	0x000cb90c	26			15	0	0		
-0x020c7933	0x000c7933	13							
-0x020c79b1	0x000c79b1	24							
+0x020c7933	0x000cb933	13							
+0x020c79b1	0x000cb9b1	24							
 0x020c79d0	0x000cb9d0	28			15	0	0		
-0x020c79f9	0x000c79f9	13							
+0x020c79f9	0x000cb9f9	13							
 0x020c7a77	0x000cba77	32		0x020c7805	21	0	0		
 0x020c7a9e	0x000cba9e	17			11	0	0		
 0x020c7abc	0x000cbabc	10		0x020a1ff6	8	0	0		
@@ -4609,28 +4597,28 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020c7e32	0x000cbe32	31			22	0	0		
 0x020c7e58	0x000cbe58	25			14	0	0		
 0x020c7e7e	0x000cbe7e	16		0x020a5941	10	0	0		
-0x020c7eff	0x000c7eff	31							
+0x020c7eff	0x000cbeff	31							
 0x020c7f25	0x000cbf25	26			15	0	0		
 0x020c7f4c	0x000cbf4c	16		0x020a5941	10	0	0		
-0x020c7fcd	0x000c7fcd	33							
+0x020c7fcd	0x000cbfcd	33							
 0x020c7ff5	0x000cbff5	21			13	0	0		
-0x020c8017	0x000c8017	13							
+0x020c8017	0x000cc017	13							
 0x020c8095	0x000cc095	32		0x020c7805	21	0	0		
 0x020c80bc	0x000cc0bc	23			13	0	0		
 0x020c80e0	0x000cc0e0	10		0x020a1ff6	8	0	0		
 0x020c815b	0x000cc15b	25		0x020c773d	18	0	0		
 0x020c817b	0x000cc17b	25			16	0	0		
 0x020c81ae	0x000cc1ae	13		0x020a77c8	9	0	0		
-0x020c822c	0x000c822c	17							
+0x020c822c	0x000cc22c	17							
 0x020c8244	0x000cc244	26			14	0	0		
-0x020c826b	0x000c826b	16							
-0x020c82ec	0x000c82ec	35							
+0x020c826b	0x000cc26b	16							
+0x020c82ec	0x000cc2ec	35							
 0x020c8316	0x000cc316	20			14	0	0		
-0x020c8337	0x000c8337	13							
-0x020c83b5	0x000c83b5	33							
+0x020c8337	0x000cc337	13							
+0x020c83b5	0x000cc3b5	33							
 0x020c83dd	0x000cc3dd	26			17	0	0		
-0x020c8404	0x000c8404	13							
-0x020c8482	0x000c8482	31							
+0x020c8404	0x000cc404	13							
+0x020c8482	0x000cc482	31							
 0x020c84a8	0x000cc4a8	28			16	0	0		
 0x020c84d1	0x000cc4d1	16		0x020a5941	10	0	0		
 0x020c8512	0x000cc512	44			28	0	0		
@@ -4660,7 +4648,6 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020c8b44	0x000ccb44	44			28	0	0		
 0x020c8b85	0x000ccb85	54			36	0	0		
 0x020c8bd0	0x000ccbd0	49			31	0	0		
-0x020c8be3	0x000ccbe3	30			18	0	0		
 0x020c8c16	0x000ccc16	59			38	0	0		
 0x020c8c5c	0x000ccc5c	24		0x020b7779	14	0	0		
 0x020c8d57	0x000ccd57	38			26	0	0		
@@ -4685,7 +4672,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020c9234	0x000cd234	42			26	0	0		
 0x020c9277	0x000cd277	48			34	0	0		
 0x020c92c0	0x000cd2c0	17			11	0	0		
-0x020c92e0	0x000c92e0	24							
+0x020c92e0	0x000cd2e0	24							
 0x020c92ff	0x000cd2ff	26			21	0	0		
 0x020c9345	0x000cd345	53			34	0	0		
 0x020c938f	0x000cd38f	44			29	0	0		
@@ -4742,23 +4729,23 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020c9f7a	0x000cdf7a	12			8	0	0		
 0x020c9f9b	0x000cdf9b	7		0x020c9f38	5	0	0		
 0x020c9fad	0x000cdfad	5			3	0	0		
-0x020c9fd5	0x000c9fd5	7							
-0x020c9ff1	0x000c9ff1	8							
-0x020ca004	0x000ca004	8							
-0x020ca02f	0x000ca02f	6							
-0x020ca04a	0x000ca04a	9							
+0x020c9fd5	0x000cdfd5	7							
+0x020c9ff1	0x000cdff1	8							
+0x020ca004	0x000ce004	8							
+0x020ca02f	0x000ce02f	6							
+0x020ca04a	0x000ce04a	9							
 0x020ca05e	0x000ce05e	13			9	0	0		
 0x020ca08e	0x000ce08e	11			7	0	0		
 0x020ca0ae	0x000ce0ae	5			3	0	0		
 0x020ca0be	0x000ce0be	5			3	0	0		
 0x020ca0e6	0x000ce0e6	7			5	0	0		
-0x020ca102	0x000ca102	12							
+0x020ca102	0x000ce102	12							
 0x020ca119	0x000ce119	12			8	0	0		
-0x020ca148	0x000ca148	7							
+0x020ca148	0x000ce148	7							
 0x020ca164	0x000ce164	13			9	0	0		
 0x020ca17c	0x000ce17c	14			10	0	0		
 0x020ca1ad	0x000ce1ad	12			8	0	0		
-0x020ca1ce	0x000ca1ce	7							
+0x020ca1ce	0x000ce1ce	7							
 0x020ca1e0	0x000ce1e0	7			5	0	0		
 0x020ca20a	0x000ce20a	7		0x0208c830	5	0	0		
 0x020ca226	0x000ce226	9		0x0208c84c	7	0	0		
@@ -4800,21 +4787,21 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020ca740	0x000ce740	42			28	0	0		
 0x020ca77f	0x000ce77f	31			21	0	0		
 0x020ca7a5	0x000ce7a5	17		0x020ca722	12	0	0		
-0x020ca7c3	0x000ca7c3	16							
+0x020ca7c3	0x000ce7c3	16							
 0x020ca7e8	0x000ce7e8	33			21	0	0		
 0x020ca810	0x000ce810	19			13	0	0		
-0x020ca830	0x000ca830	10							
+0x020ca830	0x000ce830	10							
 0x020ca845	0x000ce845	31	0x22		20	0	0		
 0x020ca86b	0x000ce86b	19		0x020ca810	13	0	0		
-0x020ca88b	0x000ca88b	10							
+0x020ca88b	0x000ce88b	10							
 0x020ca8b4	0x000ce8b4	54			32	0	0		
 0x020ca8f7	0x000ce8f7	57			36	0	0		
 0x020ca945	0x000ce945	47			32	0	0		
-0x020ca981	0x000ca981	13							
+0x020ca981	0x000ce981	13							
 0x020ca9a3	0x000ce9a3	46	0x23		29	0	0		
-0x020ca9de	0x000ca9de	9							
+0x020ca9de	0x000ce9de	9							
 0x020ca9f2	0x000ce9f2	42			25	0	0		
-0x020caa29	0x000caa29	9							
+0x020caa29	0x000cea29	9							
 0x020caa51	0x000cea51	42			26	0	0		
 0x020caa88	0x000cea88	50			35	0	0		
 0x020caacf	0x000ceacf	36			24	0	0		
@@ -4829,15 +4816,15 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020cac71	0x000cec71	46			32	0	0		
 0x020cacac	0x000cecac	15			9	0	0		
 0x020cacd0	0x000cecd0	38	0x25		24	0	0		
-0x020cad03	0x000cad03	10							
+0x020cad03	0x000ced03	10							
 0x020cad22	0x000ced22	45			29	0	0		
-0x020cad5c	0x000cad5c	10							
+0x020cad5c	0x000ced5c	10							
 0x020cad7b	0x000ced7b	56			34	0	0		
-0x020cadc0	0x000cadc0	54							
+0x020cadc0	0x000cedc0	54							
 0x020cae0b	0x000cee0b	55			38	0	0		
-0x020cae4f	0x000cae4f	15							
+0x020cae4f	0x000cee4f	15							
 0x020cae69	0x000cee69	46			32	0	0		
-0x020caea4	0x000caea4	10							
+0x020caea4	0x000ceea4	10							
 0x020caecd	0x000ceecd	51			33	0	0		
 0x020caf0d	0x000cef0d	57			39	0	0		
 0x020caf5b	0x000cef5b	21			14	0	0		
@@ -4861,21 +4848,21 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020cb201	0x000cf201	53			35	0	0		
 0x020cb24b	0x000cf24b	18			13	0	0		
 0x020cb264	0x000cf264	16			10	0	0		
-0x020cb281	0x000cb281	13							
+0x020cb281	0x000cf281	13							
 0x020cb2a3	0x000cf2a3	39			23	0	0		
-0x020cb2d7	0x000cb2d7	8							
+0x020cb2d7	0x000cf2d7	8							
 0x020cb2f4	0x000cf2f4	39			23	0	0		
-0x020cb328	0x000cb328	8							
+0x020cb328	0x000cf328	8							
 0x020cb345	0x000cf345	54			30	0	0		
-0x020cb388	0x000cb388	53							
+0x020cb388	0x000cf388	53							
 0x020cb3d2	0x000cf3d2	39			26	0	0		
 0x020cb400	0x000cf400	16		0x020cb264	10	0	0		
-0x020cb41d	0x000cb41d	13							
+0x020cb41d	0x000cf41d	13							
 0x020cb43f	0x000cf43f	48			30	0	0		
-0x020cb47c	0x000cb47c	8							
+0x020cb47c	0x000cf47c	8							
 0x020cb48f	0x000cf48f	27			18	0	0		
 0x020cb4b1	0x000cf4b1	16		0x020cb264	10	0	0		
-0x020cb4ce	0x000cb4ce	13							
+0x020cb4ce	0x000cf4ce	13							
 0x020cb4fa	0x000cf4fa	50			30	0	0		
 0x020cb533	0x000cf533	41			26	0	0		
 0x020cb58f	0x000cf58f	33			22	0	0		
@@ -5058,12 +5045,10 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020cf732	0x000d3732	6			3	0	0		
 0x020cf743	0x000d3743	10			6	0	0		
 0x020cf776	0x000d3776	46			30	0	0		
-0x020cf833	0x000cf833	15							
+0x020cf833	0x000d3833	15							
 0x020cf849	0x000d3849	27			17	0	0		
-0x020cf875	0x000cf875	16							
+0x020cf875	0x000d3875	16							
 0x020cf88c	0x000d388c	31			22	0	0		
-0x020cf901	0x000cf901	3							
-0x020cf906	0x000d3906	35	0x05		20	0	0		
 0x020cf90c	0x000d390c	29			18	0	0		
 0x020cf954	0x000d3954	10			6	0	0		
 0x020cf96b	0x000d396b	16			10	0	0		
@@ -5074,7 +5059,6 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020cfa9c	0x000d3a9c	28			19	0	0		
 0x020cfabf	0x000d3abf	53			36	0	0		
 0x020cfb2d	0x000d3b2d	39			29	0	0		
-0x020cfb3a	0x000d3b3a	26			20	0	0		
 0x020cfb5b	0x000d3b5b	11			7	0	0		
 0x020cfb71	0x000d3b71	31			22	0	0		
 0x020cfb9b	0x000d3b9b	17			11	0	0		
@@ -5085,9 +5069,9 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020cfca0	0x000d3ca0	25			18	0	0		
 0x020cfd08	0x000d3d08	12			8	0	0		
 0x020cfd25	0x000d3d25	21			14	0	0		
-0x020cfdbd	0x000cfdbd	17							
+0x020cfdbd	0x000d3dbd	17							
 0x020cfddd	0x000d3ddd	10			8	0	0		
-0x020cfe16	0x000cfe16	43							
+0x020cfe16	0x000d3e16	43							
 0x020cfe4c	0x000d3e4c	9			7	0	0		
 0x020cfed8	0x000d3ed8	8		0x020bc1be	6	0	0		
 0x020cfee7	0x000d3ee7	7			5	0	0		
@@ -5163,7 +5147,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020d0ff3	0x000d4ff3	19			13	0	0		
 0x020d1055	0x000d5055	50			34	0	0		
 0x020d10a8	0x000d50a8	54			37	0	0		
-0x020d1103	0x000d1103	52							
+0x020d1103	0x000d5103	52							
 0x020d1142	0x000d5142	20			14	0	0		
 0x020d1177	0x000d5177	44			27	0	0		
 0x020d11ae	0x000d51ae	35			23	0	0		
@@ -5184,7 +5168,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020d186c	0x000d586c	57			38	0	0		
 0x020d18f4	0x000d58f4	46			31	0	0		
 0x020d1943	0x000d5943	52			33	0	0		
-0x020d199c	0x000d199c	51							
+0x020d199c	0x000d599c	51							
 0x020d19d2	0x000d59d2	32			22	0	0		
 0x020d1a13	0x000d5a13	52			33	0	0		
 0x020d1a52	0x000d5a52	22			13	0	0		
@@ -5205,13 +5189,13 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020d233f	0x000d633f	19			15	0	0		
 0x020d2377	0x000d6377	42			32	0	0		
 0x020d23a8	0x000d63a8	20			13	0	0		
-0x020d240b	0x000d240b	46							
+0x020d240b	0x000d640b	46							
 0x020d2440	0x000d6440	26			18	0	0		
-0x020d247b	0x000d247b	47							
+0x020d247b	0x000d647b	47							
 0x020d24b1	0x000d64b1	26			18	0	0		
 0x020d24ec	0x000d64ec	70			50	0	0		
 0x020d2539	0x000d6539	22			15	0	0		
-0x020d2570	0x000d2570	60							
+0x020d2570	0x000d6570	60							
 0x020d25b3	0x000d65b3	24			18	0	0		
 0x020d261e	0x000d661e	73			49	0	0		
 0x020d268c	0x000d668c	38			26	0	0		
@@ -5240,7 +5224,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020d2f05	0x000d6f05	36			24	0	0		
 0x020d2f34	0x000d6f34	32			21	0	0		
 0x020d2f79	0x000d6f79	60			42	0	0		
-0x020d3004	0x000d3004	40							
+0x020d3004	0x000d7004	40							
 0x020d3033	0x000d7033	42			31	0	0		
 0x020d3072	0x000d7072	39			29	0	0		
 0x020d30a0	0x000d70a0	34			24	0	0		
@@ -5264,9 +5248,9 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020d37da	0x000d77da	28			21	0	0		
 0x020d3801	0x000d7801	40			25	0	0		
 0x020d384e	0x000d784e	65			44	0	0		
-0x020d38de	0x000d38de	40							
+0x020d38de	0x000d78de	40							
 0x020d390d	0x000d790d	40			26	0	0		
-0x020d3956	0x000d3956	46							
+0x020d3956	0x000d7956	46							
 0x020d398b	0x000d798b	20			12	0	0		
 0x020d39c4	0x000d79c4	49			30	0	0		
 0x020d3a1a	0x000d7a1a	32			21	0	0		
@@ -5290,15 +5274,15 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020d431d	0x000d831d	56			41	0	0		
 0x020d437a	0x000d837a	61			43	0	0		
 0x020d43dc	0x000d83dc	71			47	0	0		
-0x020d4472	0x000d4472	45							
+0x020d4472	0x000d8472	45							
 0x020d44aa	0x000d84aa	56			37	0	0		
-0x020d4503	0x000d4503	47							
+0x020d4503	0x000d8503	47							
 0x020d453d	0x000d853d	47			32	0	0		
 0x020d4591	0x000d8591	77			49	0	0		
 0x020d4603	0x000d8603	66			47	0	0		
 0x020d467a	0x000d867a	12		0x020d1c46	7	0	0		
 0x020d4750	0x000d8750	8		0x020d13a5	4	0	0		
-0x020d9290	0x000d9290	19							
+0x020d9290	0x000dd290	19							
 0x020d92ba	0x000dd2ba	23		0x02085432	13	0	0		
 0x020d9467	0x000dd467	21		0x0209be43	14	0	0		
 0x020d94bd	0x000dd4bd	28	0x20		16	0	0		
@@ -5405,7 +5389,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020da91d	0x000de91d	22		0x020d97b6	16	0	0		
 0x020da93e	0x000de93e	20			14	0	0		
 0x020da959	0x000de959	25		0x020d97f2	18	0	0		
-0x020da983	0x000da983	34							
+0x020da983	0x000de983	34							
 0x020da9ac	0x000de9ac	25		0x020d95cc	19	0	0		
 0x020da9e0	0x000de9e0	34		0x020da877	22	0	0		
 0x020daa29	0x000dea29	47			29	0	0		
@@ -5574,7 +5558,7 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020dcc1d	0x000e0c1d	63			44	0	0		
 0x020dcc67	0x000e0c67	14	0x25		8	0	0		
 0x020dcc7c	0x000e0c7c	25		0x020d97f2	18	0	0		
-0x020dcca2	0x000dcca2	33							
+0x020dcca2	0x000e0ca2	33							
 0x020dccca	0x000e0cca	31		0x020dbb22	22	0	0		
 0x020dcd04	0x000e0d04	28			17	0	0		
 0x020dcd35	0x000e0d35	42			26	0	0		
@@ -6008,10 +5992,10 @@ ram_va	rom_off	n_bytes	speaker_id	dup_of_va	n_resolved	n_missing	n_oor	decoded	e
 0x020e3e90	0x000e7e90	55			38	0	0		
 0x020e3ec8	0x000e7ec8	57			36	0	0		
 0x020e42a4	0x000e82a4	26			13	0	0		
-0x020e42a6	0x000e42a6	24							
+0x020e42a6	0x000e82a6	24							
 0x020e42c0	0x000e82c0	28			17	0	0		
 0x020e42e0	0x000e82e0	29			16	0	0		
-0x020e42e2	0x000e42e2	27							
+0x020e42e2	0x000e82e2	27							
 0x020e4300	0x000e8300	30			18	0	0		
 0x020e4320	0x000e8320	31			17	0	0		
 0x020e4340	0x000e8340	35			23	0	0		
