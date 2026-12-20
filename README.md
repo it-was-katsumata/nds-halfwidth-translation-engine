@@ -286,7 +286,7 @@ Coverage spans ~30 R00 files. Highlights:
 | Notebook | tab labels, PAGE, Back, and the 9 full-screen **Character-Info bio pages** (top screen) |
 | World & menus | location buttons, shop items, job listings, map names, fashion menu, schedule + calendar buttons |
 | Dialogue | 577 choice buttons + L/R HUD labels |
-| Minigames | Sevens (Pass/OK/Continue/Quit, Left/Pass counter plate, 12 opponent name plates), interview, card game, result cards (SUCCESS / GAME OVER / TIME'S UP), topic & ending banners |
+| Minigames | Sevens (Pass/OK/Continue/Quit, Left/Pass counter plate, 12 opponent name plates), interview, card game, result cards (WELL DONE / GAME OVER / YOUR TIME IS UP!), topic & ending banners |
 | Minigame intros | the 20 rules pages and 20 title cards |
 | Dates and money | top-screen date box, Schedule header, tab, weekdays and Today button, shop and flea-market money bar |
 | Jobs | the 58 ad cards on the Find Work screen, and the work shift screen (labels, units, weekdays) |
@@ -300,7 +300,7 @@ The full per-file ledger is in [docs/r00_audit_ledger.md](docs/r00_audit_ledger.
 python src/verify_patched_rom.py
 ```
 
-Runs the static checks (48 at the time of writing). Exit 0 on success.
+Runs the static checks (52 at the time of writing). Exit 0 on success.
 
 For live in-game introspection (reading VRAM/OAM/IO during a specific
 scene, sampling tile layouts, screenshotting a patched render), use BizHawk
@@ -376,12 +376,11 @@ English artwork and 1,354 of the 6,037 text lines; the rest is up to you.
 
 Left Japanese by choice:
 
-- the interview round headers (第N回) and the faint 第N問 on three minigame title cards
-- the title cards of shop items (the buttons below them are English)
 - the copyright line and the kana keyboards
-
-Known leftovers from the June 2026 artwork audit, not looked at since: the
-notebook's vertical column labels and a bonus strip in the minigame results.
+- print that is part of a drawing: shop signs and posters in the backgrounds, the covers
+  of a few items (a manga, a sake bottle, two tickets), and the body text of the Album's
+  magazine pages, which is too small to be real letters
+- two faint lines at the top of Album picture 13, which cannot be read
 
 See [docs/ram_map.md](docs/ram_map.md) for the R00 format and ARM9 chunk
 tables, and [docs/r00_audit_ledger.md](docs/r00_audit_ledger.md) for the

@@ -51,6 +51,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from patch_layout import (  # noqa: E402
     HEAP_END, HOOK_ADDR, HOOK_INFO_MAGIC, XLAT_ADDR, check_sizes,
 )
+import banner  # noqa: E402
 from rom_io import write_rom_atomic  # noqa: E402
 
 
@@ -536,6 +537,7 @@ def main() -> int:
     # ── 6. Save ──
     args.out.parent.mkdir(parents=True, exist_ok=True)
     try:
+        rom.iconBanner = banner.translate(bytes(rom.iconBanner))
         write_rom_atomic(args.out, rom.save())
     except OSError as e:
         print(f"ERROR: cannot write {args.out} ({e}); close it in BizHawk first"); return 1

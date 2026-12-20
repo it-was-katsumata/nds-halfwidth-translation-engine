@@ -1,19 +1,4 @@
 ram_va	check	note
-0x02077d74	placeholder_adjacent	email_date_time: character-name [NAME] (CMD 01, no trailing space)
-0x02077d76	placeholder_adjacent	adjacent_char_name: character-name [NAME] (CMD 01, no trailing space)
-0x02077e44	placeholder_adjacent	email_date_time: character-name [NAME] (CMD 01, no trailing space)
-0x02077e46	placeholder_adjacent	adjacent_char_name: character-name [NAME] (CMD 01, no trailing space)
-0x02077ea8	placeholder_adjacent	email_date_time: character-name [NAME] (CMD 01, no trailing space)
-0x02077eaa	placeholder_adjacent	adjacent_char_name: character-name [NAME] (CMD 01, no trailing space)
-0x02077f90	placeholder_adjacent	email_date_time: character-name [NAME] (CMD 01, no trailing space)
-0x02077f92	placeholder_adjacent	adjacent_char_name: character-name [NAME] (CMD 01, no trailing space)
-0x02077ff2	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x02078160	placeholder_adjacent	email_date_time: character-name [NAME] (CMD 01, no trailing space)
-0x02078162	placeholder_adjacent	adjacent_char_name: character-name [NAME] (CMD 01, no trailing space)
-0x02078234	placeholder_adjacent	email_date_time: character-name [NAME] (CMD 01, no trailing space)
-0x02078236	placeholder_adjacent	adjacent_char_name: character-name [NAME] (CMD 01, no trailing space)
-0x020783f4	placeholder_adjacent	email_date_time: character-name [NAME] (CMD 01, no trailing space)
-0x020783f6	placeholder_adjacent	adjacent_char_name: character-name [NAME] (CMD 01, no trailing space)
 0x02078458	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
 0x0207845a	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
 0x02078500	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
@@ -28,248 +13,13 @@ ram_va	check	note
 0x02078862	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
 0x020788e8	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
 0x020788ea	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02085474	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020854c4	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020856ac	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02085700	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020857a8	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020859b0	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02085ab8	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02085b10	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02085b68	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02085c18	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02085cc8	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02085d78	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02085dd0	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02085f88	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02085fe0	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02086090	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020860e8	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02086198	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02086248	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020862a4	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02086414	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020864cc	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02086584	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208663c	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020866f4	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208691c	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02086a94	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02086b54	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02086df4	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020870f4	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020871b4	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02087214	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02087334	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02087394	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020874bc	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02087b60	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02087bc4	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02087cf0	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02087db8	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02087e80	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02088144	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020881ac	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02088214	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208834c	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020883b4	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02088554	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208868c	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020889d0	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02088a3c	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02088b80	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02088bec	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02088c58	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02088d30	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02088e08	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020891d4	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02089240	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020892ac	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
 0x02089538	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02089768	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02089a08	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02089e00	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02089f5c	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208a12c	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208a288	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208aaf0	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208ab68	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208ae38	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208aeb0	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208b018	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208b069	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208b090	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208b108	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208b27c	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208b2d0	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208b374	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208b3f0	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208b470	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208b4f0	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208b570	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208b5f8	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208b684	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208b714	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
 0x0208b926	cmd_missing	fragment_no_value: mid-message start; the value CMD sits before this VA, so the JP at this address has no value either. Real message 0x0208b924 binds correctly
 0x0208bc0b	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
 0x0208bc37	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
-0x0208c43a	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
 0x0208c613	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
 0x0208c63f	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space: renders 'Convenience Store shift'
-0x0208e8a8	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208f151	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0208fa4a	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020917cf	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020924fb	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020925ac	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02092643	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020926d8	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02093c72	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02094852	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0209515c	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020954c2	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02095855	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x02095c43	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020967b4	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x02096ec3	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0209718e	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0209733b	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0209a6cb	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0209b44e	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x0209b628	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0209ba92	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0209ba92	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x0209bb9e	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0209be8f	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0209c1fb	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0209d0f1	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x0209e241	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0209e285	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0209e30a	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0209e401	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0209e9e7	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0209ec36	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0209f68d	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x0209f8f3	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x0209fcfa	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x0209fe29	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020a00ab	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020a0971	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020a104e	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020a1219	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020a19dd	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020a1ab0	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020a1ca1	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020a1d6c	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020a1f4f	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020a20f7	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020a25dd	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020a3b9e	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020a4213	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020a4213	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020a43e6	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020a448a	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020a48e4	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020a49d0	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020a4b7d	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020a4c47	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020a4d07	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020a4e6b	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020a570e	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020a5780	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020a5b5e	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020a7299	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020a74d8	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020a75ca	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020a7791	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020a7e36	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020a8331	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020a9023	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020a93d7	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020aa12e	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020aa545	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020aa857	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020aad6e	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020aadb1	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020aadb1	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020ab094	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020ab23a	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020ab306	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020aba94	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020aba94	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020abca9	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020aca3f	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020acdc0	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020acdc0	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020ace47	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020aceae	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020ad095	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020ad095	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020ad0e5	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020ad259	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020ad430	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020ad527	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020ad58c	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020ad8d8	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020ad95b	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020adbb6	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020adfba	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020ae9dd	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020aebde	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020aee1d	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020af77f	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020af92d	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020afad3	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020afd6b	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020aff55	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b0051	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b03ab	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b0cec	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b0f6e	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b11bb	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b15c9	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b18a6	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b1a97	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b1c83	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b234e	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b2609	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b2a48	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b2bf1	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b2f75	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b2fb7	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b2fb7	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020b306b	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b308c	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b32ed	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b36aa	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b39d9	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b39d9	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020b39f4	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020b3b20	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b3b20	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020b3c62	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b3d3e	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020b3e4f	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020b4ad9	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b4d2d	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b524d	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020b5298	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020b52e0	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020b5fc4	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b6177	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b61b8	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b6224	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b6345	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b7da1	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020b815b	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
 0x020b9604	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
-0x020b97fe	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020b98b3	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020b9911	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020b9991	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020b99c0	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020b9a48	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020b9a77	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
 0x020bbb03	cmd_dropped	debug_menu: developer debug/error text, not seen in normal play
 0x020bbb42	cmd_dropped	debug_menu: developer debug/error text, not seen in normal play
 0x020bbb84	cmd_dropped	debug_menu: developer debug/error text, not seen in normal play
@@ -286,86 +36,18 @@ ram_va	check	note
 0x020bd063	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
 0x020bd0b5	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
 0x020bd102	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
-0x020bde48	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
+0x020bd7d7	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
+0x020bf03d	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
+0x020bf079	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
 0x020bf0d1	cmd_dropped	debug_menu: developer debug/error text, not seen in normal play
+0x020bf20b	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
+0x020bf247	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
 0x020bf29f	cmd_dropped	debug_menu: developer debug/error text, not seen in normal play
 0x020bf31c	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
 0x020bf3e7	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
 0x020bf460	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
+0x020bf563	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
+0x020bf593	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
 0x020bf5c6	cmd_missing	fragment_no_value: mid-message start; the value CMD sits before this VA, so the JP at this address has no value either. Real message 0x020bf5c4 binds correctly
+0x020bf932	placeholder_adjacent	job_name: binds CMD 05 job name, which ends in a space
 0x020bfbba	cmd_dropped	debug_menu: developer debug/error text, not seen in normal play
-0x020c5d82	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020c5fed	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020c62be	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020c64f4	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020c6c3e	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020c6ca4	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020c8570	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020ca4c3	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020ca8b4	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020caa51	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020cabe1	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020caf5b	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020cb1b6	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020cb345	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020cb4fa	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020cd920	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020cd999	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020d0299	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020d9521	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020d9631	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020d9a10	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020d9ad1	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020d9b09	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020d9b09	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020d9bfc	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020d9ecd	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020da2a6	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020da34c	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020da38f	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020da47c	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020da773	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020dac59	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020dac95	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020dad8c	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020db06b	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020db423	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020db4d6	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020db511	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020db5f5	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020db7b0	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020db8d7	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020dba27	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020dbd94	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020dbde2	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020dbed2	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020dc0bf	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020dc1da	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020dc225	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020dc329	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020dc699	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020dc6df	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020dc7dc	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020dc825	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020dc9a2	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020dcaaa	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020dcaaa	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020dcaf1	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020dce45	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020dce82	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020dcf27	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020dcf27	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020dcf5a	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020dd035	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020dd035	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020dd07a	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020dd1f3	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020dd30f	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020dd35e	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020dd460	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020dd6ca	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020dd7a1	cmd_dropped	name_dropped: JP addresses someone by name (CMD 01); EN says 'you'/drops it
-0x020dd7a1	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020dd7e0	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020dd8c3	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game
-0x020dd909	placeholder_adjacent	adjacent_char_name: [NAME] binds a character name (CMD 01), which has no trailing space. Confirm one in-game

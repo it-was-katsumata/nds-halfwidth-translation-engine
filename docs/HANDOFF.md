@@ -1,4 +1,6 @@
-# Handoff: code review fixes (branch `review-fixes`)
+# Handoff: translation patch
+
+Current branch: `image-cleanup`, from `main`. (`review-fixes` is merged and deleted.)
 
 ## Context
 - Project: NTR-YNAJ-JPN (Nintendo DS) JP to EN patch. Pipeline order:
@@ -53,6 +55,24 @@ BizHawk notes: EmuHawk does not lock the ROM file on this setup (still
 close/rebuild/open to reload). Game state autosaves only through the game, but
 BizHawk flushes SaveRAM on close: test on a copied ROM name with a copied save.
 Bridge (`C:\BizHawk-mcp`) fixes are on its branch `fix-write-verify`.
+
+## Full script revision: done 2026-12-19
+Every English line was reread against the Japanese; 4,891 of the 6,037 rows changed. Pre-edit copy:
+`translated_script.pre_revision_20261219.tsv`. The shared files were exported again
+(`starter_lines.tsv`, `starter_allowlist.tsv`, the sample).
+- **Player name restored** in about 230 rows that had dropped it, so `lint_allowlist.tsv` went from
+  370 entries to 52. "Sis" was a wrong guess for "ねえ、[NAME]さん". Still without the name: the seven
+  first-reply emails (no room), one line that already says it once, and the debug strings.
+- **Real mistakes fixed** on the way, such as シンのピアス read as "bass" (it is his earring) and the
+  afro wig sold to Yasu as "a shirt".
+- **Quiz button**: モンチ was read as モシチ, so the answer said "Moshichi"; it is "Monchi" now, the name
+  in the dialogue (`mg1_labels.tsv` 275, chunks 409 and 411).
+- **Wording to keep**: "show", not "live"; "Oh," not "Ah,"; hearts and notes replace the final
+  punctuation ("See you♪"); Shin-chan, Misato-chan, Seiji-san, Mr. Kudo, Mr. Narita; no "-chan" on
+  `[NAME]`; item names as on the shop cards; quiz dialogue uses the words on the answer buttons.
+- `[NAME]job`, `[NAME]shift`, `[NAME]interview`, `[NAME]pay`: job names bring their own space.
+- A row two bytes after another one can start **after** the value command, so it cannot show the value
+  and needs its own wording (0x020bd7d9, 0x020bf03f, 0x020bf565 and five more).
 
 ## Mismatched names: done 2026-12-18
 105 rows of `translated_script.tsv`, readings checked by a reviewer agent. Pre-edit copy:
@@ -189,6 +209,32 @@ starter build and the sample build both pass all 48 checks.
 ## Next
 See the artwork queue under Open items for the Japanese known to be left. Not seen in game yet: the Sevens
 card game text, the other jobs' work trials.
+
+## Full graphics sweep (2026-12-19, branch `image-cleanup`)
+`tools/_render_all_graphics.py` (local) renders every picture of all 32 R00 files from the patched
+ROM into `all_screens/` (local, never committed) and marks each as changed or identical to the
+Japanese ROM. It also decodes the DS 3D textures (formats 1, 3, 4, 6) in osyare, chara and
+Flash_data, which the older tools could not.
+- Found and fixed: 206 item name cards (item.R00 449-672), System / Notebook / Quit in loc_com and
+  shop, the closed-shop badge on the map, Clear Time / Time Left on the results, 第N問 in the
+  interview minigames, the Belongings / Collection List headers, the headlines and the entrance
+  sign in the Album (`leftover_labels.py`,
+  `print_labels.py`; op `leftover_labels`).
+- The mg1 label read as "Time 10 left" is 残り10問: "Questions 10 left".
+- Word cards: a card's palette is the chunk AFTER it. "for a" and "Only in" were garbled in game.
+- Result cards: each 64x64 sprite bounces on its own, so each holds one word (WELL DONE, GAME OVER,
+  YOUR TIME IS UP!). To see a time-out, write 20 to the timer at 0x021BE42A (u16).
+- Flash_data.R00 87-98 are animation scripts (2-byte commands; each opens with `0x20nn, picture + 1`
+  pairs that together name all 87 pictures); no text. map.R00 chunk 1 is the right half of the town
+  map, with the palette of chunk 0. Flash_data picture 71 is the title logo, used by script 94.
+- The DS menu title is set in step 6 (`banner.py`).
+- Item cards sit in a frame narrower than their sprite: keep the text within 98 px.
+- Script: 23 lines had lost the name Hachi, the voice cast missed four actors and had the wrong
+  one for Naoki, and the memory quiz used other words than its answer buttons (Guts!!, Pop Rock).
+  Menu bullets are the Japanese list bullet (0x95 0x1D). Pre-edit copy of the script:
+  `translated_script.pre_names_20261219.tsv`.
+- The hidden Extras > Mini Game screen: in RAM change 0x0202F15C from E3A00080 to E3A000A0, then
+  open Album. Byte 5 of the struct at *0x02079D80 is the minigame (0-20) that Play starts.
 
 ## Open items
 0. **Artwork sweep: done 2026-12-19.** Found by listing every R00 chunk that is still

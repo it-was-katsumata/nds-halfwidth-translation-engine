@@ -232,7 +232,14 @@ ROSE, GREY = (213, 106, 139), (213, 213, 213)
 
 def draw_tagline(dec):
     pic = Picture(dec, 1)
+    redraw_tagline(pic)
+    return pic.encode()
+
+
+def redraw_tagline(pic, down=0):
+    """`pic`: the title picture; `down`: how much lower its lettering stands than on the title."""
     x0, y0, x1, y1 = TAG_BOX
+    y0, y1 = y0 + down, y1 + down
     rose = [(x, y) for y in range(y0, y1) for x in range(x0, x1)
             if pic.pal[pic.px[y][x]][0] - pic.pal[pic.px[y][x]][1] > 12]
     hole = {(x + i, y + j) for x, y in rose for i in range(-5, 6) for j in range(-5, 6)}
@@ -257,8 +264,8 @@ def draw_tagline(dec):
                                  for i in (-1, 0, 1) for j in (-1, 0, 1)) > 4] for x, y in hole}
         for (x, y), v in new.items():
             pic.px[y][x] = v
-    _paint(pic, TAGLINE, ((2.2, WHITE), (0, ROSE)))
-    return pic.encode()
+    lines = [(text, x, base + down, *rest) for text, x, base, *rest in TAGLINE]
+    _paint(pic, lines, ((2.2, WHITE), (0, ROSE)))
 
 
 # ── Sevens placement emblem ────────────────────────────────────────────

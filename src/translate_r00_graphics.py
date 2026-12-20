@@ -767,7 +767,7 @@ def patch_mg3_banners(rom, arm9, orig_rom):
 #       (14) — three 128x64 "starting soon" banners + three 128x32 status
 #       plates;
 #   ch3 (blue pal): dark-blue ink (1) + white halo (15) — four 128x64
-#       instruction cards + the (残り…間) time frame (live counter renders
+#       instruction cards + the (残り…問) questions-left frame (live counter renders
 #       in the middle gap) + the スタート! banner (white->blue gradient
 #       letters, dark outline, white rim — same treatment as mg3's START!).
 MG1_TABLE = 0x020E0434
@@ -856,13 +856,13 @@ def patch_mg1_text(rom, arm9, orig_rom):
         cv = render_lines(128, 64, lines, 12, 1, 1, 15, 0, 2)
         encode(tiles[3], parts, cv)
         print(f"  mg1 ch3: {' / '.join(t for t, _ in lines)}")
-    # (残り…間) time frame: keep the live-counter gap in the middle
+    # (残り…問) "questions left": keep the live-counter gap (x 48-81) in the middle
     cv = [[0] * 128 for _ in range(32)]
-    f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, 12)
-    for text, cx in [("(Time", 18), ("left)", 94)]:
-        bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
-            (0, 0), text, font=f)
-        tx = cx - (bb[2] - bb[0]) // 2 - bb[0]
+    f = ImageFont.truetype(find_font("arialnb.ttf"), 11)
+    for text, x0 in [("Questions", 1), ("left", 82)]:
+        pen = ImageDraw.Draw(Image.new("L", (1, 1)))
+        bb = pen.textbbox((0, 0), "Q", font=f)
+        tx = x0 - pen.textbbox((0, 0), text, font=f)[0]
         ty = 15 - (bb[3] - bb[1]) // 2 - bb[1]
         fimg = Image.new("L", (128, 32), 255)
         ImageDraw.Draw(fimg).text((tx, ty), text, fill=0, font=f)
@@ -876,7 +876,7 @@ def patch_mg1_text(rom, arm9, orig_rom):
                 elif himg.getpixel((x, y)) < 128 and cv[y][x] == 0:
                     cv[y][x] = 15
     encode(tiles[3], [(512, 8, 4, 0, 0), (544, 8, 4, 64, 0)], cv)
-    print("  mg1 ch3: (Time ... left)")
+    print("  mg1 ch3: Questions ... left")
     # スタート! banner: blue gradient ramp
     parts = [(1156, 8, 8, 0, 0), (1220, 8, 8, 64, 0), (1284, 4, 8, 128, 0)]
     W, H = 160, 64
@@ -1059,40 +1059,6 @@ def patch_title(rom, arm9, orig_rom):
 
 # ── Shared embedded-label rebuild helper ───────────────────────────
 
-def _patch_embedded(rom, arm9, orig_rom, filepath, table_addr, num_entries,
-                    chunk_labels, func_name, fill_idx=14, outline_idx=3,
-                    bg_idx=14):
-    """Patch embedded labels in one or more ANCG chunks of an R00 file.
-
-    chunk_labels: dict of {chunk_index: [(tile_start, w_tiles, h_tiles, text), ...]}
-    Each label is rendered using render_st1_label into that chunk's tile data.
-    fill_idx / outline_idx / bg_idx: glyph body, outline and cleared-area
-    palette indices (defaults reproduce the legacy flat look).
-    """
-    orig_arm9 = orig_rom.arm9
-    orig_data = orig_rom.getFileByName(filepath)
-    entries = [read_chunk_entry(orig_arm9, table_addr, i) for i in range(num_entries)]
-
-    modified_chunks = {}
-    for ci, labels in chunk_labels.items():
-        o, s = entries[ci]
-        ancg, _ = decode_lzss_blob(bytes(orig_data[o:o + s]))
-        tile_bytes = bytearray(ancg[8:])
-        ancg_header = ancg[:8]
-
-        for start, wt, ht, text in labels:
-            render_st1_label(text, tile_bytes, start, wt, ht,
-                             min(10, ht * 8 - 4), fill_idx=fill_idx,
-                             outline_idx=outline_idx, bg_idx=bg_idx)
-            print(f"  {func_name} chunk[{ci}] t{start}: {text}")
-
-        modified_chunks[ci] = compress_with_header(ancg_header + bytes(tile_bytes))
-
-    new_data = rebuild_r00(rom, arm9, filepath, table_addr, entries,
-                           orig_data, modified_chunks)
-    print(f"  {filepath}: {len(orig_data):,} -> {len(new_data):,} bytes")
-
-
 # ── st3.R00 chunk 7: system menu buttons ──────────────────────────
 # Layout verified via py-desmume + save state dump on 2026-05-23:
 #   - Buttons are OBJ sprites on the SUB engine (system menu = bottom screen)
@@ -1139,7 +1105,7 @@ ST3_SYSMENU_BUTTONS = [
 
 def _clear_and_render_sysmenu_button(tile_bytes, sprite_starts, sprite_widths,
                                      text, font_size, text_x_range,
-                                     text_y_range):
+                                     text_y_range, height_of=None):
     """Render text across a multi-sprite system menu button, preserving icons.
 
     Each sprite is `sprite_width x 4` tiles, stored row-major.  The sprites
@@ -1148,6 +1114,8 @@ def _clear_and_render_sysmenu_button(tile_bytes, sprite_starts, sprite_widths,
         - existing text-colored pixels (palette 1-5 / 13-15) get replaced
           by the per-row gradient mode
         - English text is rendered centered within the rectangle
+    `height_of`: centre vertically as if this were the text, so that a word
+    with a descender (Play) sits on the same line as one without (Back).
     Pixels outside the rectangle — icon, decorative end caps, and the
     horizontal outline/highlight strokes that run across the full width
     near the top and bottom of the button — are written back unchanged.
@@ -1216,11 +1184,13 @@ def _clear_and_render_sysmenu_button(tile_bytes, sprite_starts, sprite_widths,
     # ── Render English text centered in the rectangle ─────────────
     f = ImageFont.truetype(FONT_PATH, font_size)
     bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
-    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    tw = bb[2] - bb[0]
+    vb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), height_of or text, font=f)
+    th = vb[3] - vb[1]
     region_w = tx_end - tx_start
     region_h = ty_end - ty_start
     tx = tx_start + (region_w - tw) // 2
-    ty = ty_start + (region_h - th) // 2 - bb[1]
+    ty = ty_start + (region_h - th) // 2 - vb[1]
 
     fill_img = Image.new("L", (w_px, h_px), 255)
     ImageDraw.Draw(fill_img).text((tx, ty), text, fill=0, font=f)
@@ -1694,9 +1664,62 @@ def patch_word_cards(rom, arm9, orig_rom):
     new = {}
     for n, text in load_words().items():
         i = FIRST_CHUNK + 2 * n
-        new[i] = compress_with_header(draw_word(chunk(i), chunk(i - 1), text))
+        new[i] = compress_with_header(draw_word(chunk(i), chunk(i + 1), text))
     data = rebuild_r00(rom, arm9, fname, MG3_TABLE, entries, cur, new)
     print(f"  {len(new)} word cards: {len(cur):,} -> {len(data):,} bytes")
+
+
+def patch_leftover_labels(rom, arm9, orig_rom):
+    """Item name cards and the few labels no table reaches (see leftover_labels.py)."""
+    import leftover_labels as ll
+
+    def edit(fname, changes):
+        table, count = R00_CHUNK_TABLES[fname]
+        cur = bytes(rom.getFileByName(fname))
+        entries = [read_chunk_entry(arm9, table, i) for i in range(count)]
+        new = {}
+        for i, fn in changes.items():
+            o, s = entries[i]
+            new[i] = compress_with_header(fn(decode_lzss_blob(cur[o:o + s])[0]))
+        rebuild_r00(rom, arm9, fname, table, entries, cur, new)
+        print(f"  {fname}: {len(new)} chunks")
+
+    def on_tiles(draw):
+        def fn(dec):
+            tiles = bytearray(dec[8:])
+            draw(tiles)
+            return dec[:8] + bytes(tiles)
+        return fn
+
+    def pills(system, quit_starts=None):
+        def draw(tiles):
+            _render_lr_pill(tiles, system, "System", 27, 92, 14, 2, 31, 90)
+            _render_lr_pill(tiles, system + 48, "Notebook", 4, 66, 13, 1, 4, 64)
+            if quit_starts:
+                _clear_and_render_sysmenu_button(tiles, quit_starts, [8, 4, 1], "Quit", 14,
+                                                 (38, 76), (11, 29))
+        return on_tiles(draw)
+
+    shop = bytes(orig_rom.getFileByName("bmp/shop.R00"))
+    spans = [read_chunk_entry(orig_rom.arm9, R00_CHUNK_TABLES["bmp/shop.R00"][0], i)
+             for i in range(7, 7 + ll.ITEM_COUNT)]
+    names = ll.load_item_names([decode_lzss_blob(shop[o:o + s])[0] for o, s in spans])
+    edit("bmp/item.R00", {ll.ITEM_FIRST + i: (lambda dec, text=text: ll.draw_item_card(dec, text))
+                          for i, text in names.items()})
+    edit("bmp/loc_com.R00", {1: pills(96, [244, 276, 292])})
+    edit("bmp/shop.R00", {4: pills(200)})
+    edit("bmp/map.R00", {5: on_tiles(ll.draw_badge)})
+    edit("bmp/mg_rslt.R00", {0: on_tiles(ll.draw_result_times)})
+    edit("bmp/item_list.R00", {i: (lambda dec, text=text: ll.draw_list_header(dec, text))
+                               for i, text in ll.HEADERS.items()})
+    import print_labels as pl
+    edit("bmp/Flash_data.R00", {pl.LOGO_CHUNK: pl.draw_animation_logo})
+    edit("bmp/mg1.R00", {i: on_tiles(lambda tiles, n=n: pl.draw_question(tiles, n))
+                         for i, n in pl.QUESTION_CHUNKS.items()})
+    edit("bmp/sn_bg.R00", {
+        **{k: (lambda dec, v=v: pl.redraw(dec, v)) for k, v in pl.PICTURES.items()},
+        **{k: (lambda dec, v=v: pl.redraw(dec, v, pl.CARD_MAX_TILES))
+           for k, v in pl.CARD_ITEMS.items()}})
 
 
 def patch_album_bubble(rom, arm9, orig_rom):
@@ -3823,20 +3846,24 @@ def patch_sound_back_button(rom, arm9, orig_rom):
 
 
 def patch_mg_sel(rom, arm9, orig_rom):
-    """Patch mg_sel.R00 (Extras sub-menu / mini-game selector).
+    """Patch mg_sel.R00 chunk 1: Back and Play on the Extras > Mini Game screen.
 
-    Chunk 1 (136 tiles) contains the BG tiles used by the Extras
-    sub-menu. The "B 戻る" back button text is at tiles 0-15 (8×2
-    = 64×16 px). The "遊ぶ" play button is at tiles 64-79. Both
-    are BG-rendered (no OBJ sprites on this screen).
+    Both are 104x32 buttons made of 8+4+1 tile wide sprites, like the Back
+    button in album/sound: Back at tiles 0/32/48, Play at 52/84/100.
     """
-    _patch_embedded(rom, arm9, orig_rom, "bmp/mg_sel.R00",
-                    MG_SEL_TABLE, 3, {
-        1: [
-            (0, 8, 2, "Back"),    # B 戻る at tiles 0-15 (64×16)
-            (64, 8, 2, "Play"),   # 遊ぶ at tiles 64-79 (64×16)
-        ],
-    }, "mg_sel")
+    fname = "bmp/mg_sel.R00"
+    cur = bytes(rom.getFileByName(fname))
+    entries = [read_chunk_entry(arm9, MG_SEL_TABLE, i) for i in range(3)]
+    o, s = read_chunk_entry(orig_rom.arm9, MG_SEL_TABLE, 1)
+    dec, _ = decode_lzss_blob(bytes(orig_rom.getFileByName(fname)[o:o + s]))
+    tiles = bytearray(dec[8:])
+    for starts, text, xs in (([0, 32, 48], "Back", (38, 76)),
+                             ([52, 84, 100], "Play", (25, 63))):
+        _clear_and_render_sysmenu_button(tiles, starts, [8, 4, 1], text, 14, xs, (11, 29),
+                                         height_of="Back")
+    print("  mg_sel.R00 chunk 1: Back, Play")
+    rebuild_r00(rom, arm9, fname, MG_SEL_TABLE, entries, cur,
+                {1: compress_with_header(bytes(dec[:8]) + bytes(tiles))})
 
 
 # ── Sevens (mg0.R00[3]) Pass / OK buttons ─────────────────────────────
@@ -5339,10 +5366,14 @@ MG_RSLT_GLYPH_IDXS = {1, 3, 5, 7, 9, 15}
 # vertical-gradient fill + outline ring. The EN render probes the ORIGINAL's
 # per-row fill-index profile and outline index and reuses them (index-faithful,
 # so the cards' palettes/fades keep working).
-MG_RSLT_TITLECARD = {0: ("SUCCESS", 2), 2: ("GAME OVER", 2), 4: ("TIME'S UP", 4)}
+# In game every 64x64 sprite bounces on its own with a gap beside it, so each one has
+# to hold a whole word ("GAME OVER" across two of them read "GA ME / OV ER").
+MG_RSLT_TITLECARD = {0: ("WELL", "DONE"), 2: ("GAME", "OVER"),
+                     4: ("YOUR", "TIME", "IS", "UP!")}
+MG_RSLT_TITLE_SIZE = {0: 27, 2: 27, 4: 21}     # 4: its sprites stand 53 px apart, so leave a gap
 
 
-def _render_mg_rslt_titlecard(tile_bytes, text, n_spr):
+def _render_mg_rslt_titlecard(tile_bytes, text, n_spr, max_size=52):
     """Replace the kanji area (first n_spr 8x8 sprites) of a result title card
     with EN text styled from the original: per-row gradient fill profile
     (stretched onto each rendered line) + the original outline index."""
@@ -5392,8 +5423,8 @@ def _render_mg_rslt_titlecard(tile_bytes, text, n_spr):
     d0 = ImageDraw.Draw(Image.new("L", (1, 1)))
     lines = text.split() if (W <= 128 and " " in text) else [text]
     best = None
-    for size in range(52, 9, -1):
-        f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, size)
+    for size in range(max_size, 9, -1):
+        f = ImageFont.truetype(find_font("arialnb.ttf"), size)
         dims = [d0.textbbox((0, 0), ln, font=f, stroke_width=2) for ln in lines]
         wmax = max(b[2] - b[0] for b in dims)
         htot = sum(b[3] - b[1] for b in dims) + (len(lines) - 1) * 2
@@ -5714,7 +5745,7 @@ def patch_mg_rslt_buttons(rom, arm9, orig_rom):
     the [A]/[B] icons.  Chunk 2 was once reverted-JP because its sprite
     layout was unconfirmed; the 2026-06-10 audit verified all three title
     cards' layouts by render coherence, so 成功/失敗/時間切れ now become
-    SUCCESS / GAME OVER / TIME'S UP.  Must run AFTER the mg_rslt_128 pass so
+    WELL DONE / GAME OVER / YOUR TIME IS UP!  Must run AFTER the mg_rslt_128 pass so
     it overwrites that pass's output.
     """
     MG_RSLT_TABLE = 0x020EAB50
@@ -5736,10 +5767,14 @@ def patch_mg_rslt_buttons(rom, arm9, orig_rom):
     # Chunks 0/2/4 — result title cards 成功/失敗/時間切れ -> EN (FIND-005;
     # layouts verified by render coherence, which retired ch2's old revert).
     replace = {6: new6}
-    for ci, (tc_text, tc_spr) in MG_RSLT_TITLECARD.items():
+    for ci, tc_words in MG_RSLT_TITLECARD.items():
         oc, sc = read_chunk_entry(orig_arm9, MG_RSLT_TABLE, ci)
         decc, _ = decode_lzss_blob(orig_data[oc:oc + sc])
-        new_tiles = _render_mg_rslt_titlecard(bytearray(decc[8:]), tc_text, tc_spr)
+        art, size = decc[8:], 64 * 32
+        new_tiles = b"".join(
+            _render_mg_rslt_titlecard(bytearray(art[k * size:(k + 1) * size]), word, 1,
+                                      MG_RSLT_TITLE_SIZE[ci])
+            for k, word in enumerate(tc_words)) + art[len(tc_words) * size:]
         replace[ci] = compress_with_header(decc[:8] + bytes(new_tiles))
 
     # Chunks 9-18 — arrival banners ("Xが来た!" + お手伝い終了): keep the green
@@ -5765,7 +5800,7 @@ def patch_mg_rslt_buttons(rom, arm9, orig_rom):
 
     rebuild_r00(rom, arm9, "bmp/mg_rslt.R00", MG_RSLT_TABLE, entries,
                 cur_data, replace)
-    print("  mg_rslt: chunks0/2/4 title cards (SUCCESS/GAME OVER/TIME'S UP) "
+    print("  mg_rslt: chunks0/2/4 title cards (WELL DONE/GAME OVER/YOUR TIME IS UP!) "
           "+ chunk6 Continue/Quit + chunks9-18 arrival banners "
           "+ chunks20-27 effect banners custom-rendered")
 
@@ -7216,6 +7251,8 @@ R00_CHUNK_TABLES = {
     "bmp/option.R00":       (OPTION_TABLE, OPTION_R00_N_ENTRIES),
     "bmp/album.R00":        (ALBUM_TABLE, 63),
     "bmp/sn_bg.R00":        (SNBG_TABLE, 126),
+    "bmp/item.R00":         (0x0207A358, 673),
+    "bmp/Flash_data.R00":   (0x020EB618, 99),
 }
 
 # main() op name (the --skip key) -> the R00 files that op rewrites.
@@ -7259,6 +7296,9 @@ PATCH_OP_FILES = {
     "notechr_bios": ["bmp/note_chr.R00"],
     "mg_guides": ["bmp/sn_bg.R00"],
     "album_bubble": ["bmp/sn_bg.R00"],
+    "leftover_labels": ["bmp/item.R00", "bmp/loc_com.R00", "bmp/shop.R00", "bmp/map.R00",
+                        "bmp/mg_rslt.R00", "bmp/mg1.R00", "bmp/sn_bg.R00", "bmp/item_list.R00",
+                        "bmp/Flash_data.R00"],
     "profile_labels": ["bmp/st3.R00"],
     "title_tagline": ["bmp/title.R00"],
     "sevens_rank": ["bmp/mg0.R00"],
@@ -7837,6 +7877,10 @@ def main() -> int:
     if "money_box" not in skip:
         print("\nPatching the money box label (Money / yen)...")
         patch_money_box(rom, arm9, orig_rom)
+
+    if "leftover_labels" not in skip:
+        print("\nPatching the labels no table reaches (item cards, pills, Album pages)...")
+        patch_leftover_labels(rom, arm9, orig_rom)
 
     if "arm9_labels" not in skip:
         n_replaced = patch_arm9_labels(arm9, orig_rom.arm9)

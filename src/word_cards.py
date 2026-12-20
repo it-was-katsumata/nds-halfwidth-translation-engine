@@ -1,6 +1,6 @@
 """The 54 word cards of the Proofreading minigame, and the Album screen's speech bubble.
 
-Word cards: mg3.R00, one 64x64 sprite per chunk with its palette in the chunk before it.
+Word cards: mg3.R00, one 64x64 sprite per chunk with its palette in the chunk after it.
 Six passages are cut into nine cards each. The top screen shows a whole passage, so the
 cards have to read as one sentence in order, and no two cards may say the same thing.
 
@@ -18,7 +18,7 @@ from fonts import find_font
 from section_blob import decode_blob, encode_blob
 
 LABELS = Path(__file__).resolve().parents[1] / "translation_data" / "mg3_labels.tsv"
-FIRST_CHUNK = 5                         # label n is chunk 5 + 2n, its palette chunk 4 + 2n
+FIRST_CHUNK = 5                         # label n is chunk 5 + 2n, its palette chunk 6 + 2n
 WORDS = [*range(51, 87), *range(105, 123)]
 ROOM, BASE = 59, 36                     # px for the letters, baseline (the original's)
 SCALE = 8

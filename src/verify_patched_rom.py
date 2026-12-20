@@ -427,6 +427,11 @@ def main() -> int:
     chk(f"Header CRC valid (0x{expected_crc:04x})", actual == expected_crc,
         f"computed 0x{actual:04x}")
 
+    # 7. DS menu title
+    import banner
+    chk("DS menu title is English in all six languages, checksum valid",
+        banner.is_translated(bytes(rom.iconBanner)))
+
     print()
     if chk.failed:
         print(f"FAILED: {chk.failed} of {chk.passed + chk.failed} checks")
