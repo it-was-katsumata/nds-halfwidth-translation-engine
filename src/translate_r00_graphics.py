@@ -6318,7 +6318,7 @@ def patch_endsel_cards(rom, arm9, orig_rom):
         if o + s > len(orig_data):      # a bad entry would shift every later label
             raise RuntimeError(f"endsel chunk {i}: entry runs past the file")
         if s < 4:
-            continue
+            raise RuntimeError(f"endsel chunk {i}: expected at least 4 bytes, got {s}")
         # a chunk that does not decode would shift every later label (part 3 review)
         dec, info = decode_lzss_blob(bytes(orig_data[o:o + s]))
         if not info.get("match"):
@@ -6475,7 +6475,7 @@ def patch_endsel_narration(rom, arm9, orig_rom):
         if o + s > len(orig_data):      # a bad entry would shift every later label
             raise RuntimeError(f"endsel chunk {i}: entry runs past the file")
         if s < 4:
-            continue
+            raise RuntimeError(f"endsel chunk {i}: expected at least 4 bytes, got {s}")
         dec, info = decode_lzss_blob(bytes(orig_data[o:o + s]))   # fails loudly, see above
         if not info.get("match"):
             raise RuntimeError(f"endsel chunk {i} decodes to the wrong size")

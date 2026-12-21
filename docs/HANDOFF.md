@@ -30,6 +30,8 @@ Astra's view where they differ, and all review fixes. Done and committed:
   shifts the word by the whole star. Both confirmed clean: the quote repair, all 6,021 lines covered, the
   three Sales Pitch speeches with their own questions (**Astra played them in DeSmuME on this build**),
   Album 14/15, the ovals, the six stars.
+- Third check (Astra): the ending scans also stop on an entry under 4 bytes (Astra's two-line fix,
+  reviewed; the original has none, and the ROM came out byte-identical). Neon: all good.
 
 **Part 3.** The checked list of findings, now with a fix status per row, is
 `~/Documents/NANA_review/part3_comparison.md` (outside the repo; the reviewers must not see each
