@@ -801,10 +801,14 @@ def patch_mg3_banners(rom, arm9, orig_rom):
         for x in range(24, 252):
             if cv[y][x] in INK:
                 cv[y][x] = 13 if (x + y) % 2 == par else 15
-    text = "Check if it matches the layout above!"
+    # centred on the window it is drawn in (x 24-251), not on the Japanese: a
+    # longer line drawn from x 128 lost the C of "Check" (part 3 quick review)
+    text = "Does it match the layout above?"
     f = ImageFont.truetype(FONT_PATH, 13)
     bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
-    tx = gcx - (bb[2] - bb[0]) // 2 - bb[0]
+    tx = (24 + 252) // 2 - (bb[2] - bb[0]) // 2 - bb[0]
+    if tx + bb[0] < 26 or tx + bb[2] > 250:
+        raise RuntimeError(f"mg3 banner: {text!r} does not fit x 24-251")
     ty = gcy - (bb[3] - bb[1]) // 2 - bb[1]
     fimg = Image.new("L", (256, 32), 255)
     ImageDraw.Draw(fimg).text((tx, ty), text, fill=0, font=f)
@@ -6311,7 +6315,9 @@ def patch_endsel_cards(rom, arm9, orig_rom):
     order = []
     for i in range(N):
         o, s = orig_entries[i]
-        if s < 4 or o + s > len(orig_data):
+        if o + s > len(orig_data):      # a bad entry would shift every later label
+            raise RuntimeError(f"endsel chunk {i}: entry runs past the file")
+        if s < 4:
             continue
         # a chunk that does not decode would shift every later label (part 3 review)
         dec, info = decode_lzss_blob(bytes(orig_data[o:o + s]))
@@ -6466,7 +6472,9 @@ def patch_endsel_narration(rom, arm9, orig_rom):
     seen = {}; u = 0
     for i in range(N):
         o, s = orig_entries[i]
-        if s < 4 or o + s > len(orig_data):
+        if o + s > len(orig_data):      # a bad entry would shift every later label
+            raise RuntimeError(f"endsel chunk {i}: entry runs past the file")
+        if s < 4:
             continue
         dec, info = decode_lzss_blob(bytes(orig_data[o:o + s]))   # fails loudly, see above
         if not info.get("match"):
@@ -6897,12 +6905,11 @@ def _blank_bubble_pills(all_pixels):
     return blanks
 
 
-STAR_FONT_PATH = find_font("seguisym.ttf")     # the label fonts have no ★
-
-
 def _star_font(size):
-    """A ★ a little taller than a capital of the label font at *size*, like the Japanese one."""
-    return ImageFont.truetype(STAR_FONT_PATH, size + 3)
+    """A ★ a little taller than a capital of the label font at *size*, like the Japanese one.
+    Segoe UI Symbol (the label fonts have no ★) is looked up only here, so a build that
+    skips the job buttons does not need it."""
+    return ImageFont.truetype(find_font("seguisym.ttf"), size + 3)
 
 
 def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
@@ -7210,7 +7217,7 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
             sf = _star_font(f.size)
             sb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), "★", font=sf)
             sw = sb[2] - sb[0] + 3      # the star and a gap the outlines just meet in
-            tx += sw // 2
+            tx += sw if own_pill else sw // 2   # own_pill text starts at the left edge
             sx = tx + bb[0] - sw - sb[0]
             sy = ty + (bb[1] + bb[3]) // 2 - (sb[1] + sb[3]) // 2
             star = (sf, sx, sy)

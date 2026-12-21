@@ -23,6 +23,13 @@ Astra's view where they differ, and all review fixes. Done and committed:
 - Album 15 hair, Album 14 top edge, Back / Quit ovals clear of the ring, label scans that stop on any bad
   chunk (generic, dialogue, both ending scans), "Something They Wanted", "You Can Move Up!", "Check if it
   matches the layout above!", the Album 11 quote in the narration (0x02078bd4).
+- Second quick review of `69e9b1b` (both reviewers): the longer mg3 banner lost the C of "Check" (it was
+  centred on the Japanese, the window is x 24-251). Now "Does it match the layout above?", centred on the
+  window, with a check that stops the build if it does not fit. Also: the two ending scans stop on an
+  entry past the file, Segoe UI Symbol is loaded only when a star is drawn, and a star with `own_pill`
+  shifts the word by the whole star. Both confirmed clean: the quote repair, all 6,021 lines covered, the
+  three Sales Pitch speeches with their own questions (**Astra played them in DeSmuME on this build**),
+  Album 14/15, the ovals, the six stars.
 
 **Part 3.** The checked list of findings, now with a fix status per row, is
 `~/Documents/NANA_review/part3_comparison.md` (outside the repo; the reviewers must not see each
