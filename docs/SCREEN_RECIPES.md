@@ -22,8 +22,9 @@ python tools/make_affinity_save.py \
     --out  "E:/Emulators/BizHawk-2.11.1-win-x64/NDS/SaveRAM/YNAJA4 00 patched test.SaveRAM"
 ```
 
-This edited save draws clothes and body parts wrongly, on the Japanese ROM too: use an
-unedited save to judge Fashion, Makeup and the status screen. Affinity 1000 makes characters ask their questions. The base save is day 1 of
+`--stage 20` is what breaks clothes and body parts (on the Japanese ROM too); the friendship scores alone do
+not (checked 2026-12-21). For screenshots of Fashion, Makeup or the status screen, raise only the scores, as
+`tmp_lint_review/session_tools/make_final_check.py` does for `final_check/saves/friendship_high.sav`. Affinity 1000 makes characters ask their questions. The base save is day 1 of
 month 1, 6 PM, player name "Kana", 99000 yen. Re-copy the ROM after every
 rebuild, and boot fresh: save states hold the old English text bank in RAM.
 

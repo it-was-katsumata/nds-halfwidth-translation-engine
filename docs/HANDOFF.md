@@ -2,60 +2,48 @@
 
 Current branch: `image-cleanup`, from `main`. (`review-fixes` is merged and deleted.)
 
-## Start here (2026-12-20)
-**State.** Branch `image-cleanup`, five commits ahead of `main` (`f88c44b` is the last), **not pushed**
-(push only when the user says so). All part 3 fixes are committed; the user asked for the commit before looking
-at the last ones, so ask what they think. A message for a quick review by Gemini and ChatGPT is at
-`~/Documents/NANA_review/part3_fixes_for_review.md`. Both `roms/YNAJA4_00_patched.nds` and
-`_test.nds` are built from `f88c44b`: 52 ROM checks and 4 hook tests pass. The full `translated_script.tsv` (6,021 rows) is git-ignored: back it up before editing.
+## Start here (2026-12-21)
+**State.** Branch `image-cleanup`, ahead of `main`, **not pushed** (push only when the user says so). Last code
+commit `7c3edf5`; everything is committed. `roms/YNAJA4_00_patched.nds` is built from it: 54 ROM checks and 4
+hook tests pass. The full `translated_script.tsv` (6,021 rows) is git-ignored: back it up before editing, and
+**edit it (and every TSV) as plain text lines, never with csv.reader / csv.writer** (a csv round trip broke the
+quote marks of 98 lines on 2026-12-20).
 
-**Quick review of the fixes (2026-12-20/21), done.** Gemini's and Astra's replies, checked:
-`~/Documents/NANA_review/part3_quick_review_comparison.md`. The user: do what both agree on,
-Astra's view where they differ, and all review fixes. Done and committed:
-- Script repair: my part 3 edits had rewritten `translated_script.tsv` through Python's csv module (98 lines
-  with doubled or lost quotes, in the ROM too). Rebuilt from the pre-part-3 backup plus the intended lines.
-  **Edit the TSVs as plain text lines, never with csv.reader / csv.writer.**
-- Sales Pitch quiz: the two question-list pointers (`SALES_PITCH_LISTS`, step 6, two verifier checks, README
-  note: a bug of the original game). Not played in this build; Astra tested both pointers in RAM.
-- ★ on the six career jobs (drawn with Segoe UI Symbol in the label's style, `star_rows`); "Pro Stylist" kept.
-- Kept: Album 12's small headline, あ in the MESSAGE icon, ナナ under the logo (Astra), the faint shape behind
-  COOKING (very slight).
-- Album 15 hair, Album 14 top edge, Back / Quit ovals clear of the ring, label scans that stop on any bad
-  chunk (generic, dialogue, both ending scans), "Something They Wanted", "You Can Move Up!", "Check if it
-  matches the layout above!", the Album 11 quote in the narration (0x02078bd4).
-- Second quick review of `69e9b1b` (both reviewers): the longer mg3 banner lost the C of "Check" (it was
-  centred on the Japanese, the window is x 24-251). Now "Does it match the layout above?", centred on the
-  window, with a check that stops the build if it does not fit. Also: the two ending scans stop on an
-  entry past the file, Segoe UI Symbol is loaded only when a star is drawn, and a star with `own_pill`
-  shifts the word by the whole star. Both confirmed clean: the quote repair, all 6,021 lines covered, the
-  three Sales Pitch speeches with their own questions (**Astra played them in DeSmuME on this build**),
-  Album 14/15, the ovals, the six stars.
-- Third check (Astra): the ending scans also stop on an entry under 4 bytes (Astra's two-line fix,
-  reviewed; the original has none, and the ROM came out byte-identical). Neon: all good.
+**What the user is doing now: the final check before calling it "ready to ship".** The kit is in
+`final_check/` (local, git-ignored; `final_check/README.txt` explains it):
+- `roms/NANA_EN.nds` (as it ships), `NANA_EN_extras_unlocked.nds` (Album + Sound open),
+  `NANA_EN_extras_minigame.nds` (Album opens the hidden Mini Game screen). Test ROMs only differ in code words.
+- `saves/clean.sav` (unedited, "Kana", month 1 Fri 1st 7 PM) and `saves/friendship_high.sav` (all nine scores
+  1000, nothing else changed). The old test saves also set a "stage" byte per character, and **that** is
+  what broke the clothes on the Fashion and status screens; `tools/make_affinity_save.py --stage` must not be
+  used for screenshots of clothes.
+- `images/`: 50 sheets and 2,207 single pairs (every changed picture, JP left / EN right) and `assembled/`
+  (pictures built from several sprites, put together as the game shows them).
+Rebuild it after a change: build, `tmp_lint_review/session_tools/make_final_check.py`, then
+`tools/_make_jp_vs_en.py` and copy `all_screens/jp_vs_en/` into `final_check/images/`.
+Wait for the user's findings; fix them the usual way (label TSV or `src/`, full build, look at the sheet).
 
-**Part 3.** The checked list of findings, now with a fix status per row, is
-`~/Documents/NANA_review/part3_comparison.md` (outside the repo; the reviewers must not see each
-other). Reports: Neon `~/.gemini/antigravity/brain/ec2046aa-b2b6-4360-a020-086a4710bfb7/review_part3_findings.md`,
-Astra `~/Documents/Codex/2026-12-19/jus/outputs/03-*`. Evidence and preview scripts:
-`tmp_lint_review/part3/` (`sheets.py`, `changed_sheet.py`, `sprite_dump.py <stem> <chunk> jp|en <tile:w>...`,
-`*_preview.py` render one patch from the original ROM, `astra_q.py <va>...` prints script rows).
+**Headless emulator (new, 2026-12-20).** py-desmume reaches the game if the save is loaded with
+`e.backup.import_file(sav)` right after `e.open(rom)`. Driver: `tmp_lint_review/session_tools/pyds.py`
+(`Game(rom, sav).boot()`, `press`, `touch`, `shot`). One emulator per Python process. After `boot()`, wait
+~240 frames before input; Fashion on the main room is touch (190, 106). Work on copies (scratchpad).
 
-- **Committed (`0ec14ef`, user approved):** the wording of 51 labels, the bios, the picture texts, START! in
-  Cooking / Photo Shoot / Ticket Check.
-- **Committed after 0ec14ef (user has not looked yet):** bonus cards (`src/bonus_cards.py`, user saw them: "looks great"), name-entry
-  buttons, System buttons, character-confirm buttons, shift ovals, loc_com Quit, arrival banners, Album
-  14 / 15 / 16-21 / 11, card headers 56-58, title-card band ends, map names inside the frame, the ending
-  choice's OK (frame list 0x020EBB50), "Left: 10", colour 0 never picked, label scans that fail loudly,
-  MG4_BANNER / MG_RSLT_BANNER read from their TSVs, mg1_48 "Question N", bonus cards' Japanese column,
-  "Hamburg Steak Set" (button + three script rows). Lessons in `docs/ui_button_style_notes.md`.
-  Not seen in game: all of these (the user waived it for the bonus cards). The button-critic was not run.
-- **Kept on purpose:** #5 Sevens rules page (rebuilding the hand under the old text smeared it), the
-  faint 完成度 behind the Cooking card's band (the game's own meter, barely darker than the band), Album 14's
-  top-right column (still soft: it was nearly all lettering).
-- **Waiting for the user's choice:** A1 Sales Pitch question lists (a bug of the Japanese game; fix = two
-  pointers), A6 the ☆ of six job names, #16 Album 12's tiny headline, #17 あ in the MESSAGE icon, A33 ナナ
-  under the logo, the matters of taste.
-Neon judges colours from preview sheets: check colour claims on the live screen.
+**Part 3 (pictures review): finished.** Both outside reviewers (Neon = Gemini, Astra = ChatGPT/Codex) checked
+the fixes three times; nothing is open. Tables, outside the repo (the reviewers must not see each other's
+reports): `~/Documents/NANA_review/part3_comparison.md` (findings + status),
+`part3_quick_review_comparison.md` (the quick reviews + status), `part3_fixes_for_review.md` (the message
+sent to them). Notable changes from part 3:
+- Fix of an **original-game bug**: the Sales Pitch quiz lists (`SALES_PITCH_LISTS` in `build_patched_rom.py`,
+  checked by the verifier, noted in the README). Astra played all three speeches in DeSmuME.
+- ★ on the six career jobs (`star_rows`, drawn with Segoe UI Symbol); "Pro Stylist" kept.
+- Rebuilt art by voting across sibling pictures (`bonus_cards.py`, arrival banners, System buttons, name entry,
+  character confirm), shift-oval shading, the ending choice's OK (frame list at 0x020EBB50), Album pictures.
+  The method is in `docs/ui_button_style_notes.md`.
+- Every label scan stops the build on a chunk it cannot read (a skipped chunk would shift later labels).
+- Kept on purpose: Sevens rules page, the faint 完成度 behind COOKING, Album 12's headline, あ in the MESSAGE
+  icon, ナナ under the logo, Blast / Trapnest in title case on the ending labels.
+Evidence and preview scripts: `tmp_lint_review/part3/` (`*_preview.py` render one patch from the original ROM,
+`sprite_dump.py`, `changed_sheet.py`, `astra_q.py <va>...`).
 
 **Preferences the user stated**
 - Gemini's wording is welcome when it fits the line limits. Wording fixes for cohesion need no permission;
@@ -63,27 +51,30 @@ Neon judges colours from preview sheets: check colour claims on the live screen.
 - Buttons must look like the originals; the lettering style we use is good. All labels on one height.
 - Puu-saku, not "Buu-saku". "Let's see..." stays for えーっと.
 - Tiny unreadable Japanese in pictures may stay.
+- When the two reviewers disagree, the user goes with Astra.
 
 **Seen in game 2026-12-20**: all 89 memo pages, all 59 item descriptions, the six shift warnings, the quiz
 pills, the new-game questions, name entry and look screens, the countdowns of eight minigames.
 Memos can all be shown at once: RAM `0x02036F50` (beq) -> `E1A00000`.
+Seen by Astra in DeSmuME on the final builds: START! in Cooking / Photo Shoot / Ticket Check, "Left: 10",
+"Shiny Lip Gloss!" as the right answer, the three Sales Pitch speeches, the mg3 banner in five minigames.
 
-**Not seen in game yet**: a real rental, a real ending, the new pills in a conversation, "Gyudon
-Machinoya" on the map, the bonus cards and arrival banners of the minigames.
+**Not seen in game yet**: a real rental, a real ending, the new pills in a conversation, the career-job stars,
+most of the repaired part 3 art (System / name entry / confirm buttons, shift ovals, ending OK, banners, cards).
 
 **Open questions for the user**
-- "Pro Stylist" is our wording for ★スタイリスト (the label font has no star).
 - The staff names in the credits are best readings (麓川, 谷ヶ城 and others), not checked anywhere.
-- `CLAUDE.md` still names the branch `review-fixes`.
+- `CLAUDE.md` (local, not in git) still names the branch `review-fixes`.
 - The old local branches, worktrees and a stash hold the history from before the rewrite: never push them.
 
 **Tools.** `tmp_lint_review/session_tools/` (local, README inside): `build_all.sh` (full build + checks;
-`STEPS="translate_r00_graphics"` for art only), `close.py` before a build, `mktest.py` after it,
-`baselines.py` (baseline of every label, into a scratch ROM), `refresh_sheets.py <stem>...` (JP/EN sheets and
-`all_screens/changed_buttons/`), `unseen1.py`, `memos.py`, `shift_warnings.py`, `itemfix.py`, `qz.py`.
-Never name a script after a standard module (a `warnings.py` broke every script). Start BizHawk with
-`EmuHawk.exe --lua=C:/BizHawk-mcp/src/bizhawk_debug_api.lua roms/YNAJA4_00_patched_test.nds`; on New Game
-the overwrite question defaults to No, and never press Begin.
+`STEPS="translate_r00_graphics"` for art only), `close.py` before a build, `mktest.py` after it (test ROM with
+Album / Sound open), `make_final_check.py` (the final-check kit), `pyds.py` (headless emulator),
+`baselines.py`, `refresh_sheets.py <stem>...` (JP/EN sheets and `all_screens/changed_buttons/`), `unseen1.py`,
+`memos.py`, `shift_warnings.py`, `itemfix.py`, `qz.py`. After rewording a starter line, run
+`src/export_starter_lines.py`. Never name a script after a standard module (a `warnings.py` broke every script).
+Start BizHawk with `EmuHawk.exe --lua=C:/BizHawk-mcp/src/bizhawk_debug_api.lua roms/YNAJA4_00_patched_test.nds`;
+on New Game the overwrite question defaults to No, and never press Begin.
 Comparison sheets: `tools/_make_jp_vs_en.py` -> `all_screens/jp_vs_en/`; gallery:
 `tools/_render_all_graphics.py`, then `tools/_make_gallery.py`.
 

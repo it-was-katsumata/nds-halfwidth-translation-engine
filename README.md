@@ -305,7 +305,7 @@ The full per-file ledger is in [docs/r00_audit_ledger.md](docs/r00_audit_ledger.
 python src/verify_patched_rom.py
 ```
 
-Runs the static checks (52 at the time of writing). Exit 0 on success.
+Runs the static checks (54 at the time of writing). Exit 0 on success.
 
 For live in-game introspection (reading VRAM/OAM/IO during a specific
 scene, sampling tile layouts, screenshotting a patched render), use BizHawk
