@@ -159,6 +159,16 @@ PRICE_WORD_EDITS = [    # (address, original word, new word, what)
     (0x02035720, 0xE5C87002, 0xE1A00000, "strb r7, [r8, #2] -> nop (NUL; Hook 9 writes it)"),
 ]
 
+# Sales Pitch quiz: a bug of the Japanese game. The quiz records at 0x020DEF3C
+# (12 bytes: speech pointer, question-list pointer, ...) give the 30%-off speech
+# (0x02091FC8) a copy of the first speech's questions and the half-price speech
+# (0x02094988) the 30%-off questions; the half-price list 0x020DF188 is never used.
+# Each speech now gets its own list (found by the part 3 reviews, tested in RAM).
+SALES_PITCH_LISTS = [   # (slot, original list, new list, speech)
+    (0x020DEF7C, 0x020DF2C8, 0x020DF048, "30%-off speech 0x02091FC8"),
+    (0x020DEFA0, 0x020DF048, 0x020DF188, "half-price speech 0x02094988"),
+]
+
 # Heap guard. The game's only heap is created at boot (0x0201C088) over the
 # whole main arena, up to 0x023E0000, which includes our text bank, remap,
 # hooks and buffers. `bic r2, r0, #0x1f` (r2 = aligned arena end) becomes
@@ -498,6 +508,17 @@ def main() -> int:
     struct.pack_into("<I", arm9, pd_off, b_pd)
     print(f"  [5h2] Profile date (ARM9+0x{pd_off:x}) "
           f"0x{cur_pd:08x} -> 0x{b_pd:08x}  (B 0x{PROFILE_DATE_HOOK_ADDR:08x})")
+
+    # ── 5h3. Sales Pitch quiz: each speech asks about itself ──
+    for addr, orig, new, what in SALES_PITCH_LISTS:
+        off = addr - ARM9_RAM_BASE
+        cur = struct.unpack_from("<I", arm9, off)[0]
+        if cur != orig:
+            print(f"ERROR: Sales Pitch slot 0x{addr:08x} = 0x{cur:08x}, expected 0x{orig:08x} ({what})")
+            return 1
+        struct.pack_into("<I", arm9, off, new)
+    print(f"  [5h3] Sales Pitch quiz: {len(SALES_PITCH_LISTS)} question lists put back "
+          f"with their speeches (a bug of the original game)")
 
     # ── 5i. Heap guard: end the game's heap at the text bank ──
     hg_off = HEAP_END_SITE - ARM9_RAM_BASE

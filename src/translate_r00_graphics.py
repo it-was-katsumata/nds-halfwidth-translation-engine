@@ -801,7 +801,7 @@ def patch_mg3_banners(rom, arm9, orig_rom):
         for x in range(24, 252):
             if cv[y][x] in INK:
                 cv[y][x] = 13 if (x + y) % 2 == par else 15
-    text = "Check it matches the layout above!"
+    text = "Check if it matches the layout above!"
     f = ImageFont.truetype(FONT_PATH, 13)
     bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
     tx = gcx - (bb[2] - bb[0]) // 2 - bb[0]
@@ -2062,16 +2062,31 @@ def patch_schedule_tall_buttons(rom, arm9, orig_rom):
 
         # White letters with the navy outline of the Japanese ones, Arial
         # Bold (regular lost thin strokes at 9 px); the ring is never drawn on.
-        f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, SCHED_OVAL_FONT)
-        bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), en_text, font=f)
-        tw, th = bb[2] - bb[0], bb[3] - bb[1]
-        tx = (canvas_w - tw) // 2 - bb[0]
-        ty = (canvas_h - th) // 2 - bb[1]
-        fill_img = Image.new("L", (canvas_w, canvas_h), 255)
-        ImageDraw.Draw(fill_img).text((tx, ty), en_text, fill=0, font=f)
-        out_img = Image.new("L", (canvas_w, canvas_h), 255)
-        ImageDraw.Draw(out_img).text((tx, ty), en_text, fill=0, font=f,
-                                     stroke_width=1, stroke_fill=0)
+        # the widest font whose letters and outline keep a pixel clear of the
+        # ring (part 3 quick review: "Back" and "Quit" touched it in Arial Bold 9)
+        def clear_of_ring(img):
+            return not any(img.getpixel((x, y)) < 128
+                           and any(canvas[y + dy][x + dx] == SCHED_OVAL_RING
+                                   for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+                                   if 0 <= y + dy < canvas_h and 0 <= x + dx < canvas_w)
+                           for y in range(canvas_h) for x in range(canvas_w))
+
+        for font_path, size in ((SCHED_OVAL_FONT_PATH, SCHED_OVAL_FONT),
+                                (find_font("arialnb.ttf"), 10), (find_font("arialnb.ttf"), 9)):
+            f = ImageFont.truetype(font_path, size)
+            bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), en_text, font=f)
+            tw, th = bb[2] - bb[0], bb[3] - bb[1]
+            tx = (canvas_w - tw) // 2 - bb[0]
+            ty = (canvas_h - th) // 2 - bb[1]
+            fill_img = Image.new("L", (canvas_w, canvas_h), 255)
+            ImageDraw.Draw(fill_img).text((tx, ty), en_text, fill=0, font=f)
+            out_img = Image.new("L", (canvas_w, canvas_h), 255)
+            ImageDraw.Draw(out_img).text((tx, ty), en_text, fill=0, font=f,
+                                         stroke_width=1, stroke_fill=0)
+            if clear_of_ring(out_img):
+                break
+        else:
+            raise RuntimeError(f"schedule oval {en_text!r} touches the ring in every font")
         for y in range(canvas_h):
             for x in range(canvas_w):
                 if canvas[y][x] in (0, SCHED_OVAL_RING):
@@ -6298,11 +6313,11 @@ def patch_endsel_cards(rom, arm9, orig_rom):
         o, s = orig_entries[i]
         if s < 4 or o + s > len(orig_data):
             continue
-        try:
-            dec, info = decode_lzss_blob(bytes(orig_data[o:o + s]))
-        except Exception:
-            continue
-        if info.get("match") and dec[:4] == b"ANCG" and (len(dec) - 8) // 32 == 128:
+        # a chunk that does not decode would shift every later label (part 3 review)
+        dec, info = decode_lzss_blob(bytes(orig_data[o:o + s]))
+        if not info.get("match"):
+            raise RuntimeError(f"endsel chunk {i} decodes to the wrong size")
+        if dec[:4] == b"ANCG" and (len(dec) - 8) // 32 == 128:
             order.append(i)
     modified = {}
     for u, ci in enumerate(order):
@@ -6453,11 +6468,10 @@ def patch_endsel_narration(rom, arm9, orig_rom):
         o, s = orig_entries[i]
         if s < 4 or o + s > len(orig_data):
             continue
-        try:
-            dec, info = decode_lzss_blob(bytes(orig_data[o:o + s]))
-        except Exception:
-            continue
-        if not (info.get("match") and dec[:4] == b"ANCG" and (len(dec) - 8) // 32 == 256):
+        dec, info = decode_lzss_blob(bytes(orig_data[o:o + s]))   # fails loudly, see above
+        if not info.get("match"):
+            raise RuntimeError(f"endsel chunk {i} decodes to the wrong size")
+        if not (dec[:4] == b"ANCG" and (len(dec) - 8) // 32 == 256):
             continue
         td = dec[8:]
         if td in seen:
@@ -6883,12 +6897,21 @@ def _blank_bubble_pills(all_pixels):
     return blanks
 
 
+STAR_FONT_PATH = find_font("seguisym.ttf")     # the label fonts have no ★
+
+
+def _star_font(size):
+    """A ★ a little taller than a capital of the label font at *size*, like the Japanese one."""
+    return ImageFont.truetype(STAR_FONT_PATH, size + 3)
+
+
 def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
                          table_addr: int, num_entries: int,
                          labels_tsv: str, tile_count: int = 96,
                          label_start: int = 0,
                          use_patched: bool = False,
-                         own_pill: bool = False):
+                         own_pill: bool = False,
+                         star_rows: frozenset = frozenset()):
     """Patch an R00 file using its ARM9 chunk table.
 
     Generic version of patch_st0 — works for any R00 with a chunk table
@@ -6899,6 +6922,9 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
                  second pass on files with multiple tile counts).
     own_pill: keep the game's own pill instead of our template, and start the text
               where the JP does (mg1: a speech bubble on the left, plain stripes).
+    star_rows: TSV rows whose Japanese starts with a star (★): the English gets one too,
+              drawn from Segoe UI Symbol in the label's own fill and outline (the six
+              career jobs).
     """
     import csv
 
@@ -6945,10 +6971,14 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
     unique_count = 0
     for i in range(num_entries):
         o, s = entries[i]
+        if o + s > len(orig_data) and i >= label_start:
+            raise RuntimeError(f"{filepath} chunk {i}: entry runs past the file")
         if o + s > len(orig_data) or s < 4:
             continue
         try:
             dec, info = decode_lzss_blob(bytes(orig_data[o : o + s]))
+            if not info.get("match") and i >= label_start:
+                raise RuntimeError(f"{filepath} chunk {i} decodes to the wrong size")
             if info.get("match") and dec[:4] == b"ANCG":
                 n_tiles = (len(dec) - 8) // 32
                 if n_tiles == tile_count and i >= label_start:
@@ -7157,7 +7187,11 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
             bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
             bb = _level(bb, f)
             tw, th = bb[2] - bb[0], bb[3] - bb[1]
-            if tw <= local_text_w - 4:
+            extra = 0
+            if tsv_idx in star_rows:    # the ★ in front takes room too
+                sb = _star_font(fs).getbbox("★")
+                extra = sb[2] - sb[0] + 3
+            if tw + extra <= local_text_w - 4:
                 break
             fs -= 1
         else:
@@ -7171,6 +7205,15 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
         # fonts with non-zero left-bearing render shifted right.
         tx = (2 if own_pill else (local_text_w - tw) // 2) - bb[0]
         ty = (h_px - th) // 2 - bb[1]
+        star = None
+        if tsv_idx in star_rows:        # ★ + word, centred together
+            sf = _star_font(f.size)
+            sb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), "★", font=sf)
+            sw = sb[2] - sb[0] + 3      # the star and a gap the outlines just meet in
+            tx += sw // 2
+            sx = tx + bb[0] - sw - sb[0]
+            sy = ty + (bb[1] + bb[3]) // 2 - (sb[1] + sb[3]) // 2
+            star = (sf, sx, sy)
         # 64-tile location-name overlays (map.R00 chunks 14+) render at
         # the top of the card image area in-game; the OBJ sprite covers
         # the title bar but our centered y is biased high.  Drop the
@@ -7187,6 +7230,11 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
                                          stroke_width=2, stroke_fill=0)
         fill_img = Image.new("L", (local_text_w, h_px), 255)
         ImageDraw.Draw(fill_img).text((tx, ty), text, fill=0, font=f)
+        if star:
+            sf, sx, sy = star
+            for img, w in ((edge_img, 3), (outline_img, 2), (fill_img, 0)):
+                ImageDraw.Draw(img).text((sx, sy), "★", fill=0, font=sf,
+                                         stroke_width=w, stroke_fill=0)
 
         is_overlay_chunk = force_overlay or (center_bg == 0 and text_x_start == 0)
         # On the custom template the bg is clean pink, so the text uses
@@ -7370,11 +7418,15 @@ def patch_scenario_chr(rom, arm9, orig_rom):
     scn_unique_count = 0
     for i in range(SCENARIO_CHR_ENTRIES):
         o, s = entries[i]
-        if o + s > len(orig_data) or s < 4:
+        if o + s > len(orig_data):
+            raise RuntimeError(f"scenario_chr chunk {i}: entry runs past the file")
+        if s < 4:
             continue
         try:
             dec, info = decode_lzss_blob(bytes(orig_data[o : o + s]))
-            if info.get("match") and dec[:4] == b"ANCG":
+            if not info.get("match"):
+                raise RuntimeError(f"scenario_chr chunk {i} decodes to the wrong size")
+            if dec[:4] == b"ANCG":
                 n_tiles = (len(dec) - 8) // 32
                 if n_tiles == 96:
                     seq = len(label_chunks)
@@ -7979,9 +8031,12 @@ def main() -> int:
 
     if "job" not in skip:
         print("\nPatching job.R00 (job listings)...")
+        # ★ on the six career jobs (Musician, Hair & Makeup, Pro Stylist,
+        # Music Writer, Photographer, Stage Design), as in the Japanese
         patch_r00_with_table(rom, arm9, orig_rom, "bmp/job.R00",
                              0x02081E40, 123, "job_labels.tsv",
-                             tile_count=96, label_start=0)
+                             tile_count=96, label_start=0,
+                             star_rows=frozenset({10, 12, 14, 17, 19, 23}))
 
     if "job_cards" not in skip:
         print("\nPatching job.R00 (job ad cards)...")

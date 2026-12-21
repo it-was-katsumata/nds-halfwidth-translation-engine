@@ -527,16 +527,16 @@ ram_va	group	english
 0x020852c4	item	You got a top-of-the-line mini cassette recorder!
 0x020852f8	value	[NAME], do you want kids?
 0x020853dc	value	[NAME], do you like to study?
-0x02085474	value	"Hey, [NAME], what does ""nagashi"" mean?"
+0x02085474	value	Hey, [NAME], what does "nagashi" mean?
 0x020854c4	value	Hey, [NAME], do you like fireworks?
-0x02085514	value	"[NAME], what do you think ""nagashi"" means?"
+0x02085514	value	[NAME], what do you think "nagashi" means?
 0x02085564	value	[NAME], what do you think of cars?
 0x020855b4	value	[NAME], do you like fishing?
 0x02085604	value	[NAME], what do you think of Sevens?
 0x02085658	value	[NAME], what do you want to use as your ringtone?
 0x020856ac	value	Hey, [NAME], what do you think about fate?
 0x02085700	value	Hey, [NAME], what's global warming?
-0x020857a8	value	"Hey, [NAME], what does ""senzai"" mean?"
+0x020857a8	value	Hey, [NAME], what does "senzai" mean?
 0x02085850	value	Hey, [NAME]. What kind of wedding do you want?
 0x020858a8	value	[NAME], where do you want to live when you're old?
 0x02085900	value	Oh, [NAME], what kind of clothes do you want to wear?
@@ -547,7 +547,7 @@ ram_va	group	english
 0x02085ab8	value	Hey, hey, [NAME], what kind of romance do you dream of?
 0x02085b10	value	By the way, [NAME], what kind of cake do you feel like?
 0x02085b68	value	Hey, [NAME], what are you supposed to do for Tanabata?
-0x02085c18	value	"Hey, [NAME], what's an ""ojamamushi""?"
+0x02085c18	value	Hey, [NAME], what's an "ojamamushi"?
 0x02085cc8	value	Hey, [NAME], what do you think of card games?
 0x02085d20	value	[NAME], what do you want to sing at karaoke?
 0x02085d78	value	By the way, [NAME], what do you take in your coffee?
@@ -721,106 +721,106 @@ ram_va	group	english
 0x0208c613	value	Oh! It's time for my [NAME]interview.
 0x0208c63f	value	Oh! It's time for my [NAME]shift!
 0x0208cb7b	value	The photo fee is [PRICE] yen.
-0x0208cd33	item	"New job added: ""Photo Studio - Studio Photographer""."
-0x0208d1ae	item	"New job added: ""Design Office - Designer""."
-0x0208d3f5	item	"New job added: ""Stylist Office - Stylist""."
+0x0208cd33	item	New job added: "Photo Studio - Studio Photographer".
+0x0208d1ae	item	New job added: "Design Office - Designer".
+0x0208d3f5	item	New job added: "Stylist Office - Stylist".
 0x0208d44b	value	The price is [PRICE] yen.
 0x0208da64	value	Admission is [PRICE] yen.
 0x0208dcc3	value	Admission is [PRICE] yen.
-0x0208e033	item	"New job added: ""Stylist Office - Stylist""."
+0x0208e033	item	New job added: "Stylist Office - Stylist".
 0x0208e155	value	[NAME], you and I really do have the same taste!
-0x0208e2c9	item	"New job added: ""Event Company - Staff""."
+0x0208e2c9	item	New job added: "Event Company - Staff".
 0x0208e5d6	value	[NAME]. Got a minute?
-0x0208e6bf	item	"New job added: ""Editorial Dept. - Magazine Editor""."
+0x0208e6bf	item	New job added: "Editorial Dept. - Magazine Editor".
 0x0208e8a8	value	Good work today♥ Say, [NAME], you know a lot about music, don't you?
 0x0208ec9e	value	[NAME]. Got a minute?
 0x0208ee06	value	[NAME]. Got a minute?
 0x0208ef6e	value	[NAME]. Do you have a minute?
-0x0208f068	item	"New job added: ""Editorial Dept. - Photo Assistant""."
+0x0208f068	item	New job added: "Editorial Dept. - Photo Assistant".
 0x0208f151	value	Is this the shop design you're working on, [NAME]?
 0x0208f252	value	[NAME]. Got a minute?
-0x0208f35b	item	"New job added: ""Editorial Dept. - Fashion Editor""."
+0x0208f35b	item	New job added: "Editorial Dept. - Fashion Editor".
 0x0208f880	value	[NAME]. Perfect timing.
 0x0208fa4a	value	I think so too. [NAME], do you have a minute?
 0x0208fd0c	value	[NAME]. Good timing.
 0x0208fdbe	value	You heard us, [NAME]? If you're up for it, call me.
-0x0208fdf2	item	"New job added: ""Editorial Dept. - Music Writer""."
+0x0208fdf2	item	New job added: "Editorial Dept. - Music Writer".
 0x0208ffcb	value	Admission is [PRICE] yen.
 0x0209063e	value	[NAME]. Do you have a minute?
 0x020907da	value	[NAME]. Got a minute?
-0x02090906	item	"New job added: ""Design Office - Designer""."
-0x02090c49	item	"New job added: ""Photo Studio - Studio Photographer""."
-0x02090dfd	item	"New job added: ""Editorial Dept. - Photographer""."
+0x02090906	item	New job added: "Design Office - Designer".
+0x02090c49	item	New job added: "Photo Studio - Studio Photographer".
+0x02090dfd	item	New job added: "Editorial Dept. - Photographer".
 0x02090e4b	value	The studio fee is [PRICE] yen.
 0x020917cf	value	Is that so? Well then, [NAME].
-0x02091857	item	"New job added: ""Beauty Salon - Salon Assistant""."
+0x02091857	item	New job added: "Beauty Salon - Salon Assistant".
 0x02091a92	value	[NAME]. Is your design coming along? The presentation's soon, so get it done in time.
-0x02091bdd	item	"New job added: ""Design Office - Stage Design""."
+0x02091bdd	item	New job added: "Design Office - Stage Design".
 0x02091c33	value	The tuition is [PRICE] yen.
 0x02092277	value	So, [NAME]. How would you like to work for COOKIE MUSIC?
-0x0209232a	item	"New job added: ""Talent Agency - Stylist""."
+0x0209232a	item	New job added: "Talent Agency - Stylist".
 0x0209248e	value	[NAME], you know so much! I was surprised.
 0x020924fb	value	I think you have really great taste, [NAME]!
 0x020925ac	value	Good work! You really saved me today, [NAME]♥
 0x02092643	value	But you helped out, [NAME], and everything went smoothly.
 0x020926d8	value	Then maybe I'll have you help me from now on, [NAME]? If you don't mind, of course.
-0x02092ab7	item	"New job added: ""Design Office - Stage Design""."
-0x02092e90	item	"New job added: ""Editorial Dept. - Music Writer""."
+0x02092ab7	item	New job added: "Design Office - Stage Design".
+0x02092e90	item	New job added: "Editorial Dept. - Music Writer".
 0x020931bb	value	You're happy with it too, aren't you, [NAME]?
 0x02093314	value	Good work, [NAME]. We got some great shots again.
-0x02093479	item	"New job added: ""Design Office - Designer""."
+0x02093479	item	New job added: "Design Office - Designer".
 0x02093789	value	I think so too. [NAME], do you have a minute?
-0x0209386e	item	"New job added: ""Talent Agency - Musician""."
+0x0209386e	item	New job added: "Talent Agency - Musician".
 0x02093c72	value	Right, [NAME]?
 0x020945b7	value	The tuition is [PRICE] yen.
 0x02094852	value	By the way, [NAME], don't you think it's time you put out a CD of your own?
-0x0209493b	item	"New job added: ""Talent Agency - Musician""."
+0x0209493b	item	New job added: "Talent Agency - Musician".
 0x02094c71	value	Mr. Narita, this is [NAME]. She's been helping us out as a support member.
 0x02094e26	value	I'll put this item up for [PRICE] yen for [TIME] hours♪
 0x0209515c	value	So, [NAME]. How would you like to come and work for our company?
-0x020951f6	item	"New job added: ""Event Company - Staff""."
-0x02095424	item	"New job added: ""Beauty Salon - Salon Assistant""."
+0x020951f6	item	New job added: "Event Company - Staff".
+0x02095424	item	New job added: "Beauty Salon - Salon Assistant".
 0x020954aa	value	Hello, [NAME]!
 0x020954c2	value	You always help me pick out clothes, [NAME], and you have such good taste. So I have a job offer for you!
-0x02095655	item	"New job added: ""Talent Agency - Stylist""."
+0x02095655	item	New job added: "Talent Agency - Stylist".
 0x02095855	value	I think it'd open up more kinds of work for you, [NAME]. Will you think about it?
-0x0209588d	item	"New job added: ""Talent Agency - Hair & Makeup""."
+0x0209588d	item	New job added: "Talent Agency - Hair & Makeup".
 0x02095ba9	value	Good morning, [NAME].
 0x02095c43	value	And that settled it for me. [NAME], won't you come to us?
-0x02095d00	item	"New job added: ""Talent Agency - Musician""."
-0x02096604	item	"New job added: ""Beauty Salon - Salon Assistant""."
+0x02095d00	item	New job added: "Talent Agency - Musician".
+0x02096604	item	New job added: "Beauty Salon - Salon Assistant".
 0x0209675c	value	[NAME], come here for a minute.
 0x020967b4	value	I see. [NAME], next time, you do it by yourself.
-0x02096858	item	"New job added: ""Editorial Dept. - Photographer""."
+0x02096858	item	New job added: "Editorial Dept. - Photographer".
 0x020968fc	value	[NAME]. Good timing.
 0x020969c5	value	[NAME], it wouldn't hurt to study photography, you know.
-0x02096aae	item	"New job added: ""Editorial Dept. - Photo Assistant""."
+0x02096aae	item	New job added: "Editorial Dept. - Photo Assistant".
 0x02096c36	value	By the way, [NAME]. Are you interested in magazine editing?
 0x02096cac	value	[NAME], won't you give it a try?
-0x02096d12	item	"New job added: ""Editorial Dept. - Magazine Editor""."
+0x02096d12	item	New job added: "Editorial Dept. - Magazine Editor".
 0x02096ec3	value	I know♥ [NAME], do you have a minute?
 0x02097102	value	You know so much, [NAME], that we really got into it. Will it make a good article?
 0x0209718e	value	I can see that. You've got good taste, [NAME],
 0x02097296	value	You done for today, [NAME]?
 0x0209733b	value	So, [NAME].
-0x02097439	item	"and ""Rental Studio - Studio Musician""."
+0x02097439	item	and "Rental Studio - Studio Musician".
 0x02097540	value	Yep. [NAME].
 0x02097564	value	[NAME], won't you work with me as a stylist?
-0x020976a9	item	"New job added: ""Talent Agency - Stylist""."
+0x020976a9	item	New job added: "Talent Agency - Stylist".
 0x02097870	value	Then why don't you try being a stylist, [NAME]?
-0x02097926	item	"New job added: ""Talent Agency - Stylist""."
-0x02098b19	item	"New job added: ""Event Company - Staff""."
+0x02097926	item	New job added: "Talent Agency - Stylist".
+0x02098b19	item	New job added: "Event Company - Staff".
 0x0209981e	value	I'm [NAME]. It's nice to meet you!
-0x020998e0	item	"New job added: ""Talent Agency - Model""."
-0x02099be4	item	"and ""Rental Studio - Studio Musician""."
+0x020998e0	item	New job added: "Talent Agency - Model".
+0x02099be4	item	and "Rental Studio - Studio Musician".
 0x0209a6cb	value	So, [NAME].
 0x0209a794	item	have been added to Find Work.
 0x0209b44e	value	Welcome, [NAME]. Have you been studying hair and makeup since then?
 0x0209b628	value	I could use some help right now. [NAME], how about doing hair and makeup with me?
-0x0209b6ba	item	"New job added: ""Talent Agency - Hair & Makeup""."
+0x0209b6ba	item	New job added: "Talent Agency - Hair & Makeup".
 0x0209ba92	value	There, [NAME]. Your hair's all done.
 0x0209bb9e	value	Yes. With each new makeup look, [NAME] shows us a whole different face.
-0x0209bd13	item	"New job added: ""Talent Agency - Model""."
+0x0209bd13	item	New job added: "Talent Agency - Model".
 0x0209be8f	value	I've been waiting, [NAME]. Sorry for calling you out of the blue.
 0x0209c1fb	value	I've been waiting, [NAME]. Sorry for calling you out of the blue.
 0x0209c4a2	value	I'll practice the guitar for [TIME] hours.
@@ -897,7 +897,7 @@ ram_va	group	english
 0x020aacec	value	I want to hear you play, [NAME].
 0x020aad6e	value	So you're going to be a pro too, [NAME]?
 0x020aadb1	value	You'd be fine. You can be a pro, [NAME].
-0x020aae19	item	"New job added: ""Talent Agency - Musician""."
+0x020aae19	item	New job added: "Talent Agency - Musician".
 0x020aae8b	value	Hello? Is this [NAME]?
 0x020aafe9	value	[NAME]. How are you doing?
 0x020ab05b	value	Thank you, [NAME].
@@ -927,7 +927,7 @@ ram_va	group	english
 0x020addca	value	Oh! What a coincidence! [NAME]!
 0x020adfba	value	By the way, [NAME], have you found what you want to do yet?
 0x020ae04b	value	Hey, [NAME].
-0x020ae1c1	value	"It made me think, ""[NAME] is someone who truly cares about other people."""
+0x020ae1c1	value	It made me think, "[NAME] is someone who truly cares about other people."
 0x020ae23a	value	You're so kind, [NAME]. With that, you can succeed at anything you do!
 0x020ae9dd	value	I'm in your neighborhood right now, [NAME]. Can I come over to your place?
 0x020aeb23	value	[NAME]. How are you doing?
@@ -1075,8 +1075,8 @@ ram_va	group	english
 0x020bd063	value	Oh yeah! Job news! There's a [NAME]job open.
 0x020bd0b5	value	By the way, there's a [NAME]job open.
 0x020bd102	value	By the way, there's a [NAME]job open.
-0x020bd736	item	"New job added: ""Junko's Room (Day)""."
-0x020bd78a	item	"New job added: ""Junko's Room (Night)""."
+0x020bd736	item	New job added: "Junko's Room (Day)".
+0x020bd78a	item	New job added: "Junko's Room (Night)".
 0x020bd7d7	value	There's a [NAME]job open.
 0x020bde27	value	[NAME], you're so stiff.
 0x020bde48	value	What? Are you stiff, [NAME]? Like, not flexible?

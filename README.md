@@ -249,6 +249,11 @@ This step also ends the game's heap at the text bank (`0x02300000`), so the
 game can never allocate over the patch. The RAM layout is in
 `src/patch_layout.py`.
 
+It also fixes one bug of the original game: in the Sales Pitch minigame, two of
+the three speeches were followed by questions about another speech. Each now
+gets its own questions (two pointers, `SALES_PITCH_LISTS`). The Japanese game
+behaves the same way, so this is a fix, not a translation.
+
 ### Step 7: Bake in translated graphics (buttons + top-screen tiles)
 
 ```bash
@@ -381,6 +386,11 @@ Left Japanese by choice:
   of a few items (a manga, a sake bottle, two tickets), and the body text of the Album's
   magazine pages, which is too small to be real letters
 - two faint lines at the top of Album picture 13, which cannot be read
+- the small vertical headline of Album picture 12, the あ of the MESSAGE icon in Options,
+  and ナナ under the title logo, which is part of the logo
+
+Changed from the original game: the Sales Pitch quiz asks about the speech you just heard
+(see step 6).
 
 See [docs/ram_map.md](docs/ram_map.md) for the R00 format and ARM9 chunk
 tables, and [docs/r00_audit_ledger.md](docs/r00_audit_ledger.md) for the

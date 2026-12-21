@@ -9,6 +9,21 @@ at the last ones, so ask what they think. A message for a quick review by Gemini
 `~/Documents/NANA_review/part3_fixes_for_review.md`. Both `roms/YNAJA4_00_patched.nds` and
 `_test.nds` are built from `f88c44b`: 52 ROM checks and 4 hook tests pass. The full `translated_script.tsv` (6,021 rows) is git-ignored: back it up before editing.
 
+**Quick review of the fixes (2026-12-20/21), done.** Gemini's and Astra's replies, checked:
+`~/Documents/NANA_review/part3_quick_review_comparison.md`. The user: do what both agree on,
+Astra's view where they differ, and all review fixes. Done and committed:
+- Script repair: my part 3 edits had rewritten `translated_script.tsv` through Python's csv module (98 lines
+  with doubled or lost quotes, in the ROM too). Rebuilt from the pre-part-3 backup plus the intended lines.
+  **Edit the TSVs as plain text lines, never with csv.reader / csv.writer.**
+- Sales Pitch quiz: the two question-list pointers (`SALES_PITCH_LISTS`, step 6, two verifier checks, README
+  note: a bug of the original game). Not played in this build; Astra tested both pointers in RAM.
+- ★ on the six career jobs (drawn with Segoe UI Symbol in the label's style, `star_rows`); "Pro Stylist" kept.
+- Kept: Album 12's small headline, あ in the MESSAGE icon, ナナ under the logo (Astra), the faint shape behind
+  COOKING (very slight).
+- Album 15 hair, Album 14 top edge, Back / Quit ovals clear of the ring, label scans that stop on any bad
+  chunk (generic, dialogue, both ending scans), "Something They Wanted", "You Can Move Up!", "Check if it
+  matches the layout above!", the Album 11 quote in the narration (0x02078bd4).
+
 **Part 3.** The checked list of findings, now with a fix status per row, is
 `~/Documents/NANA_review/part3_comparison.md` (outside the repo; the reviewers must not see each
 other). Reports: Neon `~/.gemini/antigravity/brain/ec2046aa-b2b6-4360-a020-086a4710bfb7/review_part3_findings.md`,

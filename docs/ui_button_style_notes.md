@@ -59,3 +59,9 @@ Notes:
   - **Find a sprite layout in its frame list.** The ending choice's 決定 button was found from the
     chunk table's only reference (literal pool at 0x0205C4C0); its frame list sits just before the
     table, at 0x020EBB50.
+- **Stars and other symbols the label fonts lack** (2026-12-21): draw them with Segoe UI Symbol
+  (`seguisym.ttf`, hashed in `fonts.py`) in the same three layers as the word (edge, outline, fill), and
+  count them in the fit. Cutting the star out of the Japanese art failed: the recovered pill does not match
+  the button pixel for pixel, and the star's outline runs into the next character.
+- **Small ovals:** pick the widest font whose letters *and* outline keep one pixel clear of the ring; Arial
+  Bold 9 "Back" and "Quit" touched it.

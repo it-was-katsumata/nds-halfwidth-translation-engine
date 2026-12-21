@@ -409,6 +409,12 @@ def main() -> int:
     chk(f"Heap guard 0x0201c0a4 = mov r2, #0x{SCRIPT_REGION_BASE:08x}",
         hg_word == expected_hg, f"got 0x{hg_word:08x}, expected 0x{expected_hg:08x}")
 
+    # 5h3. Sales Pitch quiz: each speech points at its own question list.
+    from build_patched_rom import SALES_PITCH_LISTS
+    for addr, _orig, want, what in SALES_PITCH_LISTS:
+        got = struct.unpack_from("<I", arm9, addr - ARM9_RAM_BASE)[0]
+        chk(f"Sales Pitch 0x{addr:08x} -> 0x{want:08x} ({what})", got == want, f"got 0x{got:08x}")
+
     # 6. NDS header CRC
     raw = args.rom.read_bytes()
     expected_crc = struct.unpack_from("<H", raw, 0x15E)[0]
