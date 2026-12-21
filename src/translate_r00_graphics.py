@@ -647,6 +647,72 @@ def patch_st2_prompts(rom, arm9, orig_rom):
 MG3_TABLE = 0x020EA17C
 
 
+START_PARTS = [(500, 8, 8, 0, 0), (564, 8, 8, 64, 0), (628, 4, 8, 128, 0)]
+
+
+def draw_start_banner(tile_bytes, parts):
+    """Redraw the orange スタート! sprite (160x64) as "START!".
+
+    mg3 chunk 3 and mg4 chunk 2 hold the same sprite at the same tiles.
+    Style transfer like the mg_rslt title cards: the whole canvas is wiped and
+    "START!" drawn with the JP letters' cream->orange->red ramp, the original
+    dark outline and the cream rim.  The comet-tail decoration is the accepted
+    tradeoff.
+    """
+    W, H = 160, 64
+    cv = [[0] * W for _ in range(H)]
+    for t0, tw, th, dx, dy in parts:
+        for i in range(tw * th):
+            tx, ty = i % tw, i // tw
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    b = tile_bytes[(t0 + i) * 32 + y * 4 + x // 2]
+                    cv[dy + ty * 8 + y][dx + tx * 8 + x] = b & 0xF
+                    cv[dy + ty * 8 + y][dx + tx * 8 + x + 1] = (b >> 4) & 0xF
+    pts = [(x, y) for y in range(H) for x in range(W) if cv[y][x] in (1, 15)]
+    gcx = (min(x for x, _ in pts) + max(x for x, _ in pts) + 1) // 2 if pts else W // 2
+    gcy = (min(y for _, y in pts) + max(y for _, y in pts) + 1) // 2 if pts else H // 2
+    text = "START!"
+    f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, 30)
+    bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
+    tx = gcx - (bb[2] - bb[0]) // 2 - bb[0]
+    ty = gcy - (bb[3] - bb[1]) // 2 - bb[1]
+    fimg = Image.new("L", (W, H), 255)
+    ImageDraw.Draw(fimg).text((tx, ty), text, fill=0, font=f)
+    himg = Image.new("L", (W, H), 255)
+    ImageDraw.Draw(himg).text((tx, ty), text, fill=0, font=f,
+                              stroke_width=3, stroke_fill=0)
+    rimg = Image.new("L", (W, H), 255)
+    ImageDraw.Draw(rimg).text((tx, ty), text, fill=0, font=f,
+                              stroke_width=5, stroke_fill=0)
+    # cream->orange->red vertical ramp over the glyph rows (the JP letters'
+    # look, palette: 15/14 creams, 11 peach, 8 salmon, 6 orange-red, 2 red)
+    frows = [y for y in range(H)
+             if any(fimg.getpixel((x, y)) < 128 for x in range(W))]
+    fy0, fy1 = (min(frows), max(frows)) if frows else (0, H - 1)
+    RAMP = [(0.40, 15), (0.55, 14), (0.70, 11), (0.82, 8), (0.92, 6), (1.01, 2)]
+    for y in range(H):
+        t = (y - fy0) / max(1, fy1 - fy0)
+        fv = next((v for stop, v in RAMP if t < stop), 2)
+        for x in range(W):
+            if fimg.getpixel((x, y)) < 128:
+                cv[y][x] = fv
+            elif himg.getpixel((x, y)) < 128:
+                cv[y][x] = 1            # thick dark outline
+            elif rimg.getpixel((x, y)) < 128:
+                cv[y][x] = 15           # outer cream rim (the JP halo)
+            else:
+                cv[y][x] = 0
+    for t0, tw, th, dx, dy in parts:
+        for i in range(tw * th):
+            tx, ty = i % tw, i // tw
+            for y in range(8):
+                for x in range(0, 8, 2):
+                    lo = cv[dy + ty * 8 + y][dx + tx * 8 + x] & 0xF
+                    hi = cv[dy + ty * 8 + y][dx + tx * 8 + x + 1] & 0xF
+                    tile_bytes[(t0 + i) * 32 + y * 4 + x // 2] = lo | (hi << 4)
+
+
 def patch_mg3_banners(rom, arm9, orig_rom):
     fname = "bmp/mg3.R00"
     cur = bytes(rom.getFileByName(fname))
@@ -716,55 +782,8 @@ def patch_mg3_banners(rom, arm9, orig_rom):
     print(f"  mg3 instruction banner: {text}")
 
     # ---- spec 5: START! banner ----
-    # Style transfer like the mg_rslt title cards: sample the JP letters'
-    # per-row gradient (pixels horizontally ENCLOSED by outline-1 within a
-    # stroke width — the comet tail's wide bands never qualify), wipe the
-    # whole canvas, redraw "START!" with that row profile + the original
-    # dark outline.  The comet-tail decoration is the accepted tradeoff.
-    parts = [(500, 8, 8, 0, 0), (564, 8, 8, 64, 0), (628, 4, 8, 128, 0)]
-    cv = decode(parts)
-    W, H = 160, 64
-    gcx, gcy = bbox_center(cv, {1, 15})
-    text = "START!"
-    f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, 30)
-    bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
-    tx = gcx - (bb[2] - bb[0]) // 2 - bb[0]
-    ty = gcy - (bb[3] - bb[1]) // 2 - bb[1]
-    fimg = Image.new("L", (W, H), 255)
-    ImageDraw.Draw(fimg).text((tx, ty), text, fill=0, font=f)
-    himg = Image.new("L", (W, H), 255)
-    ImageDraw.Draw(himg).text((tx, ty), text, fill=0, font=f,
-                              stroke_width=3, stroke_fill=0)
-    rimg = Image.new("L", (W, H), 255)
-    ImageDraw.Draw(rimg).text((tx, ty), text, fill=0, font=f,
-                              stroke_width=5, stroke_fill=0)
-    # cream->orange->red vertical ramp over the glyph rows (the JP letters'
-    # look, palette: 15/14 creams, 11 peach, 8 salmon, 6 orange-red, 2 red)
-    frows = [y for y in range(H)
-             if any(fimg.getpixel((x, y)) < 128 for x in range(W))]
-    fy0, fy1 = (min(frows), max(frows)) if frows else (0, H - 1)
-    RAMP = [(0.40, 15), (0.55, 14), (0.70, 11), (0.82, 8), (0.92, 6),
-            (1.01, 2)]
-
-    def ramp_v(y):
-        t = (y - fy0) / max(1, fy1 - fy0)
-        for stop, v in RAMP:
-            if t < stop:
-                return v
-        return 2
-
-    for y in range(H):
-        for x in range(W):
-            if fimg.getpixel((x, y)) < 128:
-                cv[y][x] = ramp_v(y)
-            elif himg.getpixel((x, y)) < 128:
-                cv[y][x] = 1            # thick dark outline
-            elif rimg.getpixel((x, y)) < 128:
-                cv[y][x] = 15           # outer cream rim (the JP halo)
-            else:
-                cv[y][x] = 0
-    encode(parts, cv)
-    print(f"  mg3 start banner: {text}")
+    draw_start_banner(tile_bytes, START_PARTS)
+    print("  mg3 start banner: START!")
 
     new_ancg = ancg_header + bytes(tile_bytes)
     compressed = compress_with_header(new_ancg)
@@ -791,10 +810,10 @@ MG1_CH1_TEXT = [
     ([(398, 8, 8, 0, 0), (462, 8, 8, 64, 0)],
      [("Memorizing", 16), ("starting soon", 44)]),
     ([(526, 8, 8, 0, 0), (590, 8, 8, 64, 0)],
-     [("Crowd calling", 16), ("starting soon", 44)]),
+     [("Sales pitch", 16), ("starting soon", 44)]),
     ([(654, 8, 4, 0, 0), (686, 8, 4, 64, 0)], [("Interviewing", 15)]),
     ([(718, 8, 4, 0, 0), (750, 8, 4, 64, 0)], [("Memorizing", 15)]),
-    ([(782, 8, 4, 0, 0), (814, 8, 4, 64, 0)], [("Pitch lecture", 15)]),
+    ([(782, 8, 4, 0, 0), (814, 8, 4, 64, 0)], [("Pitch lesson", 15)]),
 ]
 MG1_CH3_TEXT = [
     ([(0, 8, 8, 0, 0), (64, 8, 8, 64, 0)],
@@ -1382,36 +1401,36 @@ NOTECHR_BIOS = {
     # lines wrapped for the x140 kanji margin (max ~95px at 11pt; the
     # patcher refuses any line whose right edge passes x236)
     3: ("Nana", "(Nana Osaki)",
-        ["Vocalist of the", "punk band Blast.",
-         "Came to Tokyo to", "make it big. Debuts",
-         "just as her love", "with Ren of",
-         "Trapnest comes", "to light."]),
+        ["Vocalist of the punk", "band BLAST. Came",
+         "to Tokyo to make it", "big. Debuts after",
+         "her romance with", "Ren of TRAPNEST",
+         "comes out."]),
     4: ("Nobu", "(Nobuo Terashima)",
-        ["Blast's guitarist", "and songwriter.",
+        ["BLAST's guitarist", "and songwriter.",
          "Heir to an old inn,", "he came to Tokyo",
          "for music. Honest", "to a fault and", "pure-hearted."]),
     5: ("Yasu", "(Yasushi Takagi)",
-        ["Blast's drummer", "and leader. A",
-         "skinhead in", "shades, yet",
-         "sensible and", "deeply trusted", "by everyone."]),
+        ["BLAST's drummer", "and leader. Shaved",
+         "head and shades,", "yet sensible and",
+         "deeply trusted by", "everyone."]),
     6: ("Shin", "(Shinichi Okazaki)",
-        ["Blast's bassist, a", "boy wrapped in",
-         "mystery. He looks", "up to Ren of", "Trapnest. His",
-         "private life is", "another story."]),
+        ["BLAST's bassist, a", "boy wrapped in",
+         "mystery. He looks", "up to Ren of", "TRAPNEST. His",
+         "private life is", "troubled."]),
     7: ("Takumi", "(Takumi Ichinose)",
-        ["Trapnest's bassist", "and leader. Cool",
-         "on the surface, he", "believes only he",
-         "can make Reira's", "voice shine."]),
+        ["TRAPNEST's", "bassist and leader.",
+         "Cool on the", "surface, he",
+         "believes only he", "can make Reira's", "voice shine."]),
     8: ("Ren", "(Ren Honjo)",
-        ["Trapnest's", "guitarist and", "songwriter. Once",
-         "Blast's bassist, he", "was scouted away",
-         "to Tokyo. Nana's", "lover."]),
+        ["TRAPNEST's", "guitarist and", "songwriter. Once",
+         "BLAST's bassist,", "he was poached by",
+         "TRAPNEST and", "moved to Tokyo.", "Nana's lover."]),
     9: ("Reira", "(Reira Serizawa)",
-        ["Trapnest's vocalist", "and lyricist. A",
-         "beauty with an", "angelic voice, and",
-         "a childlike side", "she never outgrew."]),
+        ["TRAPNEST's", "vocalist and lyricist.",
+         "A beauty with an", "angelic voice, and a",
+         "childlike side she", "never outgrew."]),
     10: ("Naoki", "(Naoki Fujieda)",
-         ["Trapnest's", "drummer. Met",
+         ["TRAPNEST's", "drummer. Met",
           "Takumi back in", "junior high.",
           "Cheerful and", "endlessly chatty.",
           "Hates anything", "dull."]),
@@ -5836,7 +5855,7 @@ def patch_mg_rslt_buttons(rom, arm9, orig_rom):
 MG4_BANNER = {
     101: "Topic: Sandwich", 102: "Topic: Perm",
     103: "Photograph the Model Above to Complete the Shot",
-    104: "Cut the Colored Ticket Above to Let Customers In",
+    104: "Punch Tickets Matching the Colors Above",
     105: "Bring What's on the Order Above",
     106: "Topic: Breakfast", 107: "Topic: Seafood Pasta",
     108: "Topic: Haircut", 109: "Topic: Makeup",
@@ -7593,10 +7612,15 @@ def patch_meter_label(rom, arm9, orig_rom):
     entries = [read_chunk_entry(arm9, table, i) for i in range(110)]
     o, s = entries[ci]
     dec, _ = decode_lzss_blob(cur[o:o + s])
-    new = draw_label(dec)
+    new = bytearray(draw_label(dec))
     assert len(new) == len(dec)
-    new = rebuild_r00(rom, arm9, fname, table, entries, cur, {ci: compress_with_header(new)})
-    print(f"  meter label: {len(cur):,} -> {len(new):,} bytes")
+    # the same chunk holds the Cooking / Photo Shoot / Ticket Check スタート!
+    # sprite, identical to mg3's (part 3 review: it was never translated)
+    tiles = new[8:]
+    draw_start_banner(tiles, START_PARTS)
+    new[8:] = tiles
+    new = rebuild_r00(rom, arm9, fname, table, entries, cur, {ci: compress_with_header(bytes(new))})
+    print(f"  meter label + START!: {len(cur):,} -> {len(new):,} bytes")
 
 
 def patch_skill_ratings(rom, arm9, orig_rom):
@@ -7920,7 +7944,7 @@ def main() -> int:
         patch_makeup_headings(rom, arm9, orig_rom)
 
     if "meter_label" not in skip:
-        print("\nPatching mg4.R00 (completion meter label)...")
+        print("\nPatching mg4.R00 (completion meter label, START!)...")
         patch_meter_label(rom, arm9, orig_rom)
 
     if "skill_ratings" not in skip:

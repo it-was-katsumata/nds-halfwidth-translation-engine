@@ -16,6 +16,20 @@ other): found by both, Neon only, Astra only, mine. Reports: Neon
 Astra `~/Documents/Codex/2026-12-19/jus/outputs/03-*`. Evidence scripts: `tmp_lint_review/part3/`
 (`sheets.py` zooms pictures, `facts.py` quiz groups, `astra_q.py <va>...` prints script rows, `live*.py`).
 Rows marked "your choice" (A1 Sales Pitch pointers, A6 job stars, #16, #17, A33) wait for the user.
+
+**Done and committed (user approved 2026-12-20):**
+- Wording, 2026-12-20: 51 label rows in 6 TSVs (mg1, scenario_chr, loc_com, job, endsel_128/256), the
+  bios (BLAST/TRAPNEST, Yasu, Shin, Nana, Ren), mg4 ticket banner (`MG4_BANNER` + TSV), "Sales pitch" /
+  "Pitch lesson", Interview card "play a show", bonus-card words, two BLAST buttons. Script rows changed
+  with them (git-ignored; pre-edit copy `translated_script.pre_part3_20261220.tsv`): pickled garlic, raw
+  egg, Fashion Editor, Punk & Gothic Clerk, the duck description. Starter lines re-exported. Every changed
+  button checked on the sheets (`tmp_lint_review/part3/chg_*.png`, `changed_sheet.py`): all fit.
+  Kept on purpose: Blast / Trapnest on the ending labels (earlier user choice).
+- #1 START!: mg4 chunk 2 holds the same スタート! sprite as mg3 (tiles 500-659); `draw_start_banner()`
+  now draws both. mg3's picture is byte-identical to before. Not seen in game yet.
+
+**Still to do:** the damaged art (#2-#16, #18, #19), #4 決定 (endsel chunk 0 is OBJ sprites; the layout
+needs the game or its cell table first), code items #14, A35, A36, and "Questions 10 left" (A29).
 Neon judges colours from preview sheets: check colour claims on the live screen.
 
 **Preferences the user stated**

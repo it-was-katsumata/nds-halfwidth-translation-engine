@@ -73,7 +73,7 @@ index	japanese	english
 71	純愛ソング	Love song
 72	失恋ソング	Heartbreak song
 73	スキンヘッド	Shave it
-74	伸ばして隠す	Grow it out
+74	伸ばして隠す	Grow it to hide it
 75	マジックで塗る	Draw it on
 76	親展	Confidential
 77	緊急	Emergency
@@ -125,9 +125,9 @@ index	japanese	english
 123	待ちぶせ	Ambush
 124	パンク	Punk
 125	民謡	Folk
-126	壊れる	Break down
+126	壊れる	It'd break
 127	大丈夫	It's fine
-128	渡りたくなくなる	Don't wanna go
+128	渡りたくなくなる	Wouldn't cross it
 129	アキちゃん	Aki-chan
 130	ミヨちゃん	Miyo-chan
 131	なな	Nana
@@ -161,11 +161,11 @@ index	japanese	english
 159	写真に撮る	Take a photo
 160	一気食い	Eat it all at once
 161	食べずにとっておく	Save it for later
-162	好きだよ	I like you
+162	好きだよ	I like them
 163	気にしないよ	I don't mind
 164	情けない	How pathetic
-165	でも休まない	But I won't rest
-166	電話して休む	Call in and rest
+165	でも休まない	I'd still go in
+166	電話して休む	Call in sick
 167	無断欠勤	Skip without notice
 168	夢中にバイト	Work hard at my job
 169	ローン組む	Take out a loan
@@ -204,14 +204,14 @@ index	japanese	english
 202	台風	Typhoon
 203	興味ない	Not interested
 204	子供の遊び	Child's play
-205	面白い	That's funny
+205	面白い	They're fun
 206	それ何？	What's that?
 207	面白そう	Sounds fun
 208	難しそう	Sounds tough
 209	それ何？	What's that?
 210	大好き	Love it
 211	子供の遊び	Child's play
-212	火遊びは危ない	Playing with fire
+212	火遊びは危ない	Don't play with fire
 213	宣伝材料	Promo material
 214	洗剤	Detergent
 215	前菜	Appetizer
@@ -245,7 +245,7 @@ index	japanese	english
 243	可愛い	How cute
 244	不器用	So clumsy
 245	食べさせてあげる	I'll feed you
-246	ブラストの曲	Blast's songs
+246	ブラストの曲	BLAST's songs
 247	そうだね	Yeah, true
 248	そんなことないよ	That's not true
 249	頭悪いんじゃない？	Are you stupid?
@@ -261,23 +261,23 @@ index	japanese	english
 259	地球が暖かくなること	The Earth warming up
 260	分からない	I don't know
 261	部屋を暖めること	Heating a room
-262	恋人にメール	Text my lover
+262	恋人にメール	Email my lover
 263	インターネット	The internet
 264	まくら	Pillow
-265	ゴスロリ甘装	Gothic Lolita outfit
+265	ゴスロリ女装	Gothic Lolita drag
 266	サングラス	Sunglasses
 267	恐竜の着ぐるみ	Dinosaur costume
 268	最前列の席	Front row seat
 269	どの席でも	Any seat is fine
 270	楽屋	Backstage
 271	大きな花	Big flowers
-272	カチューシャ	Headband
+272	カチューシャ	Hairband
 273	はちまき	Headband (hachimaki)
 274	腹筋割れてる？	Got six-pack abs?
 275	着やせするタイプ？	Look thinner dressed?
 276	男？	A guy?
 277	ドレス	Dress
-278	パンクス	Punks
+278	パンクス	Punk gear
 279	和服	Kimono
 280	屋台ラーメン	Street ramen
 281	もつ煮込み	Stewed offal
@@ -322,7 +322,7 @@ index	japanese	english
 320	ロック	Rock
 321	バラード	Ballad
 322	アニソン	Anime songs
-323	作曲・編曲業	Composing
+323	作曲・編曲業	Compose & arrange
 324	ソロデビュー	Solo debut
 325	ヤクザ	Yakuza
 326	もちろん	Of course
@@ -339,14 +339,14 @@ index	japanese	english
 337	彼氏に電話	Call my boyfriend
 338	音楽を聴く	Listen to music
 339	忙しい人	A busy person
-340	自分に興味ない人	Uninterested person
+340	自分に興味ない人	Not into me
 341	機械が苦手な人	Bad with machines
 342	番号非通知	Caller ID blocked
 343	仕事時間は避ける	Avoid work hours
 344	深夜	Late night
 345	恐竜着ぐるみ	Dinosaur costume
 346	帽子とグラサン	Hat and shades
-347	鼻眼鏡	Nose glasses
+347	鼻眼鏡	Fake nose glasses
 348	父親	Father
 349	母親	Mother
 350	社会	Society
@@ -361,7 +361,7 @@ index	japanese	english
 359	合鴨料理	Duck cuisine
 360	大嫌い	I hate it
 361	忙しい	I'm busy
-362	気をひいてる	Leading them on
+362	気をひいてる	Playing hard to get
 363	しゃべらないほうがいい	Better not to talk
 364	ギャップが楽しい	The contrast is fun
 365	メイン司会がいい	Make him main MC
@@ -385,7 +385,7 @@ index	japanese	english
 383	暇つぶし	Killing time
 384	もちろん	Of course
 385	そのうち	Eventually
-386	いらない	Don't need it
+386	いらない	Don't want any
 387	孤独なヒーロー	Lone hero
 388	そうめん	Somen noodles
 389	場合による	Depends
@@ -395,7 +395,7 @@ index	japanese	english
 393	お菓子の家	Candy house
 394	絶頂感	Ecstasy
 395	空腹感	Hunger
-396	残尿感	Urgency
+396	残尿感	Still need to pee
 397	マンガの発売日	Manga release day
 398	ナナへの連絡	Contact Nana
 399	革ジャン選び	Picking a jacket
@@ -415,7 +415,7 @@ index	japanese	english
 413	アレンジでごまかす	Wing it
 414	そのまま続ける	Keep going as is
 415	やり直す	Start over
-416	乗れればいい	Just need a ride
+416	乗れればいい	Anything that runs
 417	高級なのがいい	Want something fancy
 418	免許持ってない	No license
 419	4代目	4th generation
@@ -442,7 +442,7 @@ index	japanese	english
 440	苦手	Not Good At It
 441	眠い	Sleepy
 442	得意	Good At It
-443	進学できるね	You Can Advance
+443	進学できるね	On to College!
 444	大満足だね	Very Satisfied
 445	バンド解散？	Band Breakup?
 446	気持ちよくハマってる	Really Into It
@@ -452,7 +452,7 @@ index	japanese	english
 450	むかつく？	Annoying?
 451	自宅に招待する？	Invite Home?
 452	起こしてほしい	Wake Me Up
-453	お土産がほしい	Want Souvenirs
+453	お土産がほしい	Bring Me Something
 454	スマキ	Roll in a mat
 455	手羽先	Chicken Wings
 456	天むす	Tenmusu
@@ -466,7 +466,7 @@ index	japanese	english
 464	ビーフドン	Beef Don
 465	ギュウドン	Gyudon
 466	モテたいから	To Be Popular
-467	音楽好きだから	I Love Music
+467	音楽好きだから	For the Music
 468	更生するため	To Reform
 469	物足りない	Not Enough
 470	充分	Plenty
@@ -476,23 +476,23 @@ index	japanese	english
 474	四畳半	Tiny Room
 475	一生ラブ♥	Love Forever
 476	俺についてこい	Follow Me
-477	言わせない	Won't Say It
+477	言わせない	Won't Let Him Say It
 478	トラネスの曲	TRAPNEST song
 479	懐メロ	Oldies
-480	ブラストの曲	Blast Music
+480	ブラストの曲	BLAST songs
 481	パンクロック	Punk Rock
 482	ドラム叩くとき	When Drumming
 483	寝てるとき	When Sleeping
 484	まったくない	Not At All
 485	お花	Flowers
 486	ぬいぐるみ	Stuffed Animal
-487	変装用鼻眼鏡	Disguise Glasses
+487	変装用鼻眼鏡	Fake Nose Glasses
 488	花文庫	Hanabunko
 489	蝶々結び	Bow Knot
 490	男結び	Square Knot
 491	ちびっこの靴下	Kid's Socks
 492	マフラー	Scarf
-493	毛糸のパンツ	Knit Pants
+493	毛糸のパンツ	Knit Undies
 494	ヨガマット	Yoga Mat
 495	フワフワボール	Fluffy Ball
 496	ジョギングシューズ	Jogging Shoes
@@ -560,13 +560,13 @@ index	japanese	english
 558	お見合からの恋	Arranged Meeting
 559	池のコイ	Pond Koi
 560	担任に惹かれて	Drawn to Teacher
-561	淳ちゃんがいるから	Jun-chan Is Here
+561	淳ちゃんがいるから	Jun-chan Was There
 562	超絵が得意だから	Great at Drawing
 563	ロン毛	Long Hair
 564	茶髪	Brown Hair
 565	ちょんまげ	Topknot
-566	サクラ咲く	Cherry Blossoms
-567	祝！合格	Congrats! You Pass
+566	サクラ咲く	Sakura Bloomed
+567	祝！合格	Congrats! You Passed
 568	トラトラトラ	Tora Tora Tora
 569	コーヒー	Coffee
 570	紅茶	Tea

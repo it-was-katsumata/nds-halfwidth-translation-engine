@@ -17,8 +17,8 @@ index	japanese	english
 15	着易いオーバーオール！	Comfy Overalls!
 16	かっこいいジャケット	Cool Jacket
 17	派手な短パン！	Flashy Shorts!
-18	襟つき横縞のシャツ！	Collared Striped Shirt!
-19	襟つき縦縞のシャツ！	Collared Pinstripe Shirt!
+18	襟つき横縞のシャツ！	Horizontal Stripes!
+19	襟つき縦縞のシャツ！	Vertical Stripes!
 20	動きやすいポロシャツ！	Comfy Polo Shirt!
 21	ただのTシャツ！	Plain T-Shirt!
 22	いい感じのパーカー！	Nice Hoodie!
@@ -97,7 +97,7 @@ index	japanese	english
 95	派手なアイシャドウ！	Flashy Eye Shadow!
 96	爽やか化粧水！	Refreshing Toner!
 97	フェイシャルペーパー！	Facial Paper!
-98	何度も洗顔！	Wash Your Face Again!
+98	何度も洗顔！	Wash Face Repeatedly!
 99	目の細かいエメリー！	Fine-Grit Emery Board!
 100	指でこすろ！	Scrub w/ Your Fingers!
 101	よく摘めるピンセット！	Good-Grip Tweezers!
@@ -116,7 +116,7 @@ index	japanese	english
 114	濡れティッシュ！	Wet Tissue!
 115	さらさら仕上げワックス！	Smooth Finish Wax!
 116	潤うシャンプー！	Moisturizing Shampoo!
-117	派手なヘアマニキュア！	Flashy Hair Manicure!
+117	派手なヘアマニキュア！	Flashy Hair Color!
 118	自然なベビーオイル！	Natural Baby Oil!
 119	すっきりベビー・トニック！	Refreshing Baby Tonic!
 120	やさしいベビーシャンプー！	Gentle Baby Shampoo!
@@ -140,7 +140,7 @@ index	japanese	english
 138	よく書けるリップペンシル！	Smooth Lip Pencil!
 139	清楚なリップス！	Elegant Lips!
 140	ビューラーでくっきり！	Curler for Definition!
-141	艶の出るクロス！	Glossy Cloth!
+141	艶の出るグロス！	Shiny Lip Gloss!
 142	スキントリートメント！	Skin Treatment!
 143	ボディ・マッサージ・クリーム！	Body Massage Cream!
 144	明るいブラウン！	Bright Brown!
@@ -189,7 +189,7 @@ index	japanese	english
 187	ほっぺを膨らます	Puff Out Cheeks
 188	ベロを出す	Stick Out Tongue
 189	そっぽを向く	Look Away
-190	目を吊り上げる	Glare Upward
+190	目を吊り上げる	Glare Fiercely
 191	首を縦に振る	Nod
 192	目を細める	Squint
 193	うなずく	Nod
@@ -360,7 +360,7 @@ index	japanese	english
 358	成長	Growth
 359	楽曲	Musical Piece
 360	売れ行き	Sales
-361	世界進出	World Expansion
+361	世界進出	Going Global
 362	全国ツアー	National Tour
 363	ミリオンヒット	Million Hit
 364	信念	Conviction
@@ -381,13 +381,13 @@ index	japanese	english
 379	ちょっと	A Little
 380	少し	A Bit
 381	じっくり	Carefully
-382	探していた物	Something I Wanted
+382	探していた物	Something You Wanted
 383	掘り出し物	Bargain Find
 384	いらない物	Unwanted Item
-385	良い品をより安く！	Good Items, Cheaper!
-386	安くて良い品を！	Cheap and Good Items!
-387	高くても良い品を！	Good Items, Any Price!
-388	タイムセールス中！	Time Sale in Progress!
+385	良い品をより安く！	Quality Goods for Less!
+386	安くて良い品を！	Cheap, Quality Goods!
+387	高くても良い品を！	Quality at Any Price!
+388	タイムセールス中！	Flash Sale!
 389	休憩中！	On Break!
 390	帰宅中！	Heading Home!
 391	早い者勝ちですよ！	First Come, First Served!
@@ -435,7 +435,7 @@ index	japanese	english
 433	後が無かったから	Had No Other Choice
 434	ご支援とご愛好	Support & Patronage
 435	ご指導とご鞭撻	Guidance & Encouragement
-436	ご冗談とご無体	Jokes & Unreasonable
+436	ご冗談とご無体	Jokes & Nonsense
 437	開店から閉店まで	Open to Close
 438	1時間だけ	Just 1 Hour
 439	閉店から閉店まで	Close to Close
