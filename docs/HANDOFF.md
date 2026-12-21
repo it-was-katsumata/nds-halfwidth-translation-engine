@@ -3,11 +3,11 @@
 Current branch: `image-cleanup`, from `main`. (`review-fixes` is merged and deleted.)
 
 ## Start here (2026-12-20)
-**State.** Branch `image-cleanup`, five commits ahead of `main`, **not pushed** (push
-only when the user says so). **The rest of the part 3 fixes are committed (user: "Do commit"), not yet looked at by the user**; earlier note:
-user's look (user: "finish addressing part 3 before you ask me for feedback again"). Both
-`roms/YNAJA4_00_patched.nds` and `_test.nds` are built from the working tree: 52 ROM checks and 4 hook tests
-pass. The full `translated_script.tsv` (6,021 rows) is git-ignored: back it up before editing.
+**State.** Branch `image-cleanup`, five commits ahead of `main` (`f88c44b` is the last), **not pushed**
+(push only when the user says so). All part 3 fixes are committed; the user asked for the commit before looking
+at the last ones, so ask what they think. A message for a quick review by Gemini and ChatGPT is at
+`~/Documents/NANA_review/part3_fixes_for_review.md`. Both `roms/YNAJA4_00_patched.nds` and
+`_test.nds` are built from `f88c44b`: 52 ROM checks and 4 hook tests pass. The full `translated_script.tsv` (6,021 rows) is git-ignored: back it up before editing.
 
 **Part 3.** The checked list of findings, now with a fix status per row, is
 `~/Documents/NANA_review/part3_comparison.md` (outside the repo; the reviewers must not see each
