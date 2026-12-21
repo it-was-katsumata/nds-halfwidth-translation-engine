@@ -160,9 +160,12 @@ class _Guides:
             self.src[k] = [[pal[v] for v in row] for row in cv]
         self.text = {k: _grow({(x, y) for y in range(13, 147) for x in range(14, 195)
                                if _rules_ink(self.src[k][y][x])}, 1) for k in RULES}
-        # the title letters are tall; the miss / Hit counters behind the band are not
+        # the title letters are tall; the miss / Hit counters behind the band are not.
+        # Every title lies within x 25-183; the band's own ends (x 16-19, 188-192)
+        # passed the test too, and their median from the other cards left scraps
+        # there (part 3 review), so the search stops short of them.
         self.gold = {k: _grow(_tall_shapes(
-            {(x, y) for y in range(21, 58) for x in range(16, 193)
+            {(x, y) for y in range(21, 58) for x in range(22, 186)
              if _title_ink(self.src[k][y][x])}, 14), 3) for k in TITLES}
         self.plaid = self._plaid(plaid)
         self.base = {"pill": self._pills(), "grid": self._grid(), "shelf": self._shelf()}

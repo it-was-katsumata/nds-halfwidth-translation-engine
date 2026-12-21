@@ -120,6 +120,7 @@ def draw_album_bubble(dec):
                 continue
             under = fill.get((x, y), img[y][x])
             want = [u + (255 - u) * a for u in under]
-            new[y][x] = min(range(len(pal)),
+            # colour 0 is transparent on these screens: never pick it
+            new[y][x] = min(range(1, len(pal)),
                             key=lambda i: sum((c - v) ** 2 for c, v in zip(pal[i], want)))
     return encode_blob(dec, new, ALBUM_MAX_TILES)

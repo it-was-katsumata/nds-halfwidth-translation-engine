@@ -39,3 +39,23 @@ Notes:
   centres by the height of a capital letter instead; every 96-tile pill now has its baseline at 20,
   the dots of "........." included (user: they must not float in the middle).
 - Verified in-game (map screen, System menu, Options screen, Album Back, Sound Back).
+- **Part 3 review fixes (2026-12-20): rebuild a background from its siblings, never wipe by colour
+  alone.** Most damage the reviewers found came from wipes that treat every pixel of a colour as
+  lettering, or from filling a hole with its nearest pixel. What worked instead:
+  - **Vote across sibling art.** Buttons and cards of one kind share their art bit for bit, and each
+    letters a different spot: the per-pixel majority (leaving out pixels at or next to lettering) is
+    the clean background. Used for the bonus cards (`bonus_cards.py`), the arrival banners
+    (`_mg_rslt_banner_background`), Save / Options / Quit Game (`_consensus_clean_st3_sysmenu`), the
+    character-confirm band and the name-entry rows (`patch_st2`).
+  - **What no sibling shows, fill smoothly on the art's own ramp** (harmonic fill, then a 2x2 ordered
+    dither): nearest-pixel fill pulls rim colours in as streaks.
+  - **Stop the wipe at the frame.** Fill a row only between its first and last body pixel (st2,
+    character confirm), or stop the box before the decoration (System x 141; the oval past it is
+    copied from the siblings). The old boxes ran into rims and ovals and flattened them.
+  - **Shading is part of the button.** The shift-screen ovals get their ring-to-centre steps back
+    (b-8-6 after a 2-px ring, 9-7-6 after a 3-px ring, centre 5), not a flat fill.
+  - **Never pick colour 0** when matching a colour in a picture: it is transparent on these screens
+    (`print_labels.py`, `word_cards.py`).
+  - **Find a sprite layout in its frame list.** The ending choice's 決定 button was found from the
+    chunk table's only reference (literal pool at 0x0205C4C0); its frame list sits just before the
+    table, at 0x020EBB50.

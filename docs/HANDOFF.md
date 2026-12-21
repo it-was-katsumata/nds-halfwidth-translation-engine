@@ -3,33 +3,34 @@
 Current branch: `image-cleanup`, from `main`. (`review-fixes` is merged and deleted.)
 
 ## Start here (2026-12-20)
-**State.** Branch `image-cleanup`, three commits ahead of `main`, **not pushed** (push only when the user says
-so). The label heights are committed (user approved the sheets in `all_screens/changed_buttons/`; the
-button-critic was not run on them, Astra's offline check of 1,581 buttons found them clean). Both
-`roms/YNAJA4_00_patched.nds` and `_test.nds` are built from that commit. The full `translated_script.tsv`
-(6,021 rows) is git-ignored: back it up before editing.
+**State.** Branch `image-cleanup`, five commits ahead of `main`, **not pushed** (push
+only when the user says so). **The rest of the part 3 fixes are committed (user: "Do commit"), not yet looked at by the user**; earlier note:
+user's look (user: "finish addressing part 3 before you ask me for feedback again"). Both
+`roms/YNAJA4_00_patched.nds` and `_test.nds` are built from the working tree: 52 ROM checks and 4 hook tests
+pass. The full `translated_script.tsv` (6,021 rows) is git-ignored: back it up before editing.
 
-**Now: part 3 fixes** (user: "start working on the part 3 fixes"). The checked list of findings is
+**Part 3.** The checked list of findings, now with a fix status per row, is
 `~/Documents/NANA_review/part3_comparison.md` (outside the repo; the reviewers must not see each
-other): found by both, Neon only, Astra only, mine. Reports: Neon
-`~/.gemini/antigravity/brain/ec2046aa-b2b6-4360-a020-086a4710bfb7/review_part3_findings.md`,
-Astra `~/Documents/Codex/2026-12-19/jus/outputs/03-*`. Evidence scripts: `tmp_lint_review/part3/`
-(`sheets.py` zooms pictures, `facts.py` quiz groups, `astra_q.py <va>...` prints script rows, `live*.py`).
-Rows marked "your choice" (A1 Sales Pitch pointers, A6 job stars, #16, #17, A33) wait for the user.
+other). Reports: Neon `~/.gemini/antigravity/brain/ec2046aa-b2b6-4360-a020-086a4710bfb7/review_part3_findings.md`,
+Astra `~/Documents/Codex/2026-12-19/jus/outputs/03-*`. Evidence and preview scripts:
+`tmp_lint_review/part3/` (`sheets.py`, `changed_sheet.py`, `sprite_dump.py <stem> <chunk> jp|en <tile:w>...`,
+`*_preview.py` render one patch from the original ROM, `astra_q.py <va>...` prints script rows).
 
-**Done and committed (user approved 2026-12-20):**
-- Wording, 2026-12-20: 51 label rows in 6 TSVs (mg1, scenario_chr, loc_com, job, endsel_128/256), the
-  bios (BLAST/TRAPNEST, Yasu, Shin, Nana, Ren), mg4 ticket banner (`MG4_BANNER` + TSV), "Sales pitch" /
-  "Pitch lesson", Interview card "play a show", bonus-card words, two BLAST buttons. Script rows changed
-  with them (git-ignored; pre-edit copy `translated_script.pre_part3_20261220.tsv`): pickled garlic, raw
-  egg, Fashion Editor, Punk & Gothic Clerk, the duck description. Starter lines re-exported. Every changed
-  button checked on the sheets (`tmp_lint_review/part3/chg_*.png`, `changed_sheet.py`): all fit.
-  Kept on purpose: Blast / Trapnest on the ending labels (earlier user choice).
-- #1 START!: mg4 chunk 2 holds the same スタート! sprite as mg3 (tiles 500-659); `draw_start_banner()`
-  now draws both. mg3's picture is byte-identical to before. Not seen in game yet.
-
-**Still to do:** the damaged art (#2-#16, #18, #19), #4 決定 (endsel chunk 0 is OBJ sprites; the layout
-needs the game or its cell table first), code items #14, A35, A36, and "Questions 10 left" (A29).
+- **Committed (`0ec14ef`, user approved):** the wording of 51 labels, the bios, the picture texts, START! in
+  Cooking / Photo Shoot / Ticket Check.
+- **Committed after 0ec14ef (user has not looked yet):** bonus cards (`src/bonus_cards.py`, user saw them: "looks great"), name-entry
+  buttons, System buttons, character-confirm buttons, shift ovals, loc_com Quit, arrival banners, Album
+  14 / 15 / 16-21 / 11, card headers 56-58, title-card band ends, map names inside the frame, the ending
+  choice's OK (frame list 0x020EBB50), "Left: 10", colour 0 never picked, label scans that fail loudly,
+  MG4_BANNER / MG_RSLT_BANNER read from their TSVs, mg1_48 "Question N", bonus cards' Japanese column,
+  "Hamburg Steak Set" (button + three script rows). Lessons in `docs/ui_button_style_notes.md`.
+  Not seen in game: all of these (the user waived it for the bonus cards). The button-critic was not run.
+- **Kept on purpose:** #5 Sevens rules page (rebuilding the hand under the old text smeared it), the
+  faint 完成度 behind the Cooking card's band (the game's own meter, barely darker than the band), Album 14's
+  top-right column (still soft: it was nearly all lettering).
+- **Waiting for the user's choice:** A1 Sales Pitch question lists (a bug of the Japanese game; fix = two
+  pointers), A6 the ☆ of six job names, #16 Album 12's tiny headline, #17 あ in the MESSAGE icon, A33 ナナ
+  under the logo, the matters of taste.
 Neon judges colours from preview sheets: check colour claims on the live screen.
 
 **Preferences the user stated**

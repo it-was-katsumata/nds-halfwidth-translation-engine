@@ -23,15 +23,36 @@ QUESTION_CHUNKS = {6 + n: n + 1 for n in range(10)}         # mg1.R00
 CARD_QUESTIONS = {56: 1, 57: 5, 58: 10}                     # sn_bg.R00
 
 # picture -> [(outline of the old lettering, [(text, centre x, y, angle, room, sizes)],
-#              letter colour, rim colour, rim width)]
+#              letter colour, rim colour, rim width[, which pixels are old lettering])]
+# The last, optional test limits the repainted area to the old lettering inside the
+# outline (and a pixel round it), so the picture under it is kept: the sign's dark
+# lower edge, Naoki's hair, the photo behind a headline (part 3 review: smears).
+
+
+def _lum(c):
+    return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
+
+
+def _dark(c):
+    return _lum(c) < 200
+
+
+def _bluish(c):
+    return c[2] > c[0] + 20
+
+
+def _ink_or_rim(c):
+    return _lum(c) < 70 or _lum(c) > 215
+
+
 SIGN = ([(162, 131), (205, 122), (207, 138), (165, 147)],
-        [("Entrance", 185, 134.5, 13, 42, (13, 12, 11))], (66, 66, 66), None, 0)
+        [("Entrance", 185, 134.5, 13, 42, (13, 12, 11))], (66, 66, 66), None, 0, _dark)
 PICTURES = {k: [SIGN] for k in range(16, 22)}
 PICTURES[11] = [
     ([(3, 107), (45, 107), (118, 98), (180, 98), (206, 111), (254, 111), (254, 133), (180, 138),
       (119, 138), (117, 125), (40, 132), (3, 132)],
-     [("\u201cI want to remember at", 88, 115, 4, 168, (19, 18, 17, 16)),
-      ("least the fans who wait.\u201d", 166, 126, 4, 168, (19, 18, 17, 16))],
+     [("\u201cI want to at least remember", 88, 115, 4, 168, (19, 18, 17, 16, 15)),
+      ("the fans at the stage door.\u201d", 166, 126, 4, 168, (19, 18, 17, 16, 15))],
      CREAM, (66, 74, 66), 1.6),
     ([(45, 19), (59, 19), (67, 85), (53, 85)],
      [("Huge with teens!", 56, 52, -84, 66, (13, 12, 11, 10))], INK, CREAM, 1.5)]
@@ -40,11 +61,11 @@ PICTURES[14] = [
      [("At their peak!", 68, 89, -68, 66, (14, 13, 12, 11))], INK, CREAM, 1.5),
     ([(222, 2), (251, 2), (251, 183), (221, 183)],
      [("It's all about hooking", 243, 92, -90, 178, (19, 18, 17, 16)),
-      ("the listener!", 229, 92, -90, 178, (19, 18, 17, 16))], INK, CREAM, 1.8)]
+      ("the listener!", 229, 92, -90, 178, (19, 18, 17, 16))], INK, CREAM, 1.8, _ink_or_rim)]
 PICTURES[15] = [
     ([(4, 10), (107, 10), (107, 16), (88, 16), (60, 17), (45, 24), (4, 24)],
      [("Hook them with the full album,", 64, 11.5, 0, 120, (11, 10, 9)),
-      ("or it ends here.", 24, 20.5, 0, 42, (10, 9, 8, 7))], (16, 49, 115), None, 0)]
+      ("or it ends here.", 24, 20.5, 0, 42, (10, 9, 8, 7))], (16, 49, 115), None, 0, _bluish)]
 
 # ボーカルのナナには、まばゆいほどの華と、人を酔わせる毒がある (script 0x02077328), in the words of the
 # Proofreading cards
@@ -53,7 +74,8 @@ PICTURES[10] = [
      [("A dazzling charm and an", 172, 130, 0, 122, (13, 12, 11)),
       ("alluring touch of poison.", 172, 141, 0, 122, (13, 12, 11))], (255, 255, 255), (66, 66, 74), 1.4)]
 CARD_MAX_TILES = 468                    # as for the other minigame pages (mg_guides.py)
-CARD_ITEMS = {k: [([(68, 61), (138, 61), (138, 76), (68, 76)],
+# the whole old 第N問 badge, top included (part 3 review: its top showed above the text)
+CARD_ITEMS = {k: [([(64, 57), (143, 57), (143, 78), (64, 78)],
                    [(f"Question {n}", 103, 68, 0, 66, (14, 13, 12))],
                    (148, 213, 246), (33, 99, 181), 1.5)] for k, n in CARD_QUESTIONS.items()}
 
@@ -93,11 +115,15 @@ def redraw(dec, items, max_tiles=PICTURE_MAX_TILES, strength=1.0):
     pal, w, h, cv = decode_blob(dec)
     img = [[pal[v] for v in row] for row in cv]
     new = [bytearray(r) for r in cv]
-    for outline, lines, colour, rim, rim_w in items:
+    for outline, lines, colour, rim, rim_w, *test in items:
         area = Image.new("L", (w, h), 0)
         ImageDraw.Draw(area).polygon(outline, fill=255)
         area = area.load()
         hole = {(x, y) for y in range(h) for x in range(w) if area[x, y]}
+        if test:
+            old = {(x, y) for x, y in hole if test[0](img[y][x])}
+            hole = {(x + dx, y + dy) for x, y in old for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+                    if (x + dx, y + dy) in hole}
         under = _fill_from_edges(img, hole, w, h)
         ink = _mask((w, h), lines, 0)
         edge = _mask((w, h), lines, rim_w) if rim else None
@@ -112,7 +138,8 @@ def redraw(dec, items, max_tiles=PICTURE_MAX_TILES, strength=1.0):
                     c = [a + (b - a) * e for a, b in zip(c, rim)]
                 c = [a + (b - a) * i for a, b in zip(c, colour)]
                 img[y][x] = tuple(c)
-                new[y][x] = min(range(len(pal)),
+                # colour 0 is transparent on these screens: never pick it
+                new[y][x] = min(range(1, len(pal)),
                                 key=lambda k: sum((a - b) ** 2 for a, b in zip(pal[k], c)))
     return encode_blob(dec, new, max_tiles)
 

@@ -1345,8 +1345,8 @@ ram_va	group	english
 0x020de730	layout	< Fried Rice....1000 yen >
 0x020de764	layout	< Pasta Set.....1000 yen >
 0x020de798	layout	< Grilled Meat Set..1000 yen >
-0x020de7bc	layout	Cash: [MONEY] yen␤< Hamburger Set..1500 yen >
-0x020de7cc	layout	< Hamburger Set..1500 yen >
+0x020de7bc	layout	Cash: [MONEY] yen␤< Hamburg Steak Set..1500 yen >
+0x020de7cc	layout	< Hamburg Steak Set..1500 yen >
 0x020de7f0	layout	Cash: [MONEY] yen␤< Beer...........500 yen >
 0x020de800	layout	< Beer...........500 yen >
 0x020de834	layout	< Katsu Bowl.....500 yen >
