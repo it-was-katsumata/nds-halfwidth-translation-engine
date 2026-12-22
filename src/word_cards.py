@@ -8,16 +8,14 @@ Album bubble: sn_bg.R00 chunk 30, 見たい絵を / えらんでね ("pick a pic
 """
 from __future__ import annotations
 
-import csv
 import struct
-from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
 from fonts import find_font
+from label_files import read_tsv
 from section_blob import decode_blob, encode_blob
 
-LABELS = Path(__file__).resolve().parents[1] / "translation_data" / "mg3_labels.tsv"
 FIRST_CHUNK = 5                         # label n is chunk 5 + 2n, its palette chunk 6 + 2n
 WORDS = [*range(51, 87), *range(105, 123)]
 ROOM, BASE = 59, 36                     # px for the letters, baseline (the original's)
@@ -31,8 +29,7 @@ ALBUM_MAX_TILES = 768                  # the largest full-screen picture in sn_b
 
 
 def load_words():
-    with open(LABELS, encoding="utf-8") as f:
-        rows = {int(r["index"]): r["english"] for r in csv.DictReader(f, delimiter="\t")}
+    rows = {int(r["index"]): r["english"] for r in read_tsv("mg3_labels.tsv")}
     words = {n: rows[n] for n in WORDS}
     if len(set(words.values())) != len(words):
         raise RuntimeError("mg3_labels.tsv: two word cards say the same thing")

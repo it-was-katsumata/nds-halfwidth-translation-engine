@@ -15,6 +15,7 @@ from collections import Counter
 from PIL import Image, ImageDraw, ImageFont
 
 from fonts import find_font
+from label_files import ordinal
 
 SCALE = 8
 
@@ -168,10 +169,6 @@ DATE_GAPS = (8, 6)                      # px of ink to ink: month to weekday, we
 SHEET_TILES, OBJ_FREE_END = 1562, 1970  # the sheet's own tiles; the names follow at 1970
 DAY_INK = (15, 14, 12, 7, 5, 3, 1)      # white halo .. pink letter
 DAY_HALO = (6, 8, 10, 11, 13, 15)       # orange outline .. white halo
-
-
-def ordinal(n):
-    return "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
 
 
 def _date_piece(w, h, parts):

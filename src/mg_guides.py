@@ -155,7 +155,8 @@ class _Guides:
         self.pal, self.idx, self.src = {}, {}, {}
         for k, d in decs.items():
             pal, w, h, cv = decode_blob(d)
-            assert (w, h) == (W, H), (k, w, h)
+            if (w, h) != (W, H):
+                raise RuntimeError(f"sn_bg.R00 {k} is {w}x{h}, expected {W}x{H}")
             self.pal[k], self.idx[k] = pal, cv
             self.src[k] = [[pal[v] for v in row] for row in cv]
         self.text = {k: _grow({(x, y) for y in range(13, 147) for x in range(14, 195)
@@ -466,8 +467,10 @@ class _Guides:
                        font=_font("arial.ttf", 10 if prompt else 11))
 
         # gold lettering: yellow-to-orange fill, brown outline, cream rim
-        f = next(f for f in (_font("arialbd.ttf", z) for z in range(21, 8, -1))
-                 if f.getlength(row["text"]) + 6 <= 162)
+        f = next((f for f in (_font("arialbd.ttf", z) for z in range(21, 8, -1))
+                  if f.getlength(row["text"]) + 6 <= 162), None)
+        if f is None:
+            raise RuntimeError(f"mg_guide_labels.tsv: title {row['text']!r} is too long")
         masks = []
         for stroke in (3, 2, 0):
             m = Image.new("L", (W, H))

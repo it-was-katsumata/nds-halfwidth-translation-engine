@@ -22,6 +22,7 @@ from collections import Counter
 from PIL import Image, ImageDraw, ImageFont
 
 from fonts import find_font
+from tile_canvas import Canvas
 
 W, H = 128, 64
 INK = (1, 3)                    # used by the lettering only
@@ -31,26 +32,18 @@ MAX_W = 112
 SIZES = (15, 14, 13, 12)
 
 
+CARD_PARTS = ((0, 8, 8, 0, 0), (64, 8, 8, 64, 0))      # two 64x64 sprites
+
+
 def to_canvas(tiles: bytes) -> list[list[int]]:
-    px = [[0] * W for _ in range(H)]
-    for s in range(2):
-        for t in range(64):
-            tx, ty, ti = s * 64 + t % 8 * 8, t // 8 * 8, s * 64 + t
-            for y in range(8):
-                for x in range(8):
-                    px[ty + y][tx + x] = tiles[ti * 32 + y * 4 + x // 2] >> 4 * (x & 1) & 15
-    return px
+    return Canvas(tiles, CARD_PARTS).px
 
 
 def to_tiles(px: list[list[int]]) -> bytes:
-    out = bytearray(128 * 32)
-    for s in range(2):
-        for t in range(64):
-            tx, ty, ti = s * 64 + t % 8 * 8, t // 8 * 8, s * 64 + t
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    out[ti * 32 + y * 4 + x // 2] = px[ty + y][tx + x] | px[ty + y][tx + x + 1] << 4
-    return bytes(out)
+    canvas = Canvas(bytearray(128 * 32), CARD_PARTS)
+    canvas.px = px
+    canvas.save()
+    return bytes(canvas.tiles)
 
 
 def _near_ink(px, r=3):

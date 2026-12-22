@@ -71,7 +71,8 @@ def _put(tiles, first, cv):
             t = first + x // part * (part // 4) + y // 8 * (part // 8) + x % part // 8
             o = 8 + t * 32 + y % 8 * 4 + x % 8 // 2
             tiles[o] = tiles[o] & (0x0F if x & 1 else 0xF0) | v << (4 if x & 1 else 0)
-    assert w % part == 0
+    if w % part:
+        raise ValueError(f"canvas width {w} is not a whole number of sprites")
 
 
 def draw_labels(dec):

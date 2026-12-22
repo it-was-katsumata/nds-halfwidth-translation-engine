@@ -1107,7 +1107,8 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
                 head, en_text = STATUS_TEMPLATES[ptr]
                 en_bytes_enc = head + enc(en_text, ptr)
                 # weekday 1+9 bytes, time 1+5, a page byte after each
-                assert len(en_bytes_enc) + 18 < 52, en_text
+                if len(en_bytes_enc) + 18 >= 52:
+                    raise RuntimeError(f"shift screen status {en_text!r} is too long")
                 en_addr = EN_TEXT_BANK_BASE + len(text_bank)
                 text_bank.extend(en_bytes_enc + b"\x00\x00")
                 ptr_patches.append((arm9_off, en_addr))

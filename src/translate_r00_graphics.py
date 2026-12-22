@@ -28,9 +28,11 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
 from lzss import decode_lzss_blob
 from lzss_compress import compress_with_header
 from fonts import find_font
+from label_files import ordinal, read_tsv
 from mg_guides import GUIDE_CHUNKS, SCENES, item_chunks, render_guides
 from rom_io import is_writable, write_rom_atomic
 from section_blob import decode_blob, encode_blob
+from tile_canvas import Canvas, get_tile, put_tile
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "translation_data"
@@ -39,9 +41,7 @@ DATA_DIR = ROOT / "translation_data"
 def _tsv_english(name, first_chunk, rows):
     """{chunk: English} for TSV rows *rows*, row r being chunk first_chunk + r - rows.start.
     For pictures drawn by their own code, so the TSV stays the one place for the text."""
-    import csv
-    with open(DATA_DIR / name, encoding="utf-8") as fh:
-        got = {int(r["index"]): r["english"] for r in csv.DictReader(fh, delimiter="\t")}
+    got = {int(r["index"]): r["english"] for r in read_tsv(name)}
     return {first_chunk + r - rows.start: got[r] for r in rows}
 
 BASE = 0x02000000
@@ -59,6 +59,11 @@ FONT_PATH = find_font("arial.ttf")
 def read_chunk_entry(arm9, table_addr, idx):
     off = table_addr - BASE + idx * 8
     return struct.unpack_from("<II", arm9, off)
+
+
+def same_size(new, old):
+    if len(new) != len(old):
+        raise RuntimeError(f"picture data changed from {len(old)} to {len(new)} bytes")
 
 
 def write_chunk_entry(arm9, table_addr, idx, offset, size):
@@ -134,12 +139,7 @@ def render_st1_label(text, tiles, start, w_tiles, h_tiles, font_size,
             ti = start + row * stride + col
             px_x, px_y = col * 8, row * 8
             tile = tiles[ti * 32 : (ti + 1) * 32]
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    bi = y * 4 + x // 2
-                    if bi < len(tile):
-                        pixels[px_y + y][px_x + x] = tile[bi] & 0xF
-                        pixels[px_y + y][px_x + x + 1] = (tile[bi] >> 4) & 0xF
+            get_tile(tile, 0, pixels, px_x, px_y)
 
     # Expand transparent border for narrow labels
     if expand:
@@ -185,18 +185,12 @@ def render_st1_label(text, tiles, start, w_tiles, h_tiles, font_size,
         for col in range(w_tiles):
             ti = start + row * stride + col
             px_x, px_y = col * 8, row * 8
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    bi = y * 4 + x // 2
-                    lo = pixels[px_y + y][px_x + x] & 0xF
-                    hi = pixels[px_y + y][px_x + x + 1] & 0xF
-                    tiles[ti * 32 + bi] = lo | (hi << 4)
+            put_tile(tiles, ti, pixels, px_x, px_y)
 
 
 def patch_st1(rom, arm9, orig_rom):
     orig_arm9 = orig_rom.arm9
     orig_st1 = orig_rom.getFileByName("bmp/st1.R00")
-    tbl_off = ST1_TABLE - BASE
 
     entries = [read_chunk_entry(orig_arm9, ST1_TABLE, i) for i in range(3)]
     c1_o, c1_s = entries[1]
@@ -289,12 +283,7 @@ def patch_st2(rom, arm9, orig_rom):
             col = (t % W_T) * 8
             row = (t // W_T) * 8
             tile = tile_bytes[ti * 32 : (ti + 1) * 32]
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    bi = y * 4 + x // 2
-                    if bi < len(tile):
-                        pixels[row + y][col + x] = tile[bi] & 0xF
-                        pixels[row + y][col + x + 1] = (tile[bi] >> 4) & 0xF
+            get_tile(tile, 0, pixels, col, row)
 
         # Wipe the kanji ROW BY ROW (part 3 review: wiping indices 1-5 and
         # 13-15 everywhere also took the white rim and the dark border).  In
@@ -343,12 +332,7 @@ def patch_st2(rom, arm9, orig_rom):
             ti = start + t
             col = (t % W_T) * 8
             row = (t // W_T) * 8
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    bi = y * 4 + x // 2
-                    lo = pixels[row + y][col + x] & 0xF
-                    hi = pixels[row + y][col + x + 1] & 0xF
-                    tile_bytes[ti * 32 + bi] = lo | (hi << 4)
+            put_tile(tile_bytes, ti, pixels, col, row)
 
         print(f"  st2 t{start}: {text}")
 
@@ -620,12 +604,7 @@ def patch_st2_prompts(rom, arm9, orig_rom):
         cv = [[0] * W for _ in range(H)]
         for si, t0 in enumerate(bases):
             for t in range(32):
-                for y in range(8):
-                    for x in range(0, 8, 2):
-                        b = tile_bytes[(t0 + t) * 32 + y * 4 + x // 2]
-                        cx0 = si * 64 + (t % 8) * 8 + x
-                        cv[(t // 8) * 8 + y][cx0] = b & 0xF
-                        cv[(t // 8) * 8 + y][cx0 + 1] = (b >> 4) & 0xF
+                get_tile(tile_bytes, t0 + t, cv, si * 64 + t % 8 * 8, t // 8 * 8)
         ink = [(x, y) for y in range(H) for x in range(W) if cv[y][x]]
         gcx = (min(x for x, _ in ink) + max(x for x, _ in ink) + 1) // 2 \
             if ink else W // 2
@@ -656,13 +635,7 @@ def patch_st2_prompts(rom, arm9, orig_rom):
                     cv[y][x] = 0
         for si, t0 in enumerate(bases):
             for t in range(32):
-                for y in range(8):
-                    for x in range(0, 8, 2):
-                        cx0 = si * 64 + (t % 8) * 8 + x
-                        lo = cv[(t // 8) * 8 + y][cx0] & 0xF
-                        hi = cv[(t // 8) * 8 + y][cx0 + 1] & 0xF
-                        tile_bytes[(t0 + t) * 32 + y * 4 + x // 2] = \
-                            lo | (hi << 4)
+                put_tile(tile_bytes, t0 + t, cv, si * 64 + t % 8 * 8, t // 8 * 8)
         print(f"  st2 prompt t{bases[0]}: {text}")
 
     new_ancg = ancg_header + bytes(tile_bytes)
@@ -699,11 +672,7 @@ def draw_start_banner(tile_bytes, parts):
     for t0, tw, th, dx, dy in parts:
         for i in range(tw * th):
             tx, ty = i % tw, i // tw
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    b = tile_bytes[(t0 + i) * 32 + y * 4 + x // 2]
-                    cv[dy + ty * 8 + y][dx + tx * 8 + x] = b & 0xF
-                    cv[dy + ty * 8 + y][dx + tx * 8 + x + 1] = (b >> 4) & 0xF
+            get_tile(tile_bytes, t0 + i, cv, dx + tx * 8, dy + ty * 8)
     pts = [(x, y) for y in range(H) for x in range(W) if cv[y][x] in (1, 15)]
     gcx = (min(x for x, _ in pts) + max(x for x, _ in pts) + 1) // 2 if pts else W // 2
     gcy = (min(y for _, y in pts) + max(y for _, y in pts) + 1) // 2 if pts else H // 2
@@ -741,11 +710,7 @@ def draw_start_banner(tile_bytes, parts):
     for t0, tw, th, dx, dy in parts:
         for i in range(tw * th):
             tx, ty = i % tw, i // tw
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    lo = cv[dy + ty * 8 + y][dx + tx * 8 + x] & 0xF
-                    hi = cv[dy + ty * 8 + y][dx + tx * 8 + x + 1] & 0xF
-                    tile_bytes[(t0 + i) * 32 + y * 4 + x // 2] = lo | (hi << 4)
+            put_tile(tile_bytes, t0 + i, cv, dx + tx * 8, dy + ty * 8)
 
 
 def patch_mg3_banners(rom, arm9, orig_rom):
@@ -764,23 +729,14 @@ def patch_mg3_banners(rom, arm9, orig_rom):
         for t0, tw, th, dx, dy in parts:
             for i in range(tw * th):
                 tx, ty = i % tw, i // tw
-                for y in range(8):
-                    for x in range(0, 8, 2):
-                        b = tile_bytes[(t0 + i) * 32 + y * 4 + x // 2]
-                        cv[dy + ty * 8 + y][dx + tx * 8 + x] = b & 0xF
-                        cv[dy + ty * 8 + y][dx + tx * 8 + x + 1] = (b >> 4) & 0xF
+                get_tile(tile_bytes, t0 + i, cv, dx + tx * 8, dy + ty * 8)
         return cv
 
     def encode(parts, cv):
         for t0, tw, th, dx, dy in parts:
             for i in range(tw * th):
                 tx, ty = i % tw, i // tw
-                for y in range(8):
-                    for x in range(0, 8, 2):
-                        lo = cv[dy + ty * 8 + y][dx + tx * 8 + x] & 0xF
-                        hi = cv[dy + ty * 8 + y][dx + tx * 8 + x + 1] & 0xF
-                        tile_bytes[(t0 + i) * 32 + y * 4 + x // 2] = \
-                            lo | (hi << 4)
+                put_tile(tile_bytes, t0 + i, cv, dx + tx * 8, dy + ty * 8)
 
     def bbox_center(cv, cls):
         pts = [(x, y) for y, row in enumerate(cv)
@@ -882,11 +838,7 @@ def patch_mg1_text(rom, arm9, orig_rom):
         for t0, tw, th, dx, dy in parts:
             for i in range(tw * th):
                 tx, ty = i % tw, i // tw
-                for y in range(8):
-                    for x in range(0, 8, 2):
-                        lo = cv[dy + ty * 8 + y][dx + tx * 8 + x] & 0xF
-                        hi = cv[dy + ty * 8 + y][dx + tx * 8 + x + 1] & 0xF
-                        tb[(t0 + i) * 32 + y * 4 + x // 2] = lo | (hi << 4)
+                put_tile(tb, t0 + i, cv, dx + tx * 8, dy + ty * 8)
 
     def render_lines(W, H, lines, size, fill, outline, halo, ow, hw):
         """Full-wipe canvas: per line draw fill/outline/halo, centered x."""
@@ -959,11 +911,7 @@ def patch_mg1_text(rom, arm9, orig_rom):
     for t0, tw, th, dx, dy in parts:
         for i in range(tw * th):
             tx, ty = i % tw, i // tw
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    b = tiles[3][(t0 + i) * 32 + y * 4 + x // 2]
-                    cvd[dy + ty * 8 + y][dx + tx * 8 + x] = b & 0xF
-                    cvd[dy + ty * 8 + y][dx + tx * 8 + x + 1] = (b >> 4) & 0xF
+            get_tile(tiles[3], t0 + i, cvd, dx + tx * 8, dy + ty * 8)
     pts = [(x, y) for y in range(H) for x in range(W) if cvd[y][x] in (1, 15)]
     gcx = (min(x for x, _ in pts) + max(x for x, _ in pts) + 1) // 2 \
         if pts else W // 2
@@ -1221,11 +1169,7 @@ def _clear_and_render_sysmenu_button(tile_bytes, sprite_starts, sprite_widths,
             ti = tile_index_at(ccol, crow)
             if ti is None or ti * 32 + 32 > len(tile_bytes):
                 continue
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    b = tile_bytes[ti * 32 + y * 4 + x // 2]
-                    pixels[crow * 8 + y][ccol * 8 + x] = b & 0xF
-                    pixels[crow * 8 + y][ccol * 8 + x + 1] = (b >> 4) & 0xF
+            get_tile(tile_bytes, ti, pixels, ccol * 8, crow * 8)
 
     # ── Clear text pixels inside text_x_range × text_y_range only ──
     # SURGICAL UPGRADE 2026-05-24: sample per-row modal from a NARROW
@@ -1289,11 +1233,7 @@ def _clear_and_render_sysmenu_button(tile_bytes, sprite_starts, sprite_widths,
             ti = tile_index_at(ccol, crow)
             if ti is None or ti * 32 + 32 > len(tile_bytes):
                 continue
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    lo = pixels[crow * 8 + y][ccol * 8 + x] & 0xF
-                    hi = pixels[crow * 8 + y][ccol * 8 + x + 1] & 0xF
-                    tile_bytes[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+            put_tile(tile_bytes, ti, pixels, ccol * 8, crow * 8)
 
 
 # ── Shared 戻る Back button across multiple R00 chunks ─────────────
@@ -1309,11 +1249,8 @@ def _clear_and_render_sysmenu_button(tile_bytes, sprite_starts, sprite_widths,
 #   chunk_tile_of_distinctive_match = (match_offset - 8) / 32
 #   sprite6_start = chunk_tile - 9   (distinctive tile is at sprite6 row1 col1)
 SHARED_BACK_CHUNKS = [
-    # loc_com.R00[1] is the confirmed source loaded into sub OBJ VRAM for
-    # location-common sub-screens (Side Job verified 2026-05-23).
-    # The other 7 chunks contain duplicate copies of the same Back graphic
-    # for scenes that load them — they should all be patched too once we
-    # confirm the loc_com fix actually works in-game.
+    # loc_com.R00[1] is what the location screens load; the others hold copies
+    # of the same button for the screens that load those files.
     ("bmp/loc_com.R00",   0x020DE024, 111, 1, [192, 224, 240]),
     ("bmp/job.R00",       0x02081E40, 123, 2, [96,  128, 144]),
     ("bmp/st1.R00",       0x020E8CA0, 3,   1, [308, 340, 356]),
@@ -1397,11 +1334,7 @@ def _draw_page_label(tile_bytes, first):
         for i in range(tw_t * th_t):
             ti = t0 + i
             tcx, tcy = i % tw_t, i // tw_t
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    lo = cv[dy + tcy * 8 + y][dx + tcx * 8 + x] & 0xF
-                    hi = cv[dy + tcy * 8 + y][dx + tcx * 8 + x + 1] & 0xF
-                    tile_bytes[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+            put_tile(tile_bytes, ti, cv, dx + tcx * 8, dy + tcy * 8)
 
 
 def patch_notechr_page(rom, arm9, orig_rom):
@@ -1699,7 +1632,6 @@ MG4_TABLE = 0x020EB244
 
 def patch_mg_guides(rom, arm9, orig_rom):
     """Draw mg_guide_labels.tsv onto the 20 rules pages and 20 title cards."""
-    import csv
     fname = "bmp/sn_bg.R00"
     cur = bytes(rom.getFileByName(fname))
     orig = orig_rom.getFileByName(fname)
@@ -1716,9 +1648,7 @@ def patch_mg_guides(rom, arm9, orig_rom):
         table = {"mg3": MG3_TABLE, "mg4": MG4_TABLE}[name]
         spans = [read_chunk_entry(orig_rom.arm9, table, ci + i) for i in (0, 1)]
         items[name, ci] = tuple(decode_lzss_blob(bytes(data[o:o + n]))[0] for o, n in spans)
-    with open(DATA_DIR / "mg_guide_labels.tsv", encoding="utf-8") as fh:
-        rows = {int(r["chunk"]): r
-                for r in csv.DictReader(fh, delimiter="\t", quoting=csv.QUOTE_NONE)}
+    rows = {int(r["chunk"]): r for r in read_tsv("mg_guide_labels.tsv")}
     pages = {ci: decs.pop(ci) for ci in GUIDE_CHUNKS}
     blobs = render_guides(pages, plaid, decs, items, rows)
     new = rebuild_r00(rom, arm9, fname, SNBG_TABLE, entries, cur,
@@ -1933,12 +1863,8 @@ SCENE_A_BUTTONS = [
 ]
 
 # Schedule tall vertical "oval" buttons (4w×8h = 32×64 px each, single
-# sprite) on the Change Shift screen.  PITFALL: a LIVE main-OAM trace
-# (x=228, y=11/71/131, boundary 1 -> real tile = OAM_tile*2) shows the
-# DISPLAYED ovals are at chunk-4 tiles 252/284/316, NOT the 260/292/324
-# an earlier signature search assumed.  Rendering into 260/292/324 left
-# the visible ovals' kanji intact AND bled EN text into them (the
-# "butchered" look).  The oval is a blue ramp (sub-OBJ pal 5): idx 12 is
+# sprite) on the Change Shift screen, chunk-4 tiles 252/284/316 (seen in the
+# running game: OAM tile * 2).  The oval is a blue ramp (sub-OBJ pal 5): idx 12 is
 # the light-lavender outer RING (keep), idx 1 navy is the darkest, idx 15
 # white.  We keep the ring, flat-fill the interior with idx 1 (navy, the
 # oval's own dark centre) to erase the vertical kanji, and render plain
@@ -2003,7 +1929,7 @@ def patch_shared_ok_button(rom, arm9, orig_rom):
 def patch_schedule_tall_buttons(rom, arm9, orig_rom):
     """Patch the 3 tall vertical buttons (Back/Quit/OK) on the schedule screen.
 
-    These live in job.R00[2] tiles 260/292/324, each 4w×8h (32×64 px).
+    These live in job.R00[2] tiles 252/284/316, each 4w×8h (32×64 px).
     Original JP text is vertical (stacked chars); we render horizontal EN
     centered in the button area.
     """
@@ -2028,11 +1954,7 @@ def patch_schedule_tall_buttons(rom, arm9, orig_rom):
             ti = tile_start + T
             tc, tr = T % W_T, T // W_T
             cx, cy = tc * 8, tr * 8
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    b = tile_bytes[ti * 32 + y * 4 + x // 2]
-                    canvas[cy + y][cx + x] = b & 0xF
-                    canvas[cy + y][cx + x + 1] = (b >> 4) & 0xF
+            get_tile(tile_bytes, ti, canvas, cx, cy)
 
         # Rebuild the interior with the oval's own shading (part 3 review:
         # it used to be flat navy).  Per row, inside the lavender ring the
@@ -2105,11 +2027,7 @@ def patch_schedule_tall_buttons(rom, arm9, orig_rom):
             ti = tile_start + T
             tc, tr = T % W_T, T // W_T
             cx, cy = tc * 8, tr * 8
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    lo = canvas[cy + y][cx + x] & 0xF
-                    hi = canvas[cy + y][cx + x + 1] & 0xF
-                    tile_bytes[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+            put_tile(tile_bytes, ti, canvas, cx, cy)
 
     new_ancg = ancg_header + bytes(tile_bytes)
     compressed = compress_with_header(new_ancg)
@@ -2144,103 +2062,7 @@ def patch_scene_a_buttons(rom, arm9, orig_rom):
               f"{len(cur_data):,} -> {len(new_data):,} bytes")
 
 
-# ── Map screen L "システム" overlay (map.R00 chunk 29) ──────────────
-# This is the highlight/text-overlay layer of the map-screen L button
-# label. Underlying button frame lives in map.R00[3]; chunk 29 holds
-# ONLY the JP-glyph stencil (palette 3 in-game).  Discovered via
-# BizHawk MCP live-VRAM analysis 2026-05-23 on save state slot 6.
-#
-# Layout: chunk 29 = 64 tiles = two 8x4 sprites side-by-side, 128x32 px.
-# Sprite at chunk tile 0 and chunk tile 32, each 8x4 row-major.
-# JP text "システム" occupies tight bbox (24, 103) × (11, 30) measured
-# directly from the chunk's tile data.
-
 MAP_TABLE = 0x02066580
-MAP_L_OVERLAY_CHUNK = 29
-
-
-def patch_map_L_overlay(rom, arm9, orig_rom):
-    """Patch L "システム" → "System" overlay in map.R00[29].
-
-    Different from patch_shared_back_button: chunk 29 is an OVERLAY
-    layer (palette 3) where the non-text pixels are transparent (index
-    0), NOT a button gradient.  So the clear is a simple zero-fill of
-    the JP text bbox; the new English text is drawn as palette-3
-    strokes (fill index 14, outline index 3).
-    """
-    cur_data = bytes(rom.getFileByName("bmp/map.R00"))
-    entries = [read_chunk_entry(arm9, MAP_TABLE, i) for i in range(48)]
-    c_o, c_s = entries[MAP_L_OVERLAY_CHUNK]
-    ancg, _ = decode_lzss_blob(cur_data[c_o:c_o + c_s])
-    tile_bytes = bytearray(ancg[8:])
-    ancg_header = ancg[:8]
-
-    # Build 128x32 canvas: two 8x4 sprites side-by-side, row-major.
-    W_PX, H_PX = 128, 32
-    pixels = [[0] * W_PX for _ in range(H_PX)]
-    sprite_starts = [0, 32]  # chunk-tile starts for the 2 sprites
-    for sprite_idx, start_tile in enumerate(sprite_starts):
-        for row in range(4):
-            for col in range(8):
-                ti = start_tile + row * 8 + col
-                for y in range(8):
-                    for x in range(0, 8, 2):
-                        b = tile_bytes[ti * 32 + y * 4 + x // 2]
-                        cx = sprite_idx * 64 + col * 8 + x
-                        cy = row * 8 + y
-                        pixels[cy][cx] = b & 0xF
-                        pixels[cy][cx + 1] = (b >> 4) & 0xF
-
-    # SURGICAL clear: only the measured JP text bbox.
-    TX_START, TX_END = 24, 103
-    TY_START, TY_END = 11, 30
-    for y in range(TY_START, TY_END):
-        for x in range(TX_START, TX_END):
-            pixels[y][x] = 0
-
-    # Render "System" centered in the clear rect.
-    text = "System"
-    fsize = 12
-    f = ImageFont.truetype(FONT_PATH, fsize)
-    bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
-    tw, th = bb[2] - bb[0], bb[3] - bb[1]
-    region_w = TX_END - TX_START
-    region_h = TY_END - TY_START
-    tx = TX_START + (region_w - tw) // 2
-    ty = TY_START + (region_h - th) // 2 - bb[1]
-
-    fill_img = Image.new("L", (W_PX, H_PX), 255)
-    ImageDraw.Draw(fill_img).text((tx, ty), text, fill=0, font=f)
-    out_img = Image.new("L", (W_PX, H_PX), 255)
-    ImageDraw.Draw(out_img).text((tx, ty), text, fill=0, font=f,
-                                 stroke_width=1, stroke_fill=0)
-
-    for y in range(TY_START, TY_END):
-        for x in range(TX_START, TX_END):
-            if fill_img.getpixel((x, y)) < 128:
-                pixels[y][x] = 14  # white fill
-            elif out_img.getpixel((x, y)) < 128:
-                pixels[y][x] = 3   # dark outline
-
-    # Write canvas back to tile bytes.
-    for sprite_idx, start_tile in enumerate(sprite_starts):
-        for row in range(4):
-            for col in range(8):
-                ti = start_tile + row * 8 + col
-                for y in range(8):
-                    for x in range(0, 8, 2):
-                        cx = sprite_idx * 64 + col * 8 + x
-                        cy = row * 8 + y
-                        lo = pixels[cy][cx] & 0xF
-                        hi = pixels[cy][cx + 1] & 0xF
-                        tile_bytes[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
-
-    new_ancg = ancg_header + bytes(tile_bytes)
-    compressed = compress_with_header(new_ancg)
-
-    new_data = rebuild_r00(rom, arm9, "bmp/map.R00", MAP_TABLE, entries,
-                           cur_data, {MAP_L_OVERLAY_CHUNK: compressed})
-    print(f"  map L overlay: {text}  ({len(cur_data):,} -> {len(new_data):,} bytes)")
 
 
 # ── Map screen UI buttons in map.R00[5] ────────────────────────────────
@@ -2349,11 +2171,7 @@ def patch_map_ui_buttons(rom, arm9, orig_rom):
                 ti = cur_tile + T
                 tc, tr = T % w_t, T // w_t
                 cx, cy = cur_x + tc * 8, tr * 8
-                for y in range(8):
-                    for x in range(0, 8, 2):
-                        b = tile_bytes[ti * 32 + y * 4 + x // 2]
-                        canvas[cy + y][cx + x] = b & 0xF
-                        canvas[cy + y][cx + x + 1] = (b >> 4) & 0xF
+                get_tile(tile_bytes, ti, canvas, cx, cy)
             cur_tile += n_tiles
             cur_x += w_t * 8
 
@@ -2530,11 +2348,7 @@ def patch_map_ui_buttons(rom, arm9, orig_rom):
                 ti = cur_tile + T
                 tc, tr = T % w_t, T // w_t
                 cx, cy = cur_x + tc * 8, tr * 8
-                for y in range(8):
-                    for x in range(0, 8, 2):
-                        lo = canvas[cy + y][cx + x] & 0xF
-                        hi = canvas[cy + y][cx + x + 1] & 0xF
-                        tile_bytes[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+                put_tile(tile_bytes, ti, canvas, cx, cy)
             cur_tile += n_tiles
             cur_x += w_t * 8
 
@@ -2672,7 +2486,6 @@ YESNO_DIALOG_CHUNKS = {
         ],
     },
 }
-YESNO_DIALOG_CHUNK = 59  # kept for backward compat
 YESNO_BG_PALETTE_IDX = 14   # mint interior fill of the dialog box
 YESNO_TEXT_PALETTE_IDX = 1  # dark-brown glyph color — the game's own text
                             # ink in this palette (idx 0 is OBJ-transparent
@@ -2716,11 +2529,7 @@ def patch_yesno_dialog(rom, arm9, orig_rom):
                     ti = ts + T
                     tc, tr = T % w_t, T // w_t
                     cx, cy = k * w_t * 8 + tc * 8, tr * 8
-                    for y in range(8):
-                        for x in range(0, 8, 2):
-                            b = tb[ti * 32 + y * 4 + x // 2]
-                            canvas[cy + y][cx + x] = b & 0xF
-                            canvas[cy + y][cx + x + 1] = (b >> 4) & 0xF
+                    get_tile(tb, ti, canvas, cx, cy)
             return canvas, cw, ch
 
         def _write(canvas, sprite_starts, w_t, h_t, tb=tile_bytes):
@@ -2730,11 +2539,7 @@ def patch_yesno_dialog(rom, arm9, orig_rom):
                     ti = ts + T
                     tc, tr = T % w_t, T // w_t
                     cx, cy = k * w_t * 8 + tc * 8, tr * 8
-                    for y in range(8):
-                        for x in range(0, 8, 2):
-                            lo = canvas[cy + y][cx + x] & 0xF
-                            hi = canvas[cy + y][cx + x + 1] & 0xF
-                            tb[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+                    put_tile(tb, ti, canvas, cx, cy)
 
         def _interior_edges(y, lower):
             # Structural interior span [left, right] for a row, measured from
@@ -2896,11 +2701,7 @@ def patch_char_confirm_buttons(rom, arm9, orig_rom):
                 ti = ts + T
                 tc, tr = T % w_t, T // w_t
                 cx, cy = k * w_t * 8 + tc * 8, tr * 8
-                for y in range(8):
-                    for x in range(0, 8, 2):
-                        b = tile_bytes[ti * 32 + y * 4 + x // 2]
-                        canvas[cy + y][cx + x] = b & 0xF
-                        canvas[cy + y][cx + x + 1] = (b >> 4) & 0xF
+                get_tile(tile_bytes, ti, canvas, cx, cy)
         return canvas, cw, ch
 
     def write_canvas(canvas, sprite_starts, w_t, h_t):
@@ -2910,29 +2711,7 @@ def patch_char_confirm_buttons(rom, arm9, orig_rom):
                 ti = ts + T
                 tc, tr = T % w_t, T // w_t
                 cx, cy = k * w_t * 8 + tc * 8, tr * 8
-                for y in range(8):
-                    for x in range(0, 8, 2):
-                        lo = canvas[cy + y][cx + x] & 0xF
-                        hi = canvas[cy + y][cx + x + 1] & 0xF
-                        tile_bytes[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
-
-    def render_into(canvas, text, x0, x1, y0, y1, fsize,
-                    fill=YESNO_TEXT_PALETTE_IDX, bg=YESNO_BG_PALETTE_IDX):
-        for y in range(y0, y1):
-            for x in range(x0, x1):
-                canvas[y][x] = bg
-        f = ImageFont.truetype(FONT_PATH, fsize)
-        bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
-        tw, th = bb[2] - bb[0], bb[3] - bb[1]
-        tx = x0 + ((x1 - x0) - tw) // 2
-        ty = y0 + ((y1 - y0) - th) // 2 - bb[1]
-        cw, ch = len(canvas[0]), len(canvas)
-        img = Image.new("L", (cw, ch), 255)
-        ImageDraw.Draw(img).text((tx, ty), text, fill=0, font=f)
-        for y in range(y0, y1):
-            for x in range(x0, x1):
-                if img.getpixel((x, y)) < 128:
-                    canvas[y][x] = fill
+                put_tile(tile_bytes, ti, canvas, cx, cy)
 
     # Each button is an orange rounded pill with a WHITE text band in the
     # middle (idx 15).  The original JP text sat on that band framed by a
@@ -3026,7 +2805,6 @@ def patch_char_confirm_buttons(rom, arm9, orig_rom):
 OPTION_TABLE = 0x02079c18
 OPTION_BUTTON_CHUNK = 1
 OPTION_R00_N_ENTRIES = 3
-OPTION_BUTTON_TEXT_IDX = 1   # dark text glyph color
 OPTION_BUTTONS = [
     # (en_text, chunk_tile_start, sprite_specs, text_x_range, text_y_range)
     # Cancel has the [B] icon on the LEFT, so text_x_range starts past it.
@@ -3070,11 +2848,7 @@ def patch_option_buttons(rom, arm9, orig_rom):
                 ti = cur_tile + T
                 tc, tr = T % w_t, T // w_t
                 cx, cy = cur_x + tc * 8, tr * 8
-                for y in range(8):
-                    for x in range(0, 8, 2):
-                        b = tile_bytes[ti * 32 + y * 4 + x // 2]
-                        canvas[cy + y][cx + x] = b & 0xF
-                        canvas[cy + y][cx + x + 1] = (b >> 4) & 0xF
+                get_tile(tile_bytes, ti, canvas, cx, cy)
             cur_tile += n_tiles
             cur_x += w_t * 8
 
@@ -3128,11 +2902,7 @@ def patch_option_buttons(rom, arm9, orig_rom):
                 ti = cur_tile + T
                 tc, tr = T % w_t, T // w_t
                 cx, cy = cur_x + tc * 8, tr * 8
-                for y in range(8):
-                    for x in range(0, 8, 2):
-                        lo = canvas[cy + y][cx + x] & 0xF
-                        hi = canvas[cy + y][cx + x + 1] & 0xF
-                        tile_bytes[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+                put_tile(tile_bytes, ti, canvas, cx, cy)
             cur_tile += n_tiles
             cur_x += w_t * 8
 
@@ -3157,13 +2927,7 @@ def _sysmenu_read_button(tile_bytes, sprite_starts, sprite_widths=(8, 8, 8)):
                 if ti * 32 + 32 > len(tile_bytes):
                     continue
                 tile = tile_bytes[ti * 32 : (ti + 1) * 32]
-                for y in range(8):
-                    for x in range(0, 8, 2):
-                        bi = y * 4 + x // 2
-                        pixels[tile_row * 8 + y][x_offset + tile_col * 8 + x] = (
-                            tile[bi] & 0xF)
-                        pixels[tile_row * 8 + y][x_offset + tile_col * 8 + x + 1] = (
-                            (tile[bi] >> 4) & 0xF)
+                get_tile(tile, 0, pixels, x_offset + tile_col * 8, tile_row * 8)
     return pixels
 
 
@@ -3179,12 +2943,7 @@ def _sysmenu_write_button(tile_bytes, sprite_starts, pixels,
                 ti = start + tile_row * sw + tile_col
                 if ti * 32 + 32 > len(tile_bytes):
                     continue
-                for y in range(8):
-                    for x in range(0, 8, 2):
-                        bi = y * 4 + x // 2
-                        lo = pixels[tile_row * 8 + y][x_offset + tile_col * 8 + x] & 0xF
-                        hi = pixels[tile_row * 8 + y][x_offset + tile_col * 8 + x + 1] & 0xF
-                        tile_bytes[ti * 32 + bi] = lo | (hi << 4)
+                put_tile(tile_bytes, ti, pixels, x_offset + tile_col * 8, tile_row * 8)
 
 
 # Save / Options / Quit Game: where each button's lettering may be wiped.  The
@@ -3413,11 +3172,7 @@ def _render_calendar_button(tile_bytes, sprite_starts, text, font_size,
     for cr in range(ht):
         for cc in range(total_w):
             ti = tindex(cc, cr)
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    b = tile_bytes[ti * 32 + y * 4 + x // 2]
-                    pix[cr * 8 + y][cc * 8 + x] = b & 0xF
-                    pix[cr * 8 + y][cc * 8 + x + 1] = (b >> 4) & 0xF
+            get_tile(tile_bytes, ti, pix, cc * 8, cr * 8)
 
     # Wipe the text zone to each row's stripe colour (kept the icon outside it).
     for y in range(ty0, ty1):
@@ -3454,11 +3209,7 @@ def _render_calendar_button(tile_bytes, sprite_starts, text, font_size,
     for cr in range(ht):
         for cc in range(total_w):
             ti = tindex(cc, cr)
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    lo = pix[cr * 8 + y][cc * 8 + x] & 0xF
-                    hi = pix[cr * 8 + y][cc * 8 + x + 1] & 0xF
-                    tile_bytes[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+            put_tile(tile_bytes, ti, pix, cc * 8, cr * 8)
 
 
 def patch_schedule(rom, arm9, orig_rom):
@@ -3491,8 +3242,7 @@ def patch_market(rom, arm9, orig_rom):
     _render_calendar_button: per-row sample fill reconstructs the stripes, then
     white(14) + blue(3) outline English — same look as the shared/sysmenu Back.
 
-    (Phase 4B: market ch2 所持金 -> "Money" stays DEFERRED to in-game OAM mapping:
-    the t280 10x2 block also holds the coin symbol; needs sub-targeting.)
+    The money label is not here: patch_money_box draws it.
     """
     orig_arm9 = orig_rom.arm9
     orig_data = orig_rom.getFileByName("bmp/market.R00")
@@ -3619,11 +3369,7 @@ def _mg0_decode_8x8(tile_bytes):
     P = [[0] * 64 for _ in range(64)]
     for t in range(64):
         c, r = t % 8, t // 8
-        for y in range(8):
-            for x in range(0, 8, 2):
-                b = tile_bytes[t * 32 + y * 4 + x // 2]
-                P[r * 8 + y][c * 8 + x] = b & 0xF
-                P[r * 8 + y][c * 8 + x + 1] = (b >> 4) & 0xF
+        get_tile(tile_bytes, t, P, c * 8, r * 8)
     return P
 
 
@@ -3631,11 +3377,7 @@ def _mg0_encode_8x8(P):
     tb = bytearray(64 * 32)
     for t in range(64):
         c, r = t % 8, t // 8
-        for y in range(8):
-            for x in range(0, 8, 2):
-                lo = P[r * 8 + y][c * 8 + x] & 0xF
-                hi = P[r * 8 + y][c * 8 + x + 1] & 0xF
-                tb[t * 32 + y * 4 + x // 2] = lo | (hi << 4)
+        put_tile(tb, t, P, c * 8, r * 8)
     return bytes(tb)
 
 
@@ -3748,118 +3490,6 @@ ALBUM_TABLE = 0x020799f8
 # total = 104×32 px). 52 source tiles arranged row-major within each
 # sprite — NOT contiguous across the combined canvas.
 
-def _back_sprite_src_tile(disp_row, disp_col):
-    """Combined-grid (row 0-3, col 0-12) → source-tile index 0-51."""
-    if disp_col < 8:
-        return disp_row * 8 + disp_col
-    elif disp_col < 12:
-        return 32 + disp_row * 4 + (disp_col - 8)
-    else:
-        return 48 + disp_row
-
-
-def _back_sprite_extract(tile_bytes, start_tile):
-    """Build the 104×32 px pixel canvas from 52 source tiles starting
-    at `start_tile`."""
-    pixels = [[0] * 104 for _ in range(32)]
-    for dr in range(4):
-        for dc in range(13):
-            st = _back_sprite_src_tile(dr, dc)
-            ti = start_tile + st
-            tile = tile_bytes[ti * 32:(ti + 1) * 32]
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    bi = y * 4 + x // 2
-                    if bi >= len(tile):
-                        continue
-                    pixels[dr * 8 + y][dc * 8 + x] = tile[bi] & 0xF
-                    pixels[dr * 8 + y][dc * 8 + x + 1] = (tile[bi] >> 4) & 0xF
-    return pixels
-
-
-def _back_sprite_write_back(tile_bytes, start_tile, pixels):
-    """Write 104×32 px canvas back into 52 source tiles."""
-    for dr in range(4):
-        for dc in range(13):
-            st = _back_sprite_src_tile(dr, dc)
-            ti = start_tile + st
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    bi = y * 4 + x // 2
-                    lo = pixels[dr * 8 + y][dc * 8 + x] & 0xF
-                    hi = pixels[dr * 8 + y][dc * 8 + x + 1] & 0xF
-                    tile_bytes[ti * 32 + bi] = lo | (hi << 4)
-
-
-def _patch_back_sprite_at(tile_bytes, start_tile, label_text="Back"):
-    """Replace 戻る kanji with English text inside the back-button
-    sprite that starts at `start_tile`.
-
-    Bbox tightly covers ONLY the kanji area (cols 6-10, rows 0-3 of
-    the 13×4 sprite = x=48-88, y=0-32 in pixel coords).  The [B] icon
-    (cols 0-3) and the musical-note decoration (cols 11-12) are left
-    untouched.
-
-    Background detection: for each row, take the modal pixel value
-    across the kanji bbox — that's the row's gradient-stripe colour.
-    Clear pixels different from background, render text on top.
-    """
-    from collections import Counter
-
-    pixels = _back_sprite_extract(tile_bytes, start_tile)
-
-    # Kanji-only bbox (very tight) — empirically measured from the
-    # original album.R00 chunk 0 sprite: 戻る strokes occupy exactly
-    # cols 46-72 and rows 13-26 (pixel-by-pixel mode-deviation scan).
-    # Stretch by ±1 px to catch sub-pixel anti-alias residue.
-    bx0, bx1 = 45, 73
-    by0, by1 = 12, 27
-
-    # Per-row modal background within the bbox
-    bg_row = [0] * 32
-    for y in range(by0, by1):
-        vals = [pixels[y][x] for x in range(bx0, bx1)]
-        bg_row[y] = Counter(vals).most_common(1)[0][0]
-
-    # Clear kanji pixels (anything that differs from the row mode)
-    for y in range(by0, by1):
-        bg = bg_row[y]
-        for x in range(bx0, bx1):
-            if pixels[y][x] != bg:
-                pixels[y][x] = bg
-
-    # Render English text fitted to the cleared bbox.
-    # Use font_size 12 (fits comfortably in the 28×15 px clear area).
-    # Horizontal: center within the bbox.  Vertical: position so the
-    # text baseline matches the original kanji baseline (y≈25 in the
-    # 32px sprite, where the bottom of 戻る strokes was).
-    f = ImageFont.truetype(FONT_PATH, 12)
-    bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
-        (0, 0), label_text, font=f)
-    tw, th = bb[2] - bb[0], bb[3] - bb[1]
-    bw = bx1 - bx0
-    bh = by1 - by0
-    tx = bx0 + (bw - tw) // 2 - bb[0]
-    ty = by0 + (bh - th) // 2 - bb[1]
-
-    edge_img = Image.new("L", (104, 32), 255)
-    ImageDraw.Draw(edge_img).text((tx, ty), label_text, fill=0, font=f,
-                                  stroke_width=2, stroke_fill=0)
-    fill_img = Image.new("L", (104, 32), 255)
-    ImageDraw.Draw(fill_img).text((tx, ty), label_text, fill=0, font=f)
-
-    # Allow text rendering to draw a few pixels OUTSIDE the kanji bbox
-    # (font_size 12 sometimes overshoots by 1-2 px above or sides).
-    # Iterate over a slightly larger area to apply text pixels.
-    for y in range(max(0, by0 - 2), min(32, by1 + 2)):
-        for x in range(max(0, bx0 - 2), min(104, bx1 + 2)):
-            if fill_img.getpixel((x, y)) < 128:
-                pixels[y][x] = 14  # text fill (light)
-            elif edge_img.getpixel((x, y)) < 128:
-                pixels[y][x] = 3   # text edge (dark)
-
-    _back_sprite_write_back(tile_bytes, start_tile, pixels)
-
 
 def patch_album(rom, arm9, orig_rom):
     """Patch album.R00 chunk 0 — Back button at tile 322.
@@ -3877,9 +3507,7 @@ def patch_album(rom, arm9, orig_rom):
     # Match the shared in-game Back exactly (font 14, white fill + thin
     # outline, bbox x(38,76) y(11,29)).  The album Back is the same
     # [B] 戻る design, and the 8+4+1 sprite at tile 314 maps onto the
-    # sysmenu renderer with sprite_starts 314/346/362.  Replaces the old
-    # _patch_back_sprite_at (font 12, stroke_width 2) whose tight clear +
-    # 2-px stroke overshoot left a dark artifact above the label.
+    # sysmenu renderer with sprite_starts 314/346/362.
     _clear_and_render_sysmenu_button(
         tile_bytes, [314, 346, 362], [8, 4, 1], "Back", 14,
         (38, 76), (11, 29))
@@ -3890,89 +3518,6 @@ def patch_album(rom, arm9, orig_rom):
 
     cur_data[c_o + 8:c_o + c_s] = tile_bytes
     rom.setFileByName("bmp/album.R00", bytes(cur_data))
-
-
-def _patch_back_sprite_16w_at(tile_bytes, start_tile, label_text="Back"):
-    """Variant of _patch_back_sprite_at for the S1 Extras sub-menu layout.
-
-    Sprite is 16w × 4h (= 128×32 px) composed of two 8w × 4h OBJ sprites
-    side-by-side (NOT the 8+4+1 = 13w layout of album/sound). Each 8w
-    sub-sprite is row-major within itself.
-
-    Empirically measured kanji bbox: x=46-72, y=5-18 (much higher than
-    album's y=13-26 — the same byte pattern shows in a different Y
-    position because the OBJ tiles are read as a different sprite shape).
-    """
-    from collections import Counter
-
-    # Source tile mapping (display row, display col) → chunk tile index.
-    def src_tile_16w(dr, dc):
-        if dc < 8:
-            return start_tile + dr * 8 + dc
-        else:
-            return start_tile + 32 + dr * 8 + (dc - 8)
-
-    # Build 128×32 canvas
-    pixels = [[0] * 128 for _ in range(32)]
-    for dr in range(4):
-        for dc in range(16):
-            ti = src_tile_16w(dr, dc)
-            tile = tile_bytes[ti * 32:(ti + 1) * 32]
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    bi = y * 4 + x // 2
-                    if bi >= len(tile):
-                        continue
-                    pixels[dr * 8 + y][dc * 8 + x] = tile[bi] & 0xF
-                    pixels[dr * 8 + y][dc * 8 + x + 1] = (tile[bi] >> 4) & 0xF
-
-    # Tight kanji bbox for S1 (Extras sub-menu)
-    bx0, bx1 = 45, 73
-    by0, by1 = 4, 19
-
-    # Per-row mode background within bbox
-    bg_row = [0] * 32
-    for y in range(by0, by1):
-        vals = [pixels[y][x] for x in range(bx0, bx1)]
-        bg_row[y] = Counter(vals).most_common(1)[0][0]
-
-    for y in range(by0, by1):
-        bg = bg_row[y]
-        for x in range(bx0, bx1):
-            if pixels[y][x] != bg:
-                pixels[y][x] = bg
-
-    f = ImageFont.truetype(FONT_PATH, 12)
-    bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
-        (0, 0), label_text, font=f)
-    tw, th = bb[2] - bb[0], bb[3] - bb[1]
-    bw, bh = bx1 - bx0, by1 - by0
-    tx = bx0 + (bw - tw) // 2 - bb[0]
-    ty = by0 + (bh - th) // 2 - bb[1]
-
-    edge_img = Image.new("L", (128, 32), 255)
-    ImageDraw.Draw(edge_img).text((tx, ty), label_text, fill=0, font=f,
-                                  stroke_width=2, stroke_fill=0)
-    fill_img = Image.new("L", (128, 32), 255)
-    ImageDraw.Draw(fill_img).text((tx, ty), label_text, fill=0, font=f)
-
-    for y in range(max(0, by0 - 2), min(32, by1 + 2)):
-        for x in range(max(0, bx0 - 2), min(128, bx1 + 2)):
-            if fill_img.getpixel((x, y)) < 128:
-                pixels[y][x] = 14
-            elif edge_img.getpixel((x, y)) < 128:
-                pixels[y][x] = 3
-
-    # Write canvas back into tile bytes
-    for dr in range(4):
-        for dc in range(16):
-            ti = src_tile_16w(dr, dc)
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    bi = y * 4 + x // 2
-                    lo = pixels[dr * 8 + y][dc * 8 + x] & 0xF
-                    hi = pixels[dr * 8 + y][dc * 8 + x + 1] & 0xF
-                    tile_bytes[ti * 32 + bi] = lo | (hi << 4)
 
 
 def patch_title_back_button(rom, arm9, orig_rom):
@@ -3999,8 +3544,6 @@ def patch_title_back_button(rom, arm9, orig_rom):
     # y5-18 (vertical centre ~11.5), so we clear/centre on bbox x(40,78)
     # y(5,20) -> "Back" lands at centre y11.5 where 戻る sat (user-tuned
     # 1px down from y(4,19), verified in-game on the Extras screen).
-    # Replaces _patch_back_sprite_16w_at (font 12, stroke_width 2) that
-    # left a halo + small font.
     _clear_and_render_sysmenu_button(
         tile_bytes, [704, 736], [8, 8], "Back", 14,
         (40, 78), (5, 20))
@@ -4033,8 +3576,7 @@ def patch_sound_back_button(rom, arm9, orig_rom):
 
     # Match the shared in-game Back (font 14, white fill 14 + thin outline
     # 3, bbox x(38,76) y(11,29)).  Same [B] 戻る design / 8+4+1 sprite as
-    # album, here at tile 0 -> sprite_starts 0/32/48.  Replaces the old
-    # _patch_back_sprite_at (font 12, stroke_width 2) that left a halo.
+    # album, here at tile 0 -> sprite_starts 0/32/48.
     _clear_and_render_sysmenu_button(
         tile_bytes, [0, 32, 48], [8, 4, 1], "Back", 14,
         (38, 76), (11, 29))
@@ -4109,7 +3651,7 @@ MG0_SEVENS_BUTTONS = [
     ((328, 360), "Pass",     36, 113, True, 74, "left"),    # パス   ([B] left)
     ((392, 424), "OK",       16,  93, True, 54, "center"),  # 決定   ([A] right)
     # Post-game pair missed by the original live-dump survey (the dump captured
-    # the PLAYING state only; FIND-007, 2026-06-11 audit — located by the ARM9
+    # the PLAYING state only; located by the ARM9
     # OAM-spec carve, specs 38/39 @0x02064E36).
     ((456, 488), "Continue", 36, 113, True, 74, "center"),  # 続ける ([B] left)
     ((520, 552), "Quit",     16,  93, True, 54, "center"),  # 終了   ([A] right)
@@ -4136,11 +3678,7 @@ def patch_mg0_sevens_buttons(rom, arm9, orig_rom):
             for t in range(W_T * H_T):
                 ct = base + t
                 tc, tr = t % W_T, t // W_T
-                for y in range(8):
-                    for x in range(0, 8, 2):
-                        b = tile_bytes[ct * 32 + y * 4 + x // 2]
-                        cv[tr * 8 + y][bi * cw + tc * 8 + x] = b & 0xF
-                        cv[tr * 8 + y][bi * cw + tc * 8 + x + 1] = (b >> 4) & 0xF
+                get_tile(tile_bytes, ct, cv, bi * cw + tc * 8, tr * 8)
         return cv
 
     def write_back(bases, cv):
@@ -4148,15 +3686,11 @@ def patch_mg0_sevens_buttons(rom, arm9, orig_rom):
             for t in range(W_T * H_T):
                 ct = base + t
                 tc, tr = t % W_T, t // W_T
-                for y in range(8):
-                    for x in range(0, 8, 2):
-                        lo = cv[tr * 8 + y][bi * cw + tc * 8 + x] & 0xF
-                        hi = cv[tr * 8 + y][bi * cw + tc * 8 + x + 1] & 0xF
-                        tile_bytes[ct * 32 + y * 4 + x // 2] = lo | (hi << 4)
+                put_tile(tile_bytes, ct, cv, bi * cw + tc * 8, tr * 8)
 
     from collections import Counter
 
-    # P3 (2026-06-11 audit, FIND-008 counter plate): the のこり/パス opponent
+    # Counter plate: the のこり/パス opponent
     # plate = spec 1, tiles 0-31, ONE 64x32 sprite.  Labels are LEFT-aligned
     # (the live counts render to their right); JP style = ink 3 strokes inside
     # a white (15) halo on the d/b (13/11) stripe field; corner rivets and
@@ -4204,12 +3738,7 @@ def patch_mg0_sevens_buttons(rom, arm9, orig_rom):
         for si, t0 in enumerate((nbase, nbase + 8)):
             for i in range(8):
                 tx8, ty8 = i % 4, i // 4
-                for y in range(8):
-                    for x in range(0, 8, 2):
-                        b = tile_bytes[(t0 + i) * 32 + y * 4 + x // 2]
-                        cv[ty8 * 8 + y][si * 32 + tx8 * 8 + x] = b & 0xF
-                        cv[ty8 * 8 + y][si * 32 + tx8 * 8 + x + 1] = \
-                            (b >> 4) & 0xF
+                get_tile(tile_bytes, t0 + i, cv, si * 32 + tx8 * 8, ty8 * 8)
         for y in range(3, 16):
             sv = [cv[y][x] for x in range(7, 14) if cv[y][x] in (11, 13)]
             stripe = Counter(sv).most_common(1)[0][0] if sv else 13
@@ -4235,12 +3764,7 @@ def patch_mg0_sevens_buttons(rom, arm9, orig_rom):
         for si, t0 in enumerate((nbase, nbase + 8)):
             for i in range(8):
                 tx8, ty8 = i % 4, i // 4
-                for y in range(8):
-                    for x in range(0, 8, 2):
-                        lo = cv[ty8 * 8 + y][si * 32 + tx8 * 8 + x] & 0xF
-                        hi = cv[ty8 * 8 + y][si * 32 + tx8 * 8 + x + 1] & 0xF
-                        tile_bytes[(t0 + i) * 32 + y * 4 + x // 2] = \
-                            lo | (hi << 4)
+                put_tile(tile_bytes, t0 + i, cv, si * 32 + tx8 * 8, ty8 * 8)
     print("  mg0 sevens name plates: " + ", ".join(names))
 
     ITY0, ITY1 = 3, 20   # interior rows (keep top/bottom frame bands at y0-2,21-23)
@@ -4343,10 +3867,7 @@ def _hud_put(tiles, t0, wt, ht, px):
     for ty in range(ht):
         for tx in range(wt):
             base = (t0 + ty * wt + tx) * 32
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    lo = px[ty * 8 + y][tx * 8 + x]; hi = px[ty * 8 + y][tx * 8 + x + 1]
-                    tiles[base + y * 4 + x // 2] = (lo & 15) | ((hi & 15) << 4)
+            put_tile(tiles, base // 32, px, tx * 8, ty * 8)
 
 
 def _hud_text(canvas, text, font_spec, x0, baseline, centre_width=None,
@@ -4602,9 +4123,6 @@ def _sched_header(arm9, orig_arm9, c4):
     base = len(tiles) // 32                       # 340: first new tile
     ink = SCHED_HEADER_INK
 
-    def blank():
-        return [[0] * 64 for _ in range(32)]
-
     # "month": left-aligned in a 96x32 canvas (frame 25 = 64x32 + 32x32 parts).
     word, wfont = SCHED_HDR_WORD
     mcv = [[0] * 96 for _ in range(32)]
@@ -4658,7 +4176,8 @@ def _sched_header(arm9, orig_arm9, c4):
     fl = b"".join(struct.pack("<HHH", 0, base + 32 * i, 0x13) for i in range(3))
     fl += struct.pack("<H", 1) + struct.pack("<hhhh", mtile, 0x13, 0, 0) \
         + struct.pack("<hhhh", mtile + 32, 0x02, 64, 0) + struct.pack("<h", -1)
-    assert len(fl) == len(SCHED_HDR_FRAMES_ORIG)
+    if len(fl) != len(SCHED_HDR_FRAMES_ORIG):
+        raise RuntimeError("Schedule header: the frame records changed size")
     arm9[f0:f0 + len(fl)] = fl
     for addr, frame, cx in ((SCHED_HDR_OBJS[0], 22, left + 32),
                             (SCHED_HDR_OBJS[1], 25, mleft + 48)):
@@ -4694,7 +4213,7 @@ def _sched_tab_labels(arm9, header, tiles):
 
     labels = []
     for n in range(1, 32):
-        suf = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+        suf = ordinal(n)
         cv = [[0] * 32 for _ in range(16)]
         x = piece(cv, str(n), SCHED_TAB_FONT, 0, bottom, False)
         piece(cv, suf, SCHED_TAB_SUP_FONT, x + 1, top, True)
@@ -4792,10 +4311,6 @@ DATE_BOX_GAPS = (6, 4)      # px: month -> weekday, weekday -> day
 DATE_BOX_DARK = (1, 2, 3)   # HUD ink body indices (ramp 1 = ink .. 9 = palest)
 
 
-def _ordinal(n):
-    return "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
-
-
 def _date_box_piece(width, parts, top, bottom):
     """Render (text, font, kind, gap) parts into a width x 16 canvas, ink from
     column 0: 'main' parts stand on `bottom`, 'sup' parts hang from `top`."""
@@ -4836,10 +4351,10 @@ def patch_date_box_data(rom, arm9, orig_rom):
     top, bottom = (r + 1 for r in _dark_rows(_hud_get(tiles, ref_base + 128 + 4, 2, 2),
                                              DATE_BOX_DARK))
     F, SUP = DATE_BOX_FONT, DATE_BOX_SUP_FONT
-    months = [_date_box_piece(64, [(str(m), F, "main", 1), (_ordinal(m), SUP, "sup", 3),
+    months = [_date_box_piece(64, [(str(m), F, "main", 1), (ordinal(m), SUP, "sup", 3),
                                    ("month", F, "main", 0)], top, bottom) for m in (1, 2, 3)]
     wdays = [_date_box_piece(32, [(w, F, "main", 0)], top, bottom) for w in DATE_BOX_WEEKDAYS]
-    days = [_date_box_piece(32, [(str(d), F, "main", 1), (_ordinal(d), SUP, "sup", 0)], top, bottom)
+    days = [_date_box_piece(32, [(str(d), F, "main", 1), (ordinal(d), SUP, "sup", 0)], top, bottom)
             for d in range(1, 32)]
     data = bytearray(DATE_BOX_SIZE)
     data[:8] = DATE_BOX_MAGIC
@@ -4934,19 +4449,6 @@ def patch_money_box(rom, arm9, orig_rom):
               f"{len(cur_data):,} -> {len(new_data):,} bytes")
 
 
-def patch_item_list(rom, arm9, orig_rom):
-    # The item_list.R00[3] Back button is fully rendered by the shared
-    # 戻る → Back patch (SHARED_BACK_CHUNKS, tiles 128/160/176, the live
-    # sub-OAM y=159 button on the Belongings / Collection List screens).
-    # The old embedded "Back" at tile 126 (8x2) was redundant AND wrong:
-    # tile 126 has no JP text in the original — it is button/icon body
-    # art — so the embedded render painted a spurious small "Back" that
-    # bled into the rows above the [B] icon (the stray label artifact).
-    # Removing it leaves the clean original art there; the shared Back
-    # supplies the only label.  No-op kept so the call site stays valid.
-    return
-
-
 # ── st0.R00: quiz answer buttons ───────────────────────────────────
 
 ST0_LABELS = {
@@ -4992,12 +4494,7 @@ def tiles_to_pixels(tile_data, tile_count=96):
             tx = sprite * sw * 8 + (t % sw) * 8
             ty = (t // sw) * 8
             tile = tile_data[ti * 32 : (ti + 1) * 32]
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    bi = y * 4 + x // 2
-                    if bi < len(tile):
-                        pixels[ty + y][tx + x] = tile[bi] & 0xF
-                        pixels[ty + y][tx + x + 1] = (tile[bi] >> 4) & 0xF
+            get_tile(tile, 0, pixels, tx, ty)
     return pixels
 
 
@@ -5009,12 +4506,7 @@ def pixels_to_tiles(pixels, tile_count=96):
             ti = sprite * tps + t
             tx = sprite * sw * 8 + (t % sw) * 8
             ty = (t // sw) * 8
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    bi = y * 4 + x // 2
-                    lo = pixels[ty + y][tx + x] & 0xF
-                    hi = pixels[ty + y][tx + x + 1] & 0xF
-                    tile_data[ti * 32 + bi] = lo | (hi << 4)
+            put_tile(tile_data, ti, pixels, tx, ty)
     return bytes(tile_data)
 
 
@@ -5149,53 +4641,6 @@ OSYARE_BTN_TILEMAP = [
 ]
 
 
-def patch_fashion_lr_clear(rom, arm9, orig_rom):
-    """Clear katakana from Fashion top-screen L/R labels in osyare.R00 chunk 0.
-
-    Chunk 0 (28-byte header + ~186 tiles) provides BG tiles for the Fashion
-    top screen. Some tiles contain katakana strokes (palette indices 1-4)
-    for "システム" and "手帳". This function zeroes out those text-palette
-    pixels, removing the JP text while preserving the room background
-    (which uses palette indices 6-14 on the same tiles).
-    """
-    orig_data = orig_rom.getFileByName("bmp/osyare.R00")
-    orig_arm9 = orig_rom.arm9
-    entries = [read_chunk_entry(orig_arm9, OSYARE_TABLE, i)
-               for i in range(OSYARE_ENTRIES)]
-
-    c0_o, c0_s = entries[0]
-    dec, _ = decode_lzss_blob(bytes(orig_data[c0_o:c0_o + c0_s]))
-    header = dec[:28]
-    tile_bytes = bytearray(dec[28:])
-    n_tiles = len(tile_bytes) // 32
-
-    cleared = 0
-    for ti in range(n_tiles):
-        tile = tile_bytes[ti * 32:(ti + 1) * 32]
-        text_px = sum(1 for b in tile for v in [b & 0xF, (b >> 4) & 0xF]
-                      if 1 <= v <= 4)
-        room_px = sum(1 for b in tile for v in [b & 0xF, (b >> 4) & 0xF]
-                      if 6 <= v <= 14)
-        total = text_px + room_px
-        if total > 0 and text_px > total * 0.5:
-            for bi in range(32):
-                b = tile_bytes[ti * 32 + bi]
-                lo, hi = b & 0xF, (b >> 4) & 0xF
-                if 1 <= lo <= 4:
-                    lo = 0
-                if 1 <= hi <= 4:
-                    hi = 0
-                tile_bytes[ti * 32 + bi] = lo | (hi << 4)
-            cleared += 1
-
-    new_dec = header + bytes(tile_bytes)
-    compressed = compress_with_header(new_dec)
-
-    rebuild_r00(rom, arm9, "bmp/osyare.R00", OSYARE_TABLE, entries,
-                orig_data, {0: compressed})
-    print(f"  fashion L/R clear: {cleared} text tiles cleared in chunk 0")
-
-
 # ── osyare.R00 chunk 4: Fashion screen L/R System+Notebook pills ─────
 # The Fashion bottom screen is Engine B (sub) — POWCNT bit15 swaps Engine A
 # to the TOP screen — and every pill/button is a sub-OBJ sprite (BG layers
@@ -5217,116 +4662,6 @@ OSYARE_FASHION_LR_PILLS = [
     ("System",   528, 27, 92, 14, 2, 31, 90),  # L badge ends x26; sample body x31+
     ("Notebook", 576,  4, 66, 13, 1,  4, 64),  # R badge x>66; sample body left of it
 ]
-
-
-def _render_pill_canvas_option(tile_bytes, tile_start, sprite_specs,
-                               en_text, font_size, keep_L, keep_R,
-                               ty_range, icon_side, residue_x, ty_offset,
-                               outline):
-    """Render one System/Notebook pill into tile_bytes using the same
-    per-row-modal option-style logic that patch_map_ui_buttons uses for
-    the map screen.  Mutates tile_bytes in place.
-    """
-    from collections import Counter
-    canvas_w = sum(w * 8 for w, _ in sprite_specs)
-    canvas_h = sprite_specs[0][1] * 8
-    canvas = [[0] * canvas_w for _ in range(canvas_h)]
-
-    # Read multi-sprite row-major canvas.
-    cur_tile = tile_start
-    cur_x = 0
-    for w_t, h_t in sprite_specs:
-        n_tiles = w_t * h_t
-        for T in range(n_tiles):
-            ti = cur_tile + T
-            tc, tr = T % w_t, T // w_t
-            cx, cy = cur_x + tc * 8, tr * 8
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    b = tile_bytes[ti * 32 + y * 4 + x // 2]
-                    canvas[cy + y][cx + x] = b & 0xF
-                    canvas[cy + y][cx + x + 1] = (b >> 4) & 0xF
-        cur_tile += n_tiles
-        cur_x += w_t * 8
-
-    TX_START, TX_END = keep_L, keep_R
-    TY_START, TY_END = ty_range
-    sample_left_start = max(0, TX_START - 12)
-    sample_right_end = min(canvas_w, TX_END + 12)
-    sample_l = icon_side != "left"
-    sample_r = icon_side != "right"
-    row_fills = {}
-    for y in range(TY_START, TY_END):
-        vals = []
-        if sample_l:
-            vals += [canvas[y][x] for x in range(sample_left_start, TX_START)
-                     if canvas[y][x] != 0 and canvas[y][x] != 15]
-        if sample_r:
-            vals += [canvas[y][x] for x in range(TX_END, sample_right_end)
-                     if canvas[y][x] != 0 and canvas[y][x] != 15]
-        if not vals:
-            row_fills[y] = None
-            continue
-        fill = Counter(vals).most_common(1)[0][0]
-        row_fills[y] = fill
-        for x in range(TX_START, TX_END):
-            if canvas[y][x] != fill:
-                canvas[y][x] = fill
-
-    RESIDUE_X = residue_x
-    KANJI_Y0, KANJI_Y1 = 8, 20
-    for y in range(max(TY_START, KANJI_Y0), min(TY_END, KANJI_Y1)):
-        fill = row_fills.get(y)
-        if fill is None:
-            continue
-        if sample_r:
-            for x in range(TX_END, min(canvas_w, TX_END + RESIDUE_X)):
-                v = canvas[y][x]
-                if v != 0 and v != 15 and v != fill:
-                    canvas[y][x] = fill
-        if sample_l:
-            for x in range(max(0, TX_START - RESIDUE_X), TX_START):
-                v = canvas[y][x]
-                if v != 0 and v != 15 and v != fill:
-                    canvas[y][x] = fill
-
-    f = ImageFont.truetype(FONT_PATH, font_size)
-    bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
-        (0, 0), en_text, font=f)
-    tw, th = bb[2] - bb[0], bb[3] - bb[1]
-    tx = TX_START + ((TX_END - TX_START) - tw) // 2 - bb[0]
-    ty = TY_START + ((TY_END - TY_START) - th) // 2 - bb[1] + ty_offset
-
-    img = Image.new("L", (canvas_w, canvas_h), 255)
-    ImageDraw.Draw(img).text((tx, ty), en_text, fill=0, font=f)
-    if outline:
-        out_img = Image.new("L", (canvas_w, canvas_h), 255)
-        ImageDraw.Draw(out_img).text(
-            (tx, ty), en_text, fill=0, font=f,
-            stroke_width=1, stroke_fill=0)
-    for y in range(TY_START, TY_END):
-        for x in range(TX_START, TX_END):
-            if img.getpixel((x, y)) < 128:
-                canvas[y][x] = 15
-            elif outline and out_img.getpixel((x, y)) < 128:
-                canvas[y][x] = 1
-
-    # Write canvas back to chunk tile bytes.
-    cur_tile = tile_start
-    cur_x = 0
-    for w_t, h_t in sprite_specs:
-        n_tiles = w_t * h_t
-        for T in range(n_tiles):
-            ti = cur_tile + T
-            tc, tr = T % w_t, T // w_t
-            cx, cy = cur_x + tc * 8, tr * 8
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    lo = canvas[cy + y][cx + x] & 0xF
-                    hi = canvas[cy + y][cx + x + 1] & 0xF
-                    tile_bytes[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
-        cur_tile += n_tiles
-        cur_x += w_t * 8
 
 
 def _render_lr_pill(tile_bytes, main_start, text, keep_L, keep_R,
@@ -5354,19 +4689,11 @@ def _render_lr_pill(tile_bytes, main_start, text, keep_L, keep_R,
     for t in range(32):                       # main 64x32, 8 wide
         ti = main_start + t
         col, row = (t % 8) * 8, (t // 8) * 8
-        for y in range(8):
-            for x in range(0, 8, 2):
-                b = tile_bytes[ti * 32 + y * 4 + x // 2]
-                px[row + y][col + x] = b & 0xF
-                px[row + y][col + x + 1] = (b >> 4) & 0xF
+        get_tile(tile_bytes, ti, px, col, row)
     for t in range(16):                       # decoration 32x32, 4 wide, x=64
         ti = main_start + 32 + t
         col, row = 64 + (t % 4) * 8, (t // 4) * 8
-        for y in range(8):
-            for x in range(0, 8, 2):
-                b = tile_bytes[ti * 32 + y * 4 + x // 2]
-                px[row + y][col + x] = b & 0xF
-                px[row + y][col + x + 1] = (b >> 4) & 0xF
+        get_tile(tile_bytes, ti, px, col, row)
 
     # Kanji ink bbox (white 13-15) in the interior band + keep zone only.
     ink = [(x, y) for y in range(INK_Y0, INK_Y1) for x in range(keep_L, keep_R)
@@ -5427,19 +4754,11 @@ def _render_lr_pill(tile_bytes, main_start, text, keep_L, keep_R,
     for t in range(32):
         ti = main_start + t
         col, row = (t % 8) * 8, (t // 8) * 8
-        for y in range(8):
-            for x in range(0, 8, 2):
-                lo = px[row + y][col + x] & 0xF
-                hi = px[row + y][col + x + 1] & 0xF
-                tile_bytes[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+        put_tile(tile_bytes, ti, px, col, row)
     for t in range(16):
         ti = main_start + 32 + t
         col, row = 64 + (t % 4) * 8, (t // 4) * 8
-        for y in range(8):
-            for x in range(0, 8, 2):
-                lo = px[row + y][col + x] & 0xF
-                hi = px[row + y][col + x + 1] & 0xF
-                tile_bytes[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+        put_tile(tile_bytes, ti, px, col, row)
 
 
 def _render_mg128_button(tile_bytes, base_tile, text, zone_l, zone_r,
@@ -5460,11 +4779,7 @@ def _render_mg128_button(tile_bytes, base_tile, text, zone_l, zone_r,
             ti = base_tile + spr * 32 + t
             tx = spr * 64 + (t % 8) * 8
             ty = (t // 8) * 8
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    b = tile_bytes[ti * 32 + y * 4 + x // 2]
-                    px[ty + y][tx + x] = b & 0xF
-                    px[ty + y][tx + x + 1] = (b >> 4) & 0xF
+            get_tile(tile_bytes, ti, px, tx, ty)
 
     # Glyph bounding box (dark idx 1,2,3,5) — used to centre vertically on the
     # original kanji band (the game's design height, which reads as centred in
@@ -5533,11 +4848,7 @@ def _render_mg128_button(tile_bytes, base_tile, text, zone_l, zone_r,
             ti = base_tile + spr * 32 + t
             tx = spr * 64 + (t % 8) * 8
             ty = (t // 8) * 8
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    lo = px[ty + y][tx + x] & 0xF
-                    hi = px[ty + y][tx + x + 1] & 0xF
-                    tile_bytes[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+            put_tile(tile_bytes, ti, px, tx, ty)
 
 
 # mg_rslt arrival banners (chunks 9-18): 128t = 2 sprites of 8x8 = 128x64 OVAL.
@@ -5558,12 +4869,10 @@ MG_RSLT_BAN_SIZE = 16    # fixed letter size: TAKUMI! (longest single name) = id
 # never bake colors picked under one palette (the old RGB-quantized bg bin did,
 # under the WRONG palette, and its idx-0 "black" outline was actually the
 # transparency key: see-through halos in-game).
-MG_RSLT_GLYPH_IDXS = {1, 3, 5, 7, 9, 15}
 
-# mg_rslt result TITLE CARDS (full-audit FIND-005, 2026-06-10): ch0 成功 (208t:
+# mg_rslt result TITLE CARDS: ch0 成功 (208t:
 # two 8x8 kanji sprites + an 80t gold bonus strip that stays untouched), ch2
-# 失敗 (128t = 2x(8x8); was reverted-JP while its layout was unconfirmed — the
-# layout is now verified by render coherence, tools/_mgrslt_titlecard_probe.py),
+# 失敗 (128t = 2x(8x8)),
 # ch4 時間切れ (256t = 4x(8x8)). Full-bleed stylized kanji on transparent idx0:
 # vertical-gradient fill + outline ring. The EN render probes the ORIGINAL's
 # per-row fill-index profile and outline index and reuses them (index-faithful,
@@ -5586,11 +4895,7 @@ def _render_mg_rslt_titlecard(tile_bytes, text, n_spr, max_size=52):
         for t in range(64):
             ti = s * 64 + t
             tx = s * 64 + (t % 8) * 8; ty = (t // 8) * 8
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    b = tile_bytes[ti * 32 + y * 4 + x // 2]
-                    px[ty + y][tx + x] = b & 0xF
-                    px[ty + y][tx + x + 1] = (b >> 4) & 0xF
+            get_tile(tile_bytes, ti, px, tx, ty)
     # style probe: outline = dominant index adjacent to transparent; fill
     # profile = per-row dominant interior index over the glyph's y-extent
     edge = Counter()
@@ -5659,11 +4964,7 @@ def _render_mg_rslt_titlecard(tile_bytes, text, n_spr, max_size=52):
         for t in range(64):
             ti = s * 64 + t
             tx = s * 64 + (t % 8) * 8; ty = (t // 8) * 8
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    lo = px[ty + y][tx + x] & 0xF
-                    hi = px[ty + y][tx + x + 1] & 0xF
-                    out[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+            put_tile(out, ti, px, tx, ty)
     return bytes(out)
 
 
@@ -5729,11 +5030,7 @@ def _render_mg_rslt_banner(tile_bytes, text, background):
     for spr in range(2):
         for t in range(64):
             ti = spr * 64 + t; tx = spr * 64 + (t % 8) * 8; ty = (t // 8) * 8
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    b = tile_bytes[ti * 32 + y * 4 + x // 2]
-                    px[ty + y][tx + x] = b & 0xF
-                    px[ty + y][tx + x + 1] = (b >> 4) & 0xF
+            get_tile(tile_bytes, ti, px, tx, ty)
     # The lettering area comes from the banners' shared clean background
     # (part 3 review: copying the nearest pixel outward dragged the rim's
     # colours in as streaks, and wiping 7/9 notched the rim).
@@ -5768,11 +5065,7 @@ def _render_mg_rslt_banner(tile_bytes, text, background):
     for spr in range(2):
         for t in range(64):
             ti = spr * 64 + t; tx = spr * 64 + (t % 8) * 8; ty = (t // 8) * 8
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    lo = px[ty + y][tx + x] & 0xF
-                    hi = px[ty + y][tx + x + 1] & 0xF
-                    out[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+            put_tile(out, ti, px, tx, ty)
     return bytes(out)
 
 
@@ -5805,11 +5098,7 @@ def _render_mg_rslt_effect(tile_bytes, text):
     for s in range(3):
         for t in range(32):
             ti = s * 32 + t; tx = s * 64 + (t % 8) * 8; ty = (t // 8) * 8
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    b = tile_bytes[ti * 32 + y * 4 + x // 2]
-                    px[ty + y][tx + x] = b & 0xF
-                    px[ty + y][tx + x + 1] = (b >> 4) & 0xF
+            get_tile(tile_bytes, ti, px, tx, ty)
     # text zone = bbox of the text-exclusive outline core (idx 2/3) padded 4px,
     # clamped inside the pill so the rim/border are untouched
     core = [(x, y) for y in range(H) for x in range(W) if px[y][x] in (2, 3)]
@@ -5928,28 +5217,16 @@ def _render_mg_rslt_effect(tile_bytes, text):
     for s in range(3):
         for t in range(32):
             ti = s * 32 + t; tx = s * 64 + (t % 8) * 8; ty = (t // 8) * 8
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    lo = px[ty + y][tx + x] & 0xF
-                    hi = px[ty + y][tx + x + 1] & 0xF
-                    out[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+            put_tile(out, ti, px, tx, ty)
     return bytes(out)
 
 
 def patch_mg_rslt_buttons(rom, arm9, orig_rom):
-    """Custom-render every mg_rslt.R00 chunk the generic passes mishandle:
-    chunks 0/2/4 (result title cards), chunk 6 (Continue/Quit), chunks 9-18
-    (arrival banners) and chunks 20-27 (effect banners).
+    """Everything in mg_rslt.R00: chunks 0/2/4 (result title cards), 6 (Continue / Quit),
+    9-18 (arrival banners), 20-27 (effect banners) and 29-36 (bonus cards).
 
-    Chunk 6 is NOT a single label: it is two stacked 128x32 buttons,
-    Ⓑ続ける (Continue, tiles 0-63) and 終了Ⓐ (Quit, tiles 64-127).  The
-    generic renderer centres one label across a 128x64 canvas and destroys
-    both.  Here we re-render English onto the ORIGINAL clean tiles, keeping
-    the [A]/[B] icons.  Chunk 2 was once reverted-JP because its sprite
-    layout was unconfirmed; the 2026-06-10 audit verified all three title
-    cards' layouts by render coherence, so 成功/失敗/時間切れ now become
-    WELL DONE / GAME OVER / YOUR TIME IS UP!  Must run AFTER the mg_rslt_128 pass so
-    it overwrites that pass's output.
+    Each kind is drawn onto the original picture by its own routine. Chunk 6 is two
+    stacked 128x32 buttons: Ⓑ続ける (tiles 0-63) and 終了Ⓐ (tiles 64-127).
     """
     MG_RSLT_TABLE = 0x020EAB50
     MG_RSLT_ENTRIES = 37
@@ -5967,8 +5244,7 @@ def patch_mg_rslt_buttons(rom, arm9, orig_rom):
     _render_mg128_button(tb6, 64, "Quit", 16, 91, 18, 89, 14)
     new6 = compress_with_header(dec6[:8] + bytes(tb6))
 
-    # Chunks 0/2/4 — result title cards 成功/失敗/時間切れ -> EN (FIND-005;
-    # layouts verified by render coherence, which retired ch2's old revert).
+    # Chunks 0/2/4 — result title cards 成功/失敗/時間切れ: WELL DONE / GAME OVER / YOUR TIME IS UP!
     replace = {6: new6}
     for ci, tc_words in MG_RSLT_TITLECARD.items():
         oc, sc = read_chunk_entry(orig_arm9, MG_RSLT_TABLE, ci)
@@ -5981,8 +5257,7 @@ def patch_mg_rslt_buttons(rom, arm9, orig_rom):
         replace[ci] = compress_with_header(decc[:8] + bytes(new_tiles))
 
     # Chunks 9-18 — arrival banners ("Xが来た!" + お手伝い終了): keep the green
-    # oval + yellow interior, wipe the katakana, overlay English. Rendered from
-    # the ORIGINAL clean banner tiles (the generic 128t pass garbled them).
+    # oval + yellow interior, wipe the katakana, overlay English.
     banners = {}
     for ci in MG_RSLT_BANNER:
         oc, sc = read_chunk_entry(orig_arm9, MG_RSLT_TABLE, ci)
@@ -5993,25 +5268,18 @@ def patch_mg_rslt_buttons(rom, arm9, orig_rom):
         new_tiles = _render_mg_rslt_banner(bytearray(decc[8:]), text, background)
         replace[ci] = compress_with_header(decc[:8] + bytes(new_tiles))
 
-    # Chunks 20-27 — effect banners (96t gold pills): the generic 96t template
-    # pass replaces the gradient art with roulette-frame junk, so re-render
-    # them index-faithfully from the clean ORIG (overwrites that pass's output).
-    import csv
-    with open(DATA_DIR / "mg_rslt_96_labels.tsv", encoding="utf-8") as fh:
-        for row in csv.DictReader(fh, delimiter="\t"):
-            ci = 20 + int(row["index"])
-            oc, sc = read_chunk_entry(orig_arm9, MG_RSLT_TABLE, ci)
-            decc, _ = decode_lzss_blob(orig_data[oc:oc + sc])
-            new_tiles = _render_mg_rslt_effect(bytearray(decc[8:]), row["english"])
-            replace[ci] = compress_with_header(decc[:8] + bytes(new_tiles))
+    # Chunks 20-27 — effect banners (96t gold pills), in the original's own colours.
+    for row in read_tsv("mg_rslt_96_labels.tsv"):
+        ci = 20 + int(row["index"])
+        oc, sc = read_chunk_entry(orig_arm9, MG_RSLT_TABLE, ci)
+        decc, _ = decode_lzss_blob(orig_data[oc:oc + sc])
+        new_tiles = _render_mg_rslt_effect(bytearray(decc[8:]), row["english"])
+        replace[ci] = compress_with_header(decc[:8] + bytes(new_tiles))
 
-    # Chunks 29-36 — gold bonus cards (128t, two lines). The generic 128t pass
-    # put the arrival banner's oval under them (part 3 review), so they are
-    # drawn from the original cards by bonus_cards.py.
+    # Chunks 29-36 — gold bonus cards (128t, two lines), see bonus_cards.py.
     from bonus_cards import draw_cards
-    with open(DATA_DIR / "mg_rslt_128_labels.tsv", encoding="utf-8") as fh:
-        texts = {17 + int(r["index"]): r["english"]
-                 for r in csv.DictReader(fh, delimiter="\t") if 12 <= int(r["index"]) <= 19}
+    texts = {17 + int(r["index"]): r["english"]
+             for r in read_tsv("mg_rslt_128_labels.tsv") if 12 <= int(r["index"]) <= 19}
     orig_cards = {}
     for ci in range(29, 37):
         oc, sc = read_chunk_entry(orig_arm9, MG_RSLT_TABLE, ci)
@@ -6028,12 +5296,10 @@ def patch_mg_rslt_buttons(rom, arm9, orig_rom):
 
 # mg4.R00 topic/instruction banners (chunks 101-109): 256t = 4 sprites of 8x8 =
 # 256x64. A wide pink pill (body magenta 3 / pink 13, transparent cyan-key 0
-# outside) holding white(15)+dark(1) JP text. The generic 256t pass ghosted +
-# squashed it; this keeps the pill, wipes the text per-row, overlays English
-# (white 15 + dark 1 outline), word-wrapped to fit the wide pill.
+# outside) holding white(15)+dark(1) JP text. The text is wiped row by row and the
+# English drawn over it (white 15 + dark 1 outline), wrapped to fit the pill.
 MG4_BANNER = _tsv_english("mg4_256_labels.tsv", 101, range(0, 9))
-MG4_GLYPH = {1, 15}                 # dark outline + white fill = the JP text
-MG4_BAN_SIZE = 15                   # uniform letter size for EVERY banner (was _fit_wrap 7-26)
+MG4_BAN_SIZE = 15                   # uniform letter size for EVERY banner
 MG4_FILL_IDX = 15                   # white fill
 MG4_OUTLINE_IDX = 1                 # dark-pink (140,8,115) outline
 MG4_MAXW = 200                      # usable text width inside the 250px pill (end-caps eat the rest)
@@ -6054,30 +5320,6 @@ def _mg4_bg(layout):
     return _mg4_bg_cache[layout]
 
 
-def _fit_wrap(text, maxw, maxh, draw, font_path, max_lines=3, smin=7, smax=26):
-    """Biggest font where `text` greedy-wraps into <=max_lines fitting (maxw,maxh)."""
-    words = text.split()
-    for size in range(smax, smin - 1, -1):
-        f = ImageFont.truetype(font_path, size)
-        lines, cur = [], ""
-        for w in words:
-            t = (cur + " " + w).strip()
-            if cur and draw.textbbox((0, 0), t, font=f, stroke_width=2)[2] > maxw:
-                lines.append(cur); cur = w
-            else:
-                cur = t
-        if cur:
-            lines.append(cur)
-        if len(lines) > max_lines:
-            continue
-        dims = [draw.textbbox((0, 0), ln, font=f, stroke_width=2) for ln in lines]
-        wmax = max(d[2] - d[0] for d in dims)
-        htot = sum(d[3] - d[1] for d in dims) + (len(lines) - 1) * 2
-        if wmax <= maxw and htot <= maxh:
-            return f, lines, dims
-    return None
-
-
 def _render_mg4_banner(tile_bytes, text):
     """Render one 256x64 mg4 banner. Paint the shared clean pink-pill background for the
     matching layout (kanji removed, Gemini-rendered — _mg4_bg()), then overlay English at the
@@ -6089,11 +5331,7 @@ def _render_mg4_banner(tile_bytes, text):
     for spr in range(4):
         for t in range(64):
             ti = spr * 64 + t; tx = spr * 64 + (t % 8) * 8; ty = (t // 8) * 8
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    b = tile_bytes[ti * 32 + y * 4 + x // 2]
-                    opx[ty + y][tx + x] = b & 0xF
-                    opx[ty + y][tx + x + 1] = (b >> 4) & 0xF
+            get_tile(tile_bytes, ti, opx, tx, ty)
     oys = [y for y in range(H) for x in range(W) if opx[y][x]]
     layout = "tall" if (oys and (max(oys) - min(oys) + 1) >= 40) else "short"
     # start from the clean baked background for this layout
@@ -6135,11 +5373,7 @@ def _render_mg4_banner(tile_bytes, text):
     for spr in range(4):
         for t in range(64):
             ti = spr * 64 + t; tx = spr * 64 + (t % 8) * 8; ty = (t // 8) * 8
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    lo = px[ty + y][tx + x] & 0xF
-                    hi = px[ty + y][tx + x + 1] & 0xF
-                    out[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+            put_tile(out, ti, px, tx, ty)
     return bytes(out)
 
 
@@ -6164,7 +5398,7 @@ def patch_mg4_banners(rom, arm9, orig_rom):
 # transparent(0) interior with a red-dot(11) grid + speech-bubble icon + the
 # choice label in VERTICAL 2-column Japanese. Keep the frame + dots + bubble,
 # wipe the vertical JP, overlay wrapped horizontal English (light fill + dark
-# outline). The generic 128t pass used a wide layout and garbled it.
+# outline).
 # Card text-zone masks (user-painted: card interior filled black = where the kanji is wiped
 # and English is drawn; frame + inner border + speech bubble preserved). 64x128, 1 byte/pixel,
 # 1 = text zone. The ROM has TWO card designs: A = full-width (x0-63), shorter; B = inset
@@ -6225,11 +5459,7 @@ def _render_endsel_card(tile_bytes, text):
     P = [[0] * 64 for _ in range(128)]
     for t in range(128):
         c, r = t % 8, t // 8
-        for y in range(8):
-            for x in range(0, 8, 2):
-                b = tile_bytes[t * 32 + y * 4 + x // 2]
-                P[r * 8 + y][c * 8 + x] = b & 0xF
-                P[r * 8 + y][c * 8 + x + 1] = (b >> 4) & 0xF
+        get_tile(tile_bytes, t, P, c * 8, r * 8)
     # detect card design by its drawn extent: A is full-width (left edge at x0-1), B is inset.
     nzx = [x for y in range(128) for x in range(64) if P[y][x] != 0]
     design = "A" if (nzx and min(nzx) <= 1) else "B"
@@ -6289,19 +5519,13 @@ def _render_endsel_card(tile_bytes, text):
     out = bytearray(tile_bytes)
     for t in range(128):
         c, r = t % 8, t // 8
-        for y in range(8):
-            for x in range(0, 8, 2):
-                lo = P[r * 8 + y][c * 8 + x] & 0xF
-                hi = P[r * 8 + y][c * 8 + x + 1] & 0xF
-                out[t * 32 + y * 4 + x // 2] = lo | (hi << 4)
+        put_tile(out, t, P, c * 8, r * 8)
     return bytes(out)
 
 
 def patch_endsel_cards(rom, arm9, orig_rom):
     """endsel.R00 ending-choice cards (128t, 8x16): keep the framed card, wipe
     the vertical JP, overlay wrapped English. TSV order == 128t-chunk order."""
-    import csv
-    from pathlib import Path
     TBL = 0x020EBB9C; N = 69
     orig_arm9 = orig_rom.arm9
     orig_data = orig_rom.getFileByName("bmp/endsel.R00")
@@ -6309,9 +5533,8 @@ def patch_endsel_cards(rom, arm9, orig_rom):
     cur_entries = [read_chunk_entry(arm9, TBL, i) for i in range(N)]
     orig_entries = [read_chunk_entry(orig_arm9, TBL, i) for i in range(N)]
     labels = {}
-    with open(DATA_DIR / "endsel_128_labels.tsv", encoding="utf-8") as fh:
-        for row in csv.DictReader(fh, delimiter="\t"):
-            labels[int(row["index"])] = row["english"]
+    for row in read_tsv("endsel_128_labels.tsv"):
+        labels[int(row["index"])] = row["english"]
     # collect 128t ANCG chunks (clean ORIG) in order -> u-index
     order = []
     for i in range(N):
@@ -6446,19 +5669,13 @@ def _render_endsel_narration(tile_bytes, text):
     for spr in range(4):
         for t in range(64):
             ti = spr * 64 + t; tx = spr * 64 + (t % 8) * 8; ty = (t // 8) * 8
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    lo = px[ty + y][tx + x] & 0xF
-                    hi = px[ty + y][tx + x + 1] & 0xF
-                    out[ti * 32 + y * 4 + x // 2] = lo | (hi << 4)
+            put_tile(out, ti, px, tx, ty)
     return bytes(out)
 
 
 def patch_endsel_narration(rom, arm9, orig_rom):
     """endsel.R00 narration banners (256t): flat-fill body, overlay wrapped EN.
     Composes on current ROM (so it doesn't clobber the 128t cards)."""
-    import csv
-    from pathlib import Path
     TBL = 0x020EBB9C; N = 69
     orig_arm9 = orig_rom.arm9
     orig_data = orig_rom.getFileByName("bmp/endsel.R00")
@@ -6466,9 +5683,8 @@ def patch_endsel_narration(rom, arm9, orig_rom):
     cur_entries = [read_chunk_entry(arm9, TBL, i) for i in range(N)]
     orig_entries = [read_chunk_entry(orig_arm9, TBL, i) for i in range(N)]
     labels = {}
-    with open(DATA_DIR / "endsel_256_labels.tsv", encoding="utf-8") as fh:
-        for row in csv.DictReader(fh, delimiter="\t"):
-            labels[int(row["index"])] = row["english"]
+    for row in read_tsv("endsel_256_labels.tsv"):
+        labels[int(row["index"])] = row["english"]
     modified = {}
     seen = {}; u = 0
     for i in range(N):
@@ -6526,13 +5742,9 @@ def patch_osyare_fashion_lr(rom, arm9, orig_rom):
 def patch_osyare(rom, arm9, orig_rom):
     """Patch osyare.R00 fashion menu buttons embedded in the 806-tile ANCG.
 
-    Each button is 96 tiles at offsets 128/224/320/416 within chunk 4.
-    Tiles are arranged 8-wide (64x96 px). Tiles 0-15 are L/R UI labels;
-    tiles 16-95 are the button content with kanji text at y~56.
-    Per-pixel background detection across 4 buttons preserves the gradient.
+    Each button is 96 tiles, 8 wide and 12 tall, at offsets 128/224/320/416
+    within chunk 4.
     """
-    from collections import Counter
-
     orig_arm9 = orig_rom.arm9
     orig_data = orig_rom.getFileByName("bmp/osyare.R00")
     entries = [read_chunk_entry(orig_arm9, OSYARE_TABLE, i)
@@ -6543,198 +5755,70 @@ def patch_osyare(rom, arm9, orig_rom):
     tile_bytes = bytearray(ancg[8:])
     ancg_header = ancg[:8]
 
-    W_T, H_T = 8, 12  # tile layout: 8 wide, 12 tall
-    W_PX, H_PX = 64, 96
-    btn_starts = [s for s, _ in OSYARE_BUTTONS]
-
-    def read_btn_pixels(btn_start):
-        pixels = [[0] * W_PX for _ in range(H_PX)]
-        for t in range(16, 96):
-            ti = btn_start + t
-            col = (t % W_T) * 8
-            row = (t // W_T) * 8
-            tile = tile_bytes[ti * 32 : (ti + 1) * 32]
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    bi = y * 4 + x // 2
-                    if bi < len(tile):
-                        pixels[row + y][col + x] = tile[bi] & 0xF
-                        pixels[row + y][col + x + 1] = (tile[bi] >> 4) & 0xF
-        return pixels
-
-    # Consensus-based template treatment.  The BG tilemap recombines
-    # the 96 stored tiles into the horizontal pill via flips and
-    # repetition (see tools/decode_osyare_tilemap.py), so we can't paste
-    # a 192x32 horizontal template directly into the 64x96 stored grid.
-    # Instead, we use the 4 sibling buttons as their own "template":
-    #   * A pixel that is IDENTICAL across all 4 buttons is by
-    #     definition decoration/outline (kanji glyph shapes differ from
-    #     button to button, so any consensus value cannot be kanji).
-    #   * A pixel inside the pill body that DIFFERS across the 4 buttons
-    #     can only be kanji ink — flatten it to the solid fill colour.
-    # Result: clean solid-pink pill with all original decorations
-    # preserved and zero kanji bleed-through, matching the loc_com LONG
-    # template look without needing to reverse-engineer the tilemap.
-    SOLID_FILL = 11  # bright solid pink (palette 11 of osyare bg pal)
-
-    all_px = [read_btn_pixels(s) for s in btn_starts]
-
-    # consensus[y][x] is the shared value across all 4 buttons (None
-    # if they disagree); body_mask[y][x] is True if at least one
-    # button has a non-zero pixel here (i.e., the position is inside
-    # the union pill silhouette and must be filled).
-    consensus = [[None] * W_PX for _ in range(H_PX)]
-    body_mask = [[False] * W_PX for _ in range(H_PX)]
-    for y in range(H_PX):
-        for x in range(W_PX):
-            v0 = all_px[0][y][x]
-            if any(px[y][x] != 0 for px in all_px):
-                body_mask[y][x] = True
-            if v0 != 0 and all(px[y][x] == v0 for px in all_px):
-                consensus[y][x] = v0
-
     f = ImageFont.truetype(FONT_PATH, 14)
 
+    # The game shows each button's 8x12 storage tiles as a 192x32 pill
+    # (OSYARE_BTN_TILEMAP), so the loc_com pill is lettered at 192x32 and routed
+    # through that map. Each button's own palette colours it.
+    long_template = _game_pill(orig_rom, "loc_com", "long")      # the same colour numbers
     for btn_start, text in OSYARE_BUTTONS:
-        pixels = [[0] * W_PX for _ in range(H_PX)]
-        for y in range(H_PX):
-            for x in range(W_PX):
-                if not body_mask[y][x]:
-                    continue
-                # Inside the pill body: keep the cross-button consensus
-                # (decoration / outline / shared gradient) if any, else
-                # fall back to the solid fill colour.  This wipes every
-                # per-button-unique pixel (kanji ink) in one pass.
-                if consensus[y][x] is not None:
-                    pixels[y][x] = consensus[y][x]
-                else:
-                    pixels[y][x] = SOLID_FILL
-
-        # Now flatten any remaining gradient stripes that survived as
-        # consensus pixels (all 4 buttons share the stripe at that
-        # position) so the body reads as a single clean pink block.
-        for y in range(H_PX):
-            for x in range(W_PX):
-                if 6 <= pixels[y][x] <= 12:
-                    pixels[y][x] = SOLID_FILL
-
-        # Render English text centered at y=62 (where kanji sits)
-        bb = ImageDraw.Draw(Image.new("L", (W_PX, H_PX))).textbbox(
+        canvas = [row[:] for row in long_template]   # 32x192 index grid
+        bb = ImageDraw.Draw(Image.new("L", (192, 32))).textbbox(
             (0, 0), text, font=f)
         tw, th = bb[2] - bb[0], bb[3] - bb[1]
-        tx = (W_PX - tw) // 2 - bb[0]
-        ty = 62 - th // 2 - bb[1]
-
-        fill_img = Image.new("L", (W_PX, H_PX), 255)
+        tx = (192 - tw) // 2 - bb[0]
+        # Per-button vertical nudge: ink-bbox centering varies with each
+        # word's ascenders/descenders, so the main letter body sits at a
+        # slightly different height per label. Makeup's 'p' descender raises
+        # its caps to the visually-centered spot; nudge the others up to
+        # match (negative = up).
+        ty = 16 - th // 2 - bb[1] + OSYARE_BTN_TY_NUDGE.get(text, 0)
+        fill_img = Image.new("L", (192, 32), 255)
         ImageDraw.Draw(fill_img).text((tx, ty), text, fill=0, font=f)
-        out_img = Image.new("L", (W_PX, H_PX), 255)
+        out_img = Image.new("L", (192, 32), 255)
         ImageDraw.Draw(out_img).text((tx, ty), text, fill=0, font=f,
                                      stroke_width=2, stroke_fill=0)
-
-        # Text colors match the loc_com LONG template treatment:
-        # white fill (palette 15) + dark outline (palette 1) for max
-        # contrast against the flattened pink fill.
-        for y in range(H_PX):
-            for x in range(W_PX):
-                if pixels[y][x] == 0:
+        for y in range(32):
+            for x in range(192):
+                if canvas[y][x] == 0:
                     continue
                 if fill_img.getpixel((x, y)) < 128:
-                    pixels[y][x] = 15
+                    canvas[y][x] = 15
                 elif out_img.getpixel((x, y)) < 128:
-                    pixels[y][x] = 1
-
-        # Write back to tiles 16-95
-        for t in range(16, 96):
-            ti = btn_start + t
-            col = (t % W_T) * 8
-            row = (t // W_T) * 8
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    bi = y * 4 + x // 2
-                    lo = pixels[row + y][col + x] & 0xF
-                    hi = pixels[row + y][col + x + 1] & 0xF
-                    tile_bytes[ti * 32 + bi] = lo | (hi << 4)
-
+                    canvas[y][x] = 1
+        # Route the 192x32 canvas into the 8x12 storage tiles.
+        # Relative tiles 0-15 are NEVER displayed by the button: the game
+        # reads each button from start+16 (OAM real == oam*2 == start+16),
+        # so the shown content is relative 16-111. The 24x4 -> 8x12 bijection
+        # happens to route the pill's lower-right display blocks onto relative
+        # 0-15, but those tiles fall outside the button and belong to the
+        # makeup/eyelash selection cursor -- a separate 64x64 sub-OBJ sprite
+        # at real tiles 80-143 whose bottom row is Finish's start+0..15
+        # (tiles 128-143). The overflow pass below already writes the same
+        # lower-right blocks to relative 96-111 where the button actually
+        # reads them, so skipping relative 0-15 is loss-free and stops the
+        # cursor from being overwritten by pill-body pixels.
+        for drow in range(4):
+            for dcol in range(24):
+                rel = OSYARE_BTN_TILEMAP[drow][dcol]
+                if rel < 16:
+                    continue
+                stile = btn_start + rel
+                put_tile(tile_bytes, stile, canvas, dcol * 8, drow * 8)
+        # The game reads each button's tiles via OAM real == oam*2 ==
+        # start+16, so the low-right (right third, drow 2-3) actually lands
+        # on chunk-4 tiles start+96..start+111. For the first three buttons
+        # that overflow falls in the next (also patched) button; the LAST
+        # button (Hair) overflows into otherwise-unpatched tiles (512-527)
+        # and would show the original background there, so write those
+        # low-right blocks too. (Earlier buttons' copies get overwritten by
+        # the next button's main pass, so only Hair's persists.)
+        for drow in (2, 3):
+            for col in range(8):
+                stile = btn_start + 96 + (drow - 2) * 8 + col
+                dcol = 16 + col
+                put_tile(tile_bytes, stile, canvas, dcol * 8, drow * 8)
         print(f"  osyare t{btn_start}: {text}")
-
-    # ── Repaint with the shared LONG pill template ──────────────────
-    # Override the consensus fill above with the same long_button_template.png
-    # that loc_com/shop use. The 192x32 template is routed into each button's
-    # 8x12 storage through OSYARE_BTN_TILEMAP (the game re-tiles 8x12->192x32);
-    # caps/hearts/text land on unique tiles, repeated body tiles get uniform
-    # body content. Each button's own sub-OBJ palette colours the one template
-    # (pal 4 -> pink, pal 5 -> orange). Falls back to the consensus fill if the
-    # template PNG is absent.
-    long_template = _game_pill(orig_rom, "loc_com", "long")      # the same colour numbers
-    if long_template is not None:
-        for btn_start, text in OSYARE_BUTTONS:
-            canvas = [row[:] for row in long_template]   # 32x192 index grid
-            bb = ImageDraw.Draw(Image.new("L", (192, 32))).textbbox(
-                (0, 0), text, font=f)
-            tw, th = bb[2] - bb[0], bb[3] - bb[1]
-            tx = (192 - tw) // 2 - bb[0]
-            # Per-button vertical nudge: ink-bbox centering varies with each
-            # word's ascenders/descenders, so the main letter body sits at a
-            # slightly different height per label. Makeup's 'p' descender raises
-            # its caps to the visually-centered spot; nudge the others up to
-            # match (negative = up).
-            ty = 16 - th // 2 - bb[1] + OSYARE_BTN_TY_NUDGE.get(text, 0)
-            fill_img = Image.new("L", (192, 32), 255)
-            ImageDraw.Draw(fill_img).text((tx, ty), text, fill=0, font=f)
-            out_img = Image.new("L", (192, 32), 255)
-            ImageDraw.Draw(out_img).text((tx, ty), text, fill=0, font=f,
-                                         stroke_width=2, stroke_fill=0)
-            for y in range(32):
-                for x in range(192):
-                    if canvas[y][x] == 0:
-                        continue
-                    if fill_img.getpixel((x, y)) < 128:
-                        canvas[y][x] = 15
-                    elif out_img.getpixel((x, y)) < 128:
-                        canvas[y][x] = 1
-            # Route the 192x32 canvas into the 8x12 storage tiles.
-            # Relative tiles 0-15 are NEVER displayed by the button: the game
-            # reads each button from start+16 (OAM real == oam*2 == start+16),
-            # so the shown content is relative 16-111. The 24x4 -> 8x12 bijection
-            # happens to route the pill's lower-right display blocks onto relative
-            # 0-15, but those tiles fall outside the button and belong to the
-            # makeup/eyelash selection cursor -- a separate 64x64 sub-OBJ sprite
-            # at real tiles 80-143 whose bottom row is Finish's start+0..15
-            # (tiles 128-143). The overflow pass below already writes the same
-            # lower-right blocks to relative 96-111 where the button actually
-            # reads them, so skipping relative 0-15 is loss-free and stops the
-            # cursor from being overwritten by pill-body pixels.
-            for drow in range(4):
-                for dcol in range(24):
-                    rel = OSYARE_BTN_TILEMAP[drow][dcol]
-                    if rel < 16:
-                        continue
-                    stile = btn_start + rel
-                    for y in range(8):
-                        for x in range(0, 8, 2):
-                            bi = y * 4 + x // 2
-                            lo = canvas[drow * 8 + y][dcol * 8 + x] & 0xF
-                            hi = canvas[drow * 8 + y][dcol * 8 + x + 1] & 0xF
-                            tile_bytes[stile * 32 + bi] = lo | (hi << 4)
-            # The game reads each button's tiles via OAM real == oam*2 ==
-            # start+16, so the low-right (right third, drow 2-3) actually lands
-            # on chunk-4 tiles start+96..start+111. For the first three buttons
-            # that overflow falls in the next (also patched) button; the LAST
-            # button (Hair) overflows into otherwise-unpatched tiles (512-527)
-            # and would show the original background there, so write those
-            # low-right blocks too. (Earlier buttons' copies get overwritten by
-            # the next button's main pass, so only Hair's persists.)
-            for drow in (2, 3):
-                for col in range(8):
-                    stile = btn_start + 96 + (drow - 2) * 8 + col
-                    dcol = 16 + col
-                    for y in range(8):
-                        for x in range(0, 8, 2):
-                            bi = y * 4 + x // 2
-                            lo = canvas[drow * 8 + y][dcol * 8 + x] & 0xF
-                            hi = canvas[drow * 8 + y][dcol * 8 + x + 1] & 0xF
-                            tile_bytes[stile * 32 + bi] = lo | (hi << 4)
-            print(f"  osyare t{btn_start}: {text} (long template)")
 
     # Recompress and rebuild
     new_ancg = ancg_header + bytes(tile_bytes)
@@ -6922,8 +6006,9 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
                          star_rows: frozenset = frozenset()):
     """Patch an R00 file using its ARM9 chunk table.
 
-    Generic version of patch_st0 — works for any R00 with a chunk table
-    and repeated same-sized ANCG label chunks.
+    Works for any R00 with a chunk table and repeated same-sized ANCG label
+    chunks. The TSV has one row per distinct picture, in file order; every one
+    needs English that fits, or the build stops.
 
     label_start: first chunk index that is a label (skip header chunks).
     use_patched: read file/table from rom+arm9 instead of orig_rom (for
@@ -6934,8 +6019,6 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
               drawn from Segoe UI Symbol in the label's own fill and outline (the six
               career jobs).
     """
-    import csv
-
     if use_patched:
         source_arm9 = arm9
         orig_data = rom.getFileByName(filepath)
@@ -6947,25 +6030,14 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
     # Load translations, skipping already-English labels
     translations = {}
     skip_english = set()
-    tsv_path = DATA_DIR / labels_tsv
-    jp_char_counts = {}
-    with open(tsv_path, encoding="utf-8") as f:
-        reader = csv.DictReader(f, delimiter="\t")
-        for row in reader:
-            idx = int(row["index"])
-            jp = row.get("japanese", "")
-            en = row["english"]
-            if jp and not any(0x3040 <= ord(c) <= 0x30FF or
-                              0x4E00 <= ord(c) <= 0x9FFF or
-                              0x3400 <= ord(c) <= 0x4DBF for c in jp):
-                skip_english.add(idx)
-            else:
-                translations[idx] = en
-            jp_char_counts[idx] = sum(
-                1 for c in jp
-                if (0x3040 <= ord(c) <= 0x30FF) or (0x4E00 <= ord(c) <= 0x9FFF)
-                or (0x3400 <= ord(c) <= 0x4DBF)
-            )
+    for row in read_tsv(labels_tsv):
+        idx, jp, en = int(row["index"]), row["japanese"], row["english"]
+        if jp and not any(0x3040 <= ord(c) <= 0x30FF or
+                          0x4E00 <= ord(c) <= 0x9FFF or
+                          0x3400 <= ord(c) <= 0x4DBF for c in jp):
+            skip_english.add(idx)
+        else:
+            translations[idx] = en
     if skip_english:
         print(f"  {filepath}: skipping {len(skip_english)} already-English labels")
 
@@ -7015,9 +6087,15 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
         raise RuntimeError(f"{labels_tsv}: rows {extra} have no label in {filepath} "
                            f"({unique_count} distinct labels)")
 
+    missing = [k for k in range(unique_count)
+               if k not in skip_english and not translations.get(k, "").strip()]
+    if missing:
+        raise RuntimeError(f"{labels_tsv}: rows {missing} have no English; "
+                           "those buttons would stay Japanese")
+
     # Per-pixel background detection, grouped by button shape.
     from collections import Counter
-    n_sprites, tps, sw, sh = _tile_layout(tile_count)
+    n_sprites, _tps, sw, sh = _tile_layout(tile_count)
     w_px = n_sprites * sw * 8
     h_px = sh * 8
 
@@ -7123,6 +6201,8 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
             return None
         return chunk_kind.get(tsv_idx, "long")
 
+    smallest = {}       # font size -> rows drawn with it
+
     def render_button(text, orig_ancg_data, tsv_idx):
         orig_pixels = tiles_to_pixels(orig_ancg_data[8:], tile_count)
         kind = _short_or_long(tsv_idx)
@@ -7203,10 +6283,9 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
                 break
             fs -= 1
         else:
-            f = ImageFont.truetype(FONT_PATH, 6)
-            bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
-            bb = _level(bb, f)
-            tw, th = bb[2] - bb[0], bb[3] - bb[1]
+            raise RuntimeError(f"{labels_tsv} row {tsv_idx}: {text!r} does not fit "
+                               "its button; shorten it")
+        smallest[fs] = smallest.get(fs, []) + [tsv_idx]
         # PIL's text() draws the bbox with its left edge at tx+bb[0]
         # (and top edge at ty+bb[1]).  To center the glyph rectangle
         # we have to subtract bb[0] / bb[1] explicitly, otherwise
@@ -7282,9 +6361,9 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
     new_chunks = {}
     for label_idx, chunk_idx in enumerate(label_chunk_indices):
         tsv_idx = chunk_to_unique[label_idx]
-        text = translations.get(tsv_idx, None)
-        if text is None:
+        if tsv_idx in skip_english:
             continue
+        text = translations[tsv_idx]
         pixels = render_button(text, all_labels[label_idx], tsv_idx)
         tile_data = pixels_to_tiles(pixels, tile_count)
         new_ancg = all_labels[label_idx][:8] + tile_data
@@ -7293,6 +6372,11 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
             print(f"  {filepath} [{label_idx:3d}->tsv{tsv_idx}]: {text}")
         elif label_idx == 5:
             print(f"  {filepath}  ... ({len(translations)} labels total)")
+
+    tiny = {fs: sorted(set(rows)) for fs, rows in sorted(smallest.items()) if fs < 9}
+    if tiny:
+        print(f"  NOTE: small lettering in {labels_tsv}: "
+              + "; ".join(f"size {fs}: rows {rows}" for fs, rows in tiny.items()))
 
     # Rebuild file with ARM9 table update
     new_data = rebuild_r00(rom, arm9, filepath, table_addr, entries,
@@ -7319,8 +6403,6 @@ def patch_scenario_chr(rom, arm9, orig_rom):
     with the row-modal so the horizontal stripe gradient is preserved
     end-to-end. Render English text on top using the same ink palette.
     """
-    from collections import Counter
-
     orig_arm9 = orig_rom.arm9
     orig_data = orig_rom.getFileByName("bmp/scenario_chr.R00")
     entries = [read_chunk_entry(orig_arm9, SCENARIO_CHR_TABLE, i)
@@ -7331,60 +6413,9 @@ def patch_scenario_chr(rom, arm9, orig_rom):
     tile_bytes = bytearray(ancg[8:])
     ancg_header = ancg[:8]
 
-    W_T, W_PX, H_PX = 8, 96, 32  # Assembled canvas size (main + decoration)
-
-    def read_canvas(main_start):
-        """Read 96x32 canvas: main 64x32 (tiles main_start..+31) +
-        decoration 32x32 (tiles main_start+32..+47)."""
-        px = [[0] * W_PX for _ in range(H_PX)]
-        for t in range(32):
-            ti = main_start + t
-            col = (t % 8) * 8
-            row = (t // 8) * 8
-            tile = tile_bytes[ti * 32 : (ti + 1) * 32]
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    bi = y * 4 + x // 2
-                    px[row + y][col + x] = tile[bi] & 0xF
-                    px[row + y][col + x + 1] = (tile[bi] >> 4) & 0xF
-        for t in range(16):
-            ti = main_start + 32 + t
-            col = 64 + (t % 4) * 8
-            row = (t // 4) * 8
-            tile = tile_bytes[ti * 32 : (ti + 1) * 32]
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    bi = y * 4 + x // 2
-                    px[row + y][col + x] = tile[bi] & 0xF
-                    px[row + y][col + x + 1] = (tile[bi] >> 4) & 0xF
-        return px
-
-    def write_canvas(main_start, px):
-        for t in range(32):
-            ti = main_start + t
-            col = (t % 8) * 8
-            row = (t // 8) * 8
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    bi = y * 4 + x // 2
-                    lo = px[row + y][col + x] & 0xF
-                    hi = px[row + y][col + x + 1] & 0xF
-                    tile_bytes[ti * 32 + bi] = lo | (hi << 4)
-        for t in range(16):
-            ti = main_start + 32 + t
-            col = 64 + (t % 4) * 8
-            row = (t // 4) * 8
-            for y in range(8):
-                for x in range(0, 8, 2):
-                    bi = y * 4 + x // 2
-                    lo = px[row + y][col + x] & 0xF
-                    hi = px[row + y][col + x + 1] & 0xF
-                    tile_bytes[ti * 32 + bi] = lo | (hi << 4)
-
     # L/R HUD pills — same proven renderer as the Fashion (osyare) pills
     # (96x32: 64x32 main 8x4 from main_start + 32x32 decor 4x4, badge at one
-    # end).  read_canvas/write_canvas above are retained for reference but the
-    # render now goes through the shared _render_lr_pill helper.
+    # end).
     # (main_start, text, keep_L, keep_R, font_size, ty_nudge, sample_x0, sample_x1)
     for ms, text, keep_L, keep_R, font_size, ty_nudge, sx0, sx1 in [
             (32, "System",   27, 92, 14, 2, 31, 90),
@@ -7393,194 +6424,14 @@ def patch_scenario_chr(rom, arm9, orig_rom):
                         font_size, ty_nudge, sx0, sx1)
         print(f"  scenario_chr L/R: {text}")
 
-    # ── Also patch 96-tile dialogue choice buttons ──
-    import csv
-
     new_c1 = compress_with_header(ancg_header + bytes(tile_bytes))
+    rebuild_r00(rom, arm9, "bmp/scenario_chr.R00", SCENARIO_CHR_TABLE, entries,
+                orig_data, {1: new_c1})
 
-    # Load button translations, skipping already-English labels
-    translations = {}
-    scn_skip_en = set()
-    tsv_path = DATA_DIR / "scenario_chr_labels.tsv"
-    if tsv_path.exists():
-        with open(tsv_path, encoding="utf-8") as ftsv:
-            reader = csv.DictReader(ftsv, delimiter="\t")
-            for row in reader:
-                idx = int(row["index"])
-                jp = row.get("japanese", "")
-                en = row["english"]
-                if jp and not any(0x3040 <= ord(c) <= 0x30FF or
-                                  0x4E00 <= ord(c) <= 0x9FFF or
-                                  0x3400 <= ord(c) <= 0x4DBF for c in jp):
-                    scn_skip_en.add(idx)
-                else:
-                    translations[idx] = en
-        if scn_skip_en:
-            print(f"  scenario_chr buttons: skipping {len(scn_skip_en)} already-English labels")
-
-    # Find all 96-tile ANCG label chunks, deduplicating to match TSV indices
-    label_chunks = []
-    all_labels = []
-    scn_seen_tiles = {}
-    scn_chunk_to_unique = {}
-    scn_unique_count = 0
-    for i in range(SCENARIO_CHR_ENTRIES):
-        o, s = entries[i]
-        if o + s > len(orig_data):
-            raise RuntimeError(f"scenario_chr chunk {i}: entry runs past the file")
-        if s < 4:
-            continue
-        try:
-            dec, info = decode_lzss_blob(bytes(orig_data[o : o + s]))
-            if not info.get("match"):
-                raise RuntimeError(f"scenario_chr chunk {i} decodes to the wrong size")
-            if dec[:4] == b"ANCG":
-                n_tiles = (len(dec) - 8) // 32
-                if n_tiles == 96:
-                    seq = len(label_chunks)
-                    label_chunks.append(i)
-                    all_labels.append(dec)
-                    td = dec[8:]
-                    if td in scn_seen_tiles:
-                        scn_chunk_to_unique[seq] = scn_seen_tiles[td]
-                    else:
-                        scn_seen_tiles[td] = scn_unique_count
-                        scn_chunk_to_unique[seq] = scn_unique_count
-                        scn_unique_count += 1
-        except Exception as e:
-            # a skipped chunk would shift every later TSV row (see above)
-            raise RuntimeError(f"scenario_chr chunk {i} does not decode: {e}") from e
-    extra = sorted(k for k in translations if k >= scn_unique_count)
-    if extra:
-        raise RuntimeError(f"scenario_chr_labels.tsv: rows {extra} have no label "
-                           f"({scn_unique_count} distinct labels)")
-    scn_dupes = len(label_chunks) - scn_unique_count
-    if scn_dupes > 0:
-        print(f"  scenario_chr buttons: {len(label_chunks)} chunks, {scn_unique_count} unique, {scn_dupes} duplicates")
-
-    new_label_compressed = {}
-    if all_labels and translations:
-        # Use the same SHORT/LONG pill auto-classification and template
-        # rendering as patch_r00_with_table.  Scenario_chr dialogue
-        # choice buttons are 96-tile pill labels and all measure as
-        # LONG (174 px pill body) in the source data, but we run the
-        # classifier per-chunk anyway in case any short variants exist.
-        from collections import Counter as _Ctr2
-        all_pixels = [st0_tiles_to_pixels(lb[8:]) for lb in all_labels]
-
-        short_template = _game_pill(orig_rom, "scenario_chr", "short")
-        long_template = _game_pill(orig_rom, "scenario_chr", "long")
-        SHORT_ZONE = (45, 145)
-        LONG_ZONE = (24, 168)
-
-        scn_chunk_kind = {}
-        for seq, _ci in enumerate(label_chunks):
-            tsv_idx_s = scn_chunk_to_unique[seq]
-            if tsv_idx_s in scn_chunk_kind:
-                continue
-            opx = all_pixels[seq]
-            body = []
-            for x in range(192):
-                opaque = 0
-                grad = 0
-                for y in range(6, 26):
-                    v = opx[y][x]
-                    if v != 0:
-                        opaque += 1
-                        if 6 <= v <= 12:
-                            grad += 1
-                if opaque >= 16 and grad >= 8:
-                    body.append(x)
-            if body:
-                w_pill = body[-1] - body[0] + 1
-                scn_chunk_kind[tsv_idx_s] = "short" if w_pill <= 130 else "long"
-            else:
-                scn_chunk_kind[tsv_idx_s] = "long"
-
-        btn_font_size = 12
-
-        for label_idx, chunk_idx in enumerate(label_chunks):
-            tsv_idx = scn_chunk_to_unique[label_idx]
-            text = translations.get(tsv_idx, None)
-            if text is None:
-                continue
-            kind = scn_chunk_kind.get(tsv_idx, "long")
-            if kind == "short" and short_template is not None:
-                pixels = [row[:] for row in short_template]
-                zone_l, zone_r = SHORT_ZONE
-            elif long_template is not None:
-                pixels = [row[:] for row in long_template]
-                zone_l, zone_r = LONG_ZONE
-            else:
-                pixels = st0_tiles_to_pixels(all_labels[label_idx][8:])
-                zone_l, zone_r = (32, 160)
-            zone_w = zone_r - zone_l
-
-            fs = btn_font_size
-            while fs > 6:
-                f = ImageFont.truetype(FONT_PATH, fs)
-                bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
-                    (0, 0), text, font=f)
-                bb = _level(bb, f)
-                tw, th = bb[2] - bb[0], bb[3] - bb[1]
-                if tw <= zone_w - 4:
-                    break
-                fs -= 1
-            else:
-                f = ImageFont.truetype(FONT_PATH, 6)
-                bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox(
-                    (0, 0), text, font=f)
-                bb = _level(bb, f)
-                tw, th = bb[2] - bb[0], bb[3] - bb[1]
-
-            tx = (zone_w - tw) // 2 - bb[0]
-            ty = (32 - th) // 2 - bb[1]
-
-            fill_img = Image.new("L", (zone_w, 32), 255)
-            ImageDraw.Draw(fill_img).text((tx, ty), text, fill=0, font=f)
-            outline_img = Image.new("L", (zone_w, 32), 255)
-            ImageDraw.Draw(outline_img).text((tx, ty), text, fill=0,
-                                             font=f, stroke_width=2,
-                                             stroke_fill=0)
-            edge_img = Image.new("L", (zone_w, 32), 255)
-            ImageDraw.Draw(edge_img).text((tx, ty), text, fill=0,
-                                          font=f, stroke_width=3,
-                                          stroke_fill=0)
-
-            for y in range(32):
-                for x in range(zone_w):
-                    bx = zone_l + x
-                    if bx >= 192:
-                        continue
-                    if pixels[y][bx] == 0:
-                        continue
-                    if fill_img.getpixel((x, y)) < 128:
-                        pixels[y][bx] = 15
-                    elif outline_img.getpixel((x, y)) < 128:
-                        pixels[y][bx] = 1
-                    elif edge_img.getpixel((x, y)) < 128:
-                        pixels[y][bx] = 1
-
-            tile_data = st0_pixels_to_tiles(pixels)
-            new_ancg_btn = all_labels[label_idx][:8] + tile_data
-            new_label_compressed[chunk_idx] = compress_with_header(new_ancg_btn)
-
-        printed = 0
-        for li in range(len(label_chunks)):
-            ui = scn_chunk_to_unique[li]
-            t = translations.get(ui)
-            if t and printed < 5:
-                print(f"  scenario_chr [{li}->tsv{ui}]: {t}")
-                printed += 1
-            elif printed == 5:
-                print(f"  scenario_chr  ... ({len(translations)} labels total)")
-                printed += 1
-
-    # ── Single rebuild of scenario_chr.R00 ──
-    new_data = rebuild_r00(rom, arm9, "bmp/scenario_chr.R00",
-                           SCENARIO_CHR_TABLE, entries, orig_data,
-                           {**new_label_compressed, 1: new_c1})
-    print(f"  scenario_chr.R00: {len(orig_data):,} -> {len(new_data):,} bytes")
+    # The dialogue answers: 96-tile pills like everywhere else
+    patch_r00_with_table(rom, arm9, orig_rom, "bmp/scenario_chr.R00",
+                         SCENARIO_CHR_TABLE, SCENARIO_CHR_ENTRIES,
+                         "scenario_chr_labels.tsv", use_patched=True)
 
 
 # ── Idempotency: start every patched file from the original ROM ─────
@@ -7632,7 +6483,6 @@ PATCH_OP_FILES = {
     "schedule": ["bmp/schedule.R00"],
     "market": ["bmp/market.R00"],
     "mg_sel": ["bmp/mg_sel.R00"],
-    "item_list": [],                  # no-op; shared_back owns item_list.R00
     "st0": ["bmp/st0.R00"],
     "osyare": ["bmp/osyare.R00"],
     "scenario_chr": ["bmp/scenario_chr.R00"],
@@ -7644,15 +6494,11 @@ PATCH_OP_FILES = {
     "sound": ["bmp/sound.R00"],
     "map": ["bmp/map.R00"],
     "mg0_64": ["bmp/mg0.R00"],
-    "mg0_128": ["bmp/mg0.R00"],
     "mg0_sevens": ["bmp/mg0.R00"],
     "mg1": ["bmp/mg1.R00"],
-    "mg1_48": ["bmp/mg1.R00"],
     "mg4_256": ["bmp/mg4.R00"],
     "endsel_256": ["bmp/endsel.R00"],
     "endsel_128": ["bmp/endsel.R00"],
-    "mg_rslt_96": ["bmp/mg_rslt.R00"],
-    "mg_rslt_128": ["bmp/mg_rslt.R00"],
     "mg_rslt_buttons": ["bmp/mg_rslt.R00"],
     "shared_back": [c[0] for c in SHARED_BACK_CHUNKS],
     "notechr_page": ["bmp/note_chr.R00"],
@@ -7683,6 +6529,9 @@ PATCH_OP_FILES = {
     "schedule_labels": ["bmp/schedule.R00"],
     "money_box": [c[0] for c in MONEY_BOX_CHUNKS],
 }
+
+
+ALL_OPS = set(PATCH_OP_FILES) | {"arm9_labels"}
 
 
 def reset_r00_from_orig(rom, arm9, orig_rom, fname):
@@ -7741,7 +6590,8 @@ def render_job_card(dec, row):
 
     wipe(5, 41, 201, 84, (255, 255, 255))
     lines = row["blurb"].split("␤")
-    assert len(lines) <= 3, row
+    if len(lines) > 3:
+        raise RuntimeError(f"job_card_labels.tsv chunk {row['chunk']}: more than 3 lines")
     size = min(fit(t, [("arialbd.ttf", n) for n in (12, 11)], 194).size for t in lines)
     f = ImageFont.truetype(find_font("arialbd.ttf"), size)
     top = 63 - 14 * len(lines) // 2
@@ -7788,18 +6638,16 @@ def render_job_card(dec, row):
 
 
 def patch_job_cards(rom, arm9, orig_rom):
-    import csv
     fname = "bmp/job.R00"
     cur = bytes(rom.getFileByName(fname))
     entries = [read_chunk_entry(arm9, JOB_TABLE, i) for i in range(JOB_ENTRIES)]
     orig = orig_rom.getFileByName(fname)
     replace = {}
-    with open(DATA_DIR / "job_card_labels.tsv", encoding="utf-8") as fh:
-        for row in csv.DictReader(fh, delimiter="\t", quoting=csv.QUOTE_NONE):
-            ci = int(row["chunk"])
-            o, s = read_chunk_entry(orig_rom.arm9, JOB_TABLE, ci)
-            dec, _ = decode_lzss_blob(bytes(orig[o:o + s]))
-            replace[ci] = compress_with_header(render_job_card(dec, row))
+    for row in read_tsv("job_card_labels.tsv"):
+        ci = int(row["chunk"])
+        o, s = read_chunk_entry(orig_rom.arm9, JOB_TABLE, ci)
+        dec, _ = decode_lzss_blob(bytes(orig[o:o + s]))
+        replace[ci] = compress_with_header(render_job_card(dec, row))
     new = rebuild_r00(rom, arm9, fname, JOB_TABLE, entries, cur, replace)
     print(f"  {len(replace)} job cards: {len(cur):,} -> {len(new):,} bytes")
 
@@ -7815,7 +6663,7 @@ def patch_shift_screen(rom, arm9, orig_rom):
         o, s = entries[ci]
         dec, _ = decode_lzss_blob(cur[o:o + s])
         new = draw(dec)
-        assert len(new) == len(dec)
+        same_size(new, dec)
         replace[ci] = compress_with_header(new)
     new = rebuild_r00(rom, arm9, fname, JOB_TABLE, entries, cur, replace)
     print(f"  shift screen: {len(cur):,} -> {len(new):,} bytes")
@@ -7830,7 +6678,7 @@ def patch_makeup_headings(rom, arm9, orig_rom):
     o, s = entries[ci]
     dec, _ = decode_lzss_blob(cur[o:o + s])
     new = draw_headings(dec)
-    assert len(new) == len(dec)
+    same_size(new, dec)
     new = rebuild_r00(rom, arm9, fname, table, entries, cur, {ci: compress_with_header(new)})
     print(f"  makeup headings: {len(cur):,} -> {len(new):,} bytes")
 
@@ -7844,7 +6692,7 @@ def patch_meter_label(rom, arm9, orig_rom):
     o, s = entries[ci]
     dec, _ = decode_lzss_blob(cur[o:o + s])
     new = bytearray(draw_label(dec))
-    assert len(new) == len(dec)
+    same_size(new, dec)
     # the same chunk holds the Cooking / Photo Shoot / Ticket Check スタート!
     # sprite, identical to mg3's (part 3 review: it was never translated)
     tiles = new[8:]
@@ -7863,7 +6711,7 @@ def patch_skill_ratings(rom, arm9, orig_rom):
     o, s = entries[ci]
     dec, _ = decode_lzss_blob(cur[o:o + s])
     new = draw_ratings(dec)
-    assert len(new) == len(dec)
+    same_size(new, dec)
     new = rebuild_r00(rom, arm9, fname, ST3_TABLE, entries, cur, {ci: compress_with_header(new)})
     print(f"  skill ratings: {len(cur):,} -> {len(new):,} bytes")
 
@@ -7884,7 +6732,8 @@ def patch_arm9_labels(arm9: bytearray, orig_arm9: bytes) -> int:
     """Write ARM9_LABELS, checking the original bytes; returns how many."""
     n = 0
     for jp, en, addrs in ARM9_LABELS:
-        assert len(jp) == len(en), en
+        if len(jp) != len(en):
+            raise RuntimeError(f"ARM9 label {en!r} is not as long as the Japanese")
         for addr in addrs:
             off = addr - BASE
             if bytes(orig_arm9[off:off + len(jp)]) != jp:
@@ -7907,18 +6756,14 @@ def main() -> int:
     parser.add_argument("--rom-in", default=str(ROOT / "roms/YNAJA4_00_patched.nds"))
     parser.add_argument("--rom-out", default=str(ROOT / "roms/YNAJA4_00_patched.nds"))
     parser.add_argument("--skip", nargs="*", default=[],
-                        help="Skip specific patches: st1 st0 osyare loc_com")
+                        metavar="NAME",
+                        help="Leave these groups of pictures out: "
+                             + " ".join(sorted(ALL_OPS)))
     args = parser.parse_args()
     skip = set(args.skip)
-
-    # Phase 4B reverts (user decision 2026-06-07): leave these as original JP.
-    # mg1_48 = Sevens round headers (第N回 emblem; OLD-shared left junk residue).
-    # mg0_128 = ranking emblems (1位-4位; restore the stylized original art).
-    # (endsel_256 narration is now TRANSLATED via patch_endsel_narration — the
-    #  full-text-region maroon flat-fill removes the index-sharing text cleanly.)
-    # Forcing these into skip makes their `if "<name>" not in skip` guards no-op,
-    # so the chunks stay byte-identical to the original ROM. See r00_audit_ledger.
-    skip |= {"mg1_48", "mg0_128"}
+    unknown = sorted(skip - ALL_OPS)
+    if unknown:
+        parser.error(f"--skip: no such group: {' '.join(unknown)}")
 
     # Find out now, not after the whole run, that the output is locked
     # (typically BizHawk holding the ROM open).
@@ -8000,21 +6845,11 @@ def main() -> int:
     # patch_r00_with_table for sound which rewrites the whole sound.R00
     # from orig_rom.  See "Shared OBJ Back button" block below.
 
-    if "item_list" not in skip:
-        print("\nPatching item_list.R00 (item list Back button)...")
-        patch_item_list(rom, arm9, orig_rom)
-
     if "st0" not in skip:
         print("\nPatching st0.R00 (quiz answers)...")
         patch_st0(rom, arm9, orig_rom)
 
     if "osyare" not in skip:
-        # patch_fashion_lr_clear disabled — chunk 0 text tiles are NOT
-        # the Fashion L/R katakana. The katakana is runtime-font-rendered
-        # into BG VRAM at tile positions 186+ AFTER chunk 0 loads.
-        # Clearing chunk 0 text tiles only damages room background.
-        # R4 fix requires ARM9 font-engine modification (see R4_INVESTIGATION.md).
-        # patch_fashion_lr_clear(rom, arm9, orig_rom)
         print("\nPatching osyare.R00 (fashion menu)...")
         patch_osyare(rom, arm9, orig_rom)
         # Fashion bottom-screen L/R pills (sub-OBJ, chunk-4 tiles 528/576).
@@ -8072,13 +6907,6 @@ def main() -> int:
         print("\nPatching mg0.R00 (announcement graphics 5/7/9, flashy restyle)...")
         patch_mg0_announce(rom, arm9, orig_rom)
 
-    if "mg0_128" not in skip:
-        print("\nPatching mg0.R00 (minigame rankings, 128t)...")
-        patch_r00_with_table(rom, arm9, orig_rom, "bmp/mg0.R00",
-                             0x02064DA4, 19, "mg0_128_labels.tsv",
-                             tile_count=128, label_start=0,
-                             use_patched="mg0_64" not in skip)
-
     if "mg0_sevens" not in skip:
         print("\nPatching mg0.R00 (Sevens Pass/OK buttons, chunk 3)...")
         patch_mg0_sevens_buttons(rom, arm9, orig_rom)
@@ -8089,13 +6917,6 @@ def main() -> int:
                              0x020E0434, 606, "mg1_labels.tsv",
                              tile_count=96, label_start=0,
                              use_patched="mg1_text" not in skip, own_pill=True)
-
-    if "mg1_48" not in skip:
-        print("\nPatching mg1.R00 (round headers, 48t)...")
-        patch_r00_with_table(rom, arm9, orig_rom, "bmp/mg1.R00",
-                             0x020E0434, 606, "mg1_48_labels.tsv",
-                             tile_count=48, label_start=0,
-                             use_patched="mg1" not in skip)
 
     if "mg4_256" not in skip:
         print("\nPatching mg4.R00 (topic/instruction banners, 256t)...")
@@ -8108,19 +6929,6 @@ def main() -> int:
     if "endsel_128" not in skip:
         print("\nPatching endsel.R00 (ending-choice cards, 128t = 8x16)...")
         patch_endsel_cards(rom, arm9, orig_rom)
-
-    if "mg_rslt_96" not in skip:
-        print("\nPatching mg_rslt.R00 (minigame effects, 96t)...")
-        patch_r00_with_table(rom, arm9, orig_rom, "bmp/mg_rslt.R00",
-                             0x020EAB50, 37, "mg_rslt_96_labels.tsv",
-                             tile_count=96, label_start=0)
-
-    if "mg_rslt_128" not in skip:
-        print("\nPatching mg_rslt.R00 (minigame results, 128t)...")
-        patch_r00_with_table(rom, arm9, orig_rom, "bmp/mg_rslt.R00",
-                             0x020EAB50, 37, "mg_rslt_128_labels.tsv",
-                             tile_count=128, label_start=0,
-                             use_patched="mg_rslt_96" not in skip)
 
     if "mg_rslt_buttons" not in skip:
         print("\nFixing mg_rslt.R00 Continue/Quit buttons (custom render)...")
@@ -8188,16 +6996,6 @@ def main() -> int:
     if "shift_screen" not in skip:
         print("\nPatching job.R00 (work shift screen)...")
         patch_shift_screen(rom, arm9, orig_rom)
-
-    # DISABLED: patch_map_L_overlay was patching chunk 29 of map.R00 as
-    # the L button label, but chunk 29 is actually the ファミレス
-    # (Family Diner) location-name overlay.  Patching it to "System"
-    # clobbered the location name — root cause of S3 "System" bug.
-    # The L button label on the bottom screen comes from chunk 5 (SUB
-    # OBJ), not chunk 29 (MAIN OBJ location name display).
-    # if "map_L_overlay" not in skip:
-    #     print("\nPatching map.R00[29] L 'システム' overlay -> 'System'...")
-    #     patch_map_L_overlay(rom, arm9, orig_rom)
 
     if "map_ui_buttons" not in skip:
         print("\nPatching map.R00[5] Back + Move buttons...")

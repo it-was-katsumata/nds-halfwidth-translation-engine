@@ -13,8 +13,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 from bg_labels import Picture, redraw_tagline
 from fonts import find_font
-from leftover_labels import Canvas, coverage, fit
+from leftover_labels import coverage, fit
 from section_blob import decode_blob, encode_blob
+from tile_canvas import Canvas
 
 SCALE = 8
 PICTURE_MAX_TILES = 768                 # the largest full-screen picture in sn_bg.R00

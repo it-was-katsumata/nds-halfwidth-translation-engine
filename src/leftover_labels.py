@@ -9,16 +9,15 @@
 """
 from __future__ import annotations
 
-import csv
 import struct
 from collections import Counter
-from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
 from fonts import find_font
+from label_files import read_tsv
+from tile_canvas import Canvas
 
-SHOP = Path(__file__).resolve().parents[1] / "translation_data" / "shop_labels.tsv"
 ITEM_FIRST, ITEM_COUNT = 449, 224
 SCALE = 8
 
@@ -30,36 +29,12 @@ def is_japanese(text):
 def load_item_names(shop_chunks):
     """Item number -> English name. `shop_chunks`: the original bytes of the 224 shop
     buttons; shop_labels.tsv numbers them with repeated pictures left out."""
-    with open(SHOP, encoding="utf-8") as f:
-        rows = {int(r["index"]): r for r in csv.DictReader(f, delimiter="\t")}
+    rows = {int(r["index"]): r for r in read_tsv("shop_labels.tsv")}
     number = {}
     ids = [number.setdefault(c, len(number)) for c in shop_chunks]
     if len(ids) != ITEM_COUNT or sorted(rows) != list(range(len(number))):
         raise RuntimeError("shop_labels.tsv does not match the shop buttons")
     return {i: rows[n]["english"] for i, n in enumerate(ids) if is_japanese(rows[n]["japanese"])}
-
-
-class Canvas:
-    """A sprite group as one canvas; parts are (first tile, w, h in tiles, x, y)."""
-
-    def __init__(self, tiles, parts):
-        self.tiles, self.parts = tiles, parts
-        self.w = max(x + w * 8 for _, w, _, x, _ in parts)
-        self.h = max(y + h * 8 for _, _, h, _, y in parts)
-        self.px = [[0] * self.w for _ in range(self.h)]
-        for o, shift, x, y in self._cells():
-            self.px[y][x] = tiles[o] >> shift & 15
-
-    def _cells(self):
-        for first, w, h, x0, y0 in self.parts:
-            for y in range(h * 8):
-                for x in range(w * 8):
-                    t = first + y // 8 * w + x // 8
-                    yield t * 32 + y % 8 * 4 + x % 8 // 2, 4 * (x & 1), x0 + x, y0 + y
-
-    def save(self):
-        for o, shift, x, y in self._cells():
-            self.tiles[o] = self.tiles[o] & ~(15 << shift) & 255 | self.px[y][x] << shift
 
 
 def coverage(size, items, grow):
