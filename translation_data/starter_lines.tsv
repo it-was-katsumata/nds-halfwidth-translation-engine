@@ -320,7 +320,7 @@ ram_va	group	english
 0x020804dc	layout	Meet Naoki at the Family Diner
 0x020804f8	layout	Meet Hachi at the Family Diner
 0x02080514	layout	Meet Hachi at the Family Diner
-0x02080530	layout	Meal with Reira at the beef bowl place
+0x02080530	layout	Meal with Reira at the gyudon place
 0x0208054c	layout	Moving day! 10:00 ~ OK
 0x02080568	layout	Meet Ren at PARADISE
 0x02080584	layout	Meet Reira at the Family Diner
@@ -713,9 +713,9 @@ ram_va	group	english
 0x0208b714	value	By the way, [NAME], did you know?
 0x0208b780	value	If you run into him, [NAME], say hi, okay?
 0x0208b901	value	#[VAL]! Nothing feels better than that.
-0x0208b924	value	I had fun, whatever my rank.
+0x0208b924	value	#[VAL], but I had fun.
 0x0208bc0b	value	Oh! It's time for my [NAME]interview.
-0x0208bc37	value	Oh! It's time for my [NAME]shift.
+0x0208bc37	value	Oh! It's time for my [NAME]shift!
 0x0208bee6	value	[NAME], could you make a display card for the CDs out front?
 0x0208c43a	value	[NAME], everyone always loves the display cards you make!
 0x0208c613	value	Oh! It's time for my [NAME]interview.
@@ -746,7 +746,7 @@ ram_va	group	english
 0x0208fdbe	value	You heard us, [NAME]? If you're up for it, call me.
 0x0208fdf2	item	New job added: "Editorial Dept. - Music Writer".
 0x0208ffcb	value	Admission is [PRICE] yen.
-0x0209063e	value	[NAME]. Do you have a minute?
+0x0209063e	value	[NAME]. Got a minute?
 0x020907da	value	[NAME]. Got a minute?
 0x02090906	item	New job added: "Design Office - Designer".
 0x02090c49	item	New job added: "Photo Studio - Studio Photographer".
@@ -974,7 +974,7 @@ ram_va	group	english
 0x020b36aa	value	Really? Thank you, [NAME]!
 0x020b3847	value	Never mind that, [NAME]. First you have to find your own goal, right?
 0x020b39d9	value	Hellooo♥ Is this [NAME]?
-0x020b39f4	value	I'm at the beef bowl place right now. [NAME], can you come too?
+0x020b39f4	value	I'm at the gyudon place right now. [NAME], can you come too?
 0x020b3b20	value	Oh! [NAME]!
 0x020b3c62	value	But that's not the only reason I asked you, [NAME].
 0x020b3d3e	value	It was! By the way, [NAME], do you have a job right now?
@@ -1095,7 +1095,7 @@ ram_va	group	english
 0x020bf565	value	Your hourly pay went up to [PRICE] yen.
 0x020bf593	value	[NAME]hourly pay went down to [PRICE] yen.
 0x020bf595	value	Your hourly pay went down to [PRICE] yen.
-0x020bf5c4	value	You got paid.
+0x020bf5c4	value	You earned [INCOME] yen.
 0x020bf932	value	[NAME]pay: [MONEY] yen.
 0x020bf934	value	Your pay: [MONEY] yen.
 0x020bf957	value	You now have [MONEY] yen.
@@ -1382,4 +1382,4 @@ ram_va	group	english
 0x020e438c	intro	Would you cook Western or ethnic food?
 0x020e913c	intro	My nickname is...
 0x020e9148	intro	My last name is...
-0x020e9158	intro	My first name is...
+0x020e9158	intro	My name is...

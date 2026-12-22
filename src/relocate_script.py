@@ -17,6 +17,8 @@ Outputs:
   translation_data/relocate_cmd_report.tsv -- placeholder/CMD binding
                                      problems (header only when clean)
 
+A character the game's font does not have stops the build too.
+
 Every placeholder must bind to a JP value CMD of its type and every JP value
 CMD in the message body must be used; otherwise the build stops with a
 report.  Accepted exceptions go in translation_data/lint_allowlist.tsv
@@ -83,6 +85,15 @@ NARR_TABLE_MAX_DELTA = 10
 
 CMD_2BYTE = {0x01, 0x02, 0x03, 0x04, 0x05, 0x09, 0x0B}
 CMD_1BYTE = {0x06, 0x07, 0x08, 0x0C, 0x0E, 0x0F, 0x0A, 0x0D}
+
+# Status line of the work shift screen. FUN_0203da94 fills in 01 = weekday and
+# 02 = "AM 00"; everything else is copied. The line goes through a 52-byte stack
+# buffer and a 200 px strip (6 px a letter).
+STATUS_TEMPLATES = {
+    0x02082934: (b"\x01\x90 \x02:00  ", "Available"),      # 変更OK
+    0x02082A70: (b"\x01\x90 \x02:00  ", "Off hours"),      # 時間外です
+    0x02082944: (b"\x01\x90", " is a day off"),           # は、定休日です
+}
 
 PLACEHOLDER_RE = re.compile("|".join(re.escape(p) for p in PLACEHOLDER_CMDS))
 
@@ -171,8 +182,9 @@ def bind_placeholders(text: str, prefix_cmds: list[bytes],
     after them.  A placeholder takes the earliest unbound value CMD its type
     allows (``text_rules.PLACEHOLDER_CMDS``), prefix first — so a leading
     name CMD feeds the [NAME] instead of printing the name a second time.
-    Non-value prefix CMDs (0x04/0x09/0x0B, 0x0A, ...) and unbound prefix
-    value CMDs stay in the emitted prefix; unbound body value CMDs are lost.
+    Non-value prefix CMDs (0x04/0x09/0x0B, 0x0A, ...) stay in the emitted
+    prefix. An unbound value CMD is a problem in both places: in the prefix it
+    prints its value in front of the text, in the body it is lost.
 
     Returns ``(prefix_bytes, one CMD or None per placeholder, problems)``,
     problems being ``(check_code, detail)`` pairs.
@@ -205,6 +217,11 @@ def bind_placeholders(text: str, prefix_cmds: list[bytes],
     prefix = b"".join(c for i, c in enumerate(prefix_cmds) if i not in used_prefix)
     dropped = [c for k, (in_pfx, _, c) in enumerate(pool)
                if k not in used and not in_pfx]
+    stray = [c for k, (in_pfx, _, c) in enumerate(pool) if k not in used and in_pfx]
+    if stray:
+        problems.append(("cmd_stray",
+                         f"JP value CMD(s) {fmt_cmds(stray)} at the start would print a bare "
+                         f"value in front of the English; use a placeholder for it"))
     if dropped:
         problems.append(("cmd_dropped",
                          f"JP value CMD(s) {fmt_cmds(dropped)} not used by any placeholder"))
@@ -290,7 +307,7 @@ def split_leading_cmds(orig: bytes) -> tuple[bytes, int]:
 
 
 def script_op_length(region: bytes, pos: int) -> int:
-    """Length of the script opcode (0x10-0x16) at *pos* (as cf_walk_collect)."""
+    """Length of the script opcode (0x10-0x16) at *pos* ."""
     op = region[pos]
     end = len(region)
     if op == 0x10:
@@ -492,27 +509,11 @@ def cf_walk_collect(region_bytes: bytes, msg_n_by_offset: dict[int, int],
             if b == 0x00:
                 pos += 1
                 continue
-            if b == 0x10:
-                instr_ranges.append((pos, 4))
-                pos += 4
-                continue
-            if b == 0x11:
-                ln = op11_length(region_bytes, pos)
-                instr_ranges.append((pos, ln))
+            if 0x10 <= b <= 0x15:
+                ln = script_op_length(region_bytes, pos)
+                if b not in (0x12, 0x13, 0x14):
+                    instr_ranges.append((pos, ln))
                 pos += ln
-                continue
-            if b == 0x12:
-                p = pos + 1
-                while p < end and region_bytes[p] != 0:
-                    p += 1
-                pos = p + 1
-                continue
-            if b in (0x13, 0x14):
-                pos += 1
-                continue
-            if b == 0x15:
-                instr_ranges.append((pos, 2))
-                pos += 2
                 continue
             if b == 0x16:
                 sub = region_bytes[pos + 1] if pos + 1 < end else 0
@@ -668,6 +669,14 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
     n_no_en    = 0
     n_shifted  = 0
     unmapped_total: list[tuple[int, list[str]]] = []
+
+    def enc(text: str, va: int, bound=None) -> bytes:
+        """encode_english, remembering characters the font does not have."""
+        data, missing = encode_english(text, inv, bound)
+        if missing:
+            unmapped_total.append((va, missing))
+        return data
+
     # (va, check, detail, en_text, jp_cmds) for placeholder/CMD binding
     cmd_problems: list[tuple[int, str, str, str, str]] = []
 
@@ -749,13 +758,13 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
         cmd_prefix, bound, problems = bind_placeholders(
             en_text, prefix_cmds, [c for c in body_cmds if c[0] in VALUE_CMDS])
         for check, detail in problems:
+            if check == "cmd_stray" and va in STATUS_TEMPLATES:
+                continue        # composed below, with the weekday the CMD prints
             cmd_problems.append((va, check, detail, en_text,
                                  f"prefix: {fmt_cmds(prefix_cmds)}; "
                                  f"body: {fmt_cmds(body_cmds)}"))
 
-        en_bytes, unmapped = encode_english(en_text, inv, bound)
-        if unmapped:
-            unmapped_total.append((va, unmapped))
+        en_bytes = enc(en_text, va, bound)
 
         # 09 00 centres one row of narration; like the JP, put it before every row.
         if centred:
@@ -770,8 +779,8 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
             if cut1 or cut2:
                 print(f"ERROR: the job help at 0x{va:08x} is too long")
                 return 1
-            en_bytes = (encode_english(head, inv)[0] + b"\x04\x10\x0a\x0a"
-                        + encode_english(rest, inv)[0])
+            en_bytes = (enc(head, va) + b"\x04\x10\x0a\x0a"
+                        + enc(rest, va))
 
         en_addr = EN_TEXT_BANK_BASE + len(text_bank)
         new_msg = cmd_prefix + en_bytes + b"\x00\x00"
@@ -909,7 +918,7 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
     for va, en_name in CHAR_NAME_TRANSLATIONS.items():
         if va in en_addr_by_va:
             continue
-        en_bytes_enc, _ = encode_english(en_name, inv)
+        en_bytes_enc = enc(en_name, va)
         en_addr = EN_TEXT_BANK_BASE + len(text_bank)
         text_bank.extend(en_bytes_enc + b"\x00\x00")
         msg_remap.append((va, en_addr))
@@ -1024,15 +1033,6 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
         0x02082748: "Sunday",
     }
 
-    # Status line of the work shift screen. FUN_0203da94 fills in 01 = weekday and
-    # 02 = "AM 00"; everything else is copied. The line goes through a 52-byte stack
-    # buffer and a 200 px strip (6 px a letter).
-    STATUS_TEMPLATES = {
-        0x02082934: (b"\x01\x90 \x02:00  ", "Available"),      # 変更OK
-        0x02082A70: (b"\x01\x90 \x02:00  ", "Off hours"),      # 時間外です
-        0x02082944: (b"\x01\x90", " is a day off"),           # は、定休日です
-    }
-
     # What FUN_0203cc98 returns instead of a job's text when the job number is invalid.
     INVALID_JOB_TEXT = {0x02082768: "Interview N/A", 0x020827B4: "Work N/A"}
 
@@ -1096,7 +1096,7 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
                 continue
             if ptr in fixed:
                 en_text = fixed[ptr]
-                en_bytes_enc, _ = encode_english(en_text, inv)
+                en_bytes_enc = enc(en_text, ptr)
                 en_addr = EN_TEXT_BANK_BASE + len(text_bank)
                 text_bank.extend(en_bytes_enc + b"\x00\x00")
                 ptr_patches.append((arm9_off, en_addr))
@@ -1105,7 +1105,7 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
 
             if ptr in STATUS_TEMPLATES:
                 head, en_text = STATUS_TEMPLATES[ptr]
-                en_bytes_enc = head + encode_english(en_text, inv)[0]
+                en_bytes_enc = head + enc(en_text, ptr)
                 # weekday 1+9 bytes, time 1+5, a page byte after each
                 assert len(en_bytes_enc) + 18 < 52, en_text
                 en_addr = EN_TEXT_BANK_BASE + len(text_bank)
@@ -1138,7 +1138,7 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
                 n_cat_b_skip += 1
                 continue
 
-            en_bytes_enc, _ = encode_english(en_text, inv)
+            en_bytes_enc = enc(en_text, found_va)
             # Job names (offset 0x00) need trailing space so that
             # script dialog reads "[Job Name] [template]" with a gap.
             # Calendar_Event_Compositor adds \n after null, so the
@@ -1157,13 +1157,6 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
     if n_cat_b_total:
         print(f"Category B total: {n_cat_b_total} pointer patches "
               f"({n_cat_b_skip} skipped — no translation or template)")
-
-    # Write pointer patches for build_patched_rom.py
-    patches_buf = bytearray()
-    patches_buf.extend(struct.pack("<I", len(ptr_patches)))
-    for arm9_off, new_addr in ptr_patches:
-        patches_buf.extend(struct.pack("<II", arm9_off, new_addr))
-    out_ptr_patches.write_bytes(bytes(patches_buf))
 
     # ── Shop order lines (Family Diner, cafes, bars...) ────────────
     # The order prompt is one message per item:
@@ -1200,8 +1193,8 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
                  if c[0] in NUMBER_CMDS]
         if not run2 or not item_en or len(money) != 1:
             continue
-        line1, _ = encode_english(SHOP_MONEY_LINE, inv, money)
-        line2, _ = encode_english(item_en, inv)
+        line1 = enc(SHOP_MONEY_LINE, p_va, money)
+        line2 = enc(item_en, item_va)
         en_addr = EN_TEXT_BANK_BASE + len(text_bank)
         text_bank.extend(run1 + line1 + b"\x0a" + run2 + line2 + b"\x00\x00")
         msg_remap.append((p_va, en_addr))
@@ -1280,23 +1273,40 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
 
     # Sort and deduplicate remap by jp_va
     msg_remap.sort(key=lambda p: p[0])
-    seen: set[int] = set()
-    deduped: list[tuple[int, int]] = []
-    dups = 0
+    first: dict[int, int] = {}
+    clashes = []
     for jp_va, en_va in msg_remap:
-        if jp_va in seen:
-            dups += 1
-            continue
-        seen.add(jp_va)
-        deduped.append((jp_va, en_va))
-    msg_remap = deduped
-    if dups:
-        print(f"WARNING: {dups} duplicate jp_va entries removed from remap")
+        if first.setdefault(jp_va, en_va) != en_va:
+            clashes.append((jp_va, first[jp_va], en_va))
+    msg_remap = list(first.items())
+
+    def bank_text(en_va: int) -> bytes:
+        at = en_va - EN_TEXT_BANK_BASE
+        return bytes(text_bank[at:text_bank.index(b"\0\0", at)])
+    clashes = [c for c in clashes if bank_text(c[1]) != bank_text(c[2])]
+    for jp_va, kept, other in clashes:
+        print(f"WARNING: 0x{jp_va:08x} has two different English texts; the first is used: "
+              f"{bank_text(kept)!r} / {bank_text(other)!r}")
 
     err = check_sizes(len(text_bank), 4 + 8 * len(msg_remap))
     if err:
         print(f"ERROR: {err}")
         return 1
+
+    if unmapped_total:
+        print(f"{'ERROR' if strict else 'WARNING'}: characters the game's font does not have:")
+        for va, chars in unmapped_total:
+            print(f"    0x{va:08x}  {' '.join(sorted(set(chars)))}")
+        if strict:
+            print("Replace them, or rerun with --warn-only to print '?' instead. "
+                  "Nothing was written.")
+            return 1
+
+    # Write pointer patches for build_patched_rom.py
+    patches_buf = bytearray(struct.pack("<I", len(ptr_patches)))
+    for arm9_off, new_addr in ptr_patches:
+        patches_buf.extend(struct.pack("<II", arm9_off, new_addr))
+    out_ptr_patches.write_bytes(bytes(patches_buf))
 
     # Write text bank
     out_bin.write_bytes(bytes(text_bank))

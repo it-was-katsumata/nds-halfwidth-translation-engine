@@ -17,7 +17,7 @@ from pathlib import Path
 
 # Location-info bubble VAs — Ghidra-verified from ROM pointer tables.
 # These entries render inside the narrow location-info bubble (FUN_02027120)
-# and must be wrapped at 15 halfwidth chars.
+# and must be wrapped at 16 halfwidth chars.
 #
 # Source: struct at 0x02066700 (34 entries x 0x14, pointer at +0x0C)
 #         + status label table at 0x02066158 (8 entries x 4B pointer)
@@ -92,10 +92,13 @@ ITEM_DESC_RANGE = (0x0207CA00, 0x0207EF00)  # shop / inventory descriptions
 MEMO_RANGE      = (0x0207EF00, 0x02080000)  # bottom-screen memo / character info
 SCHEDULE_RANGE  = (0x02080000, 0x02081000)  # character / band / fixed events
 # Warnings in the small pop-up of the work shift screen (pointer table 0x02081870,
-# drawn by FUN_0203d624): two lines of 21 letters. Each has a second row 2 bytes on.
+# drawn by FUN_0203d624): two lines of 20 letters. Each has a second row 2 bytes on.
 SHIFT_WARNING_VAS: frozenset[int] = frozenset(
     va + d for d in (0, 2)
     for va in (0x020833CC, 0x020835C4, 0x02083438, 0x0208360C, 0x020835E8, 0x02083708))
+# The speech bubble of the name-entry screen (pointer table 0x020E8F3C, drawn by
+# FUN_02050cd4): one line of 18 letters, seen in game; the 19th is cut off.
+NAME_PROMPT_VAS: frozenset[int] = frozenset({0x020E913C, 0x020E9148, 0x020E9158})
 JOB_HELP_RANGE  = (0x02083000, 0x02084000)  # job help, constraints, menu options
 SHOP_ORDER_RANGE = (0x020DE480, 0x020DEC40)  # '所持金 円 / < item...price円 >' order prompts
 # First line of every shop order prompt (所持金 [value] 円); relocate_script builds the
@@ -111,6 +114,7 @@ SCREEN_LAYOUT: dict[str, tuple[int, int, bool]] = {
     "schedule":        (26,  3, True),
     "narration":       (34,  9, False),
     "shift_warning":   (20,  2, True),
+    "name_prompt":     (18,  1, False),
     "job_help":        (28,  8, False),
     "item_desc":       (14,  6, False),
     "memo":            (32,  8, False),
@@ -136,6 +140,8 @@ def screen_kind(va: int) -> str:
         return "narration"
     if va in SHIFT_WARNING_VAS:
         return "shift_warning"
+    if va in NAME_PROMPT_VAS:
+        return "name_prompt"
     if _in(va, JOB_HELP_RANGE):
         return "job_help"
     if _in(va, ITEM_DESC_RANGE):
@@ -205,7 +211,7 @@ CHECK_CODES = (
     # lint_translations.py
     "unknown_token", "truncated", "placeholder_adjacent",
     # relocate_script.py CMD binding
-    "cmd_type_mismatch", "cmd_missing", "cmd_dropped",
+    "cmd_type_mismatch", "cmd_missing", "cmd_dropped", "cmd_stray",
 )
 
 
