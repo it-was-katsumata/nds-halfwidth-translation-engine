@@ -742,41 +742,28 @@ def patch_mg3_banners(rom, arm9, orig_rom):
                 tx, ty = i % tw, i // tw
                 put_tile(tile_bytes, t0 + i, cv, dx + tx * 8, dy + ty * 8)
 
-    def bbox_center(cv, cls):
-        pts = [(x, y) for y, row in enumerate(cv)
-               for x, v in enumerate(row) if v in cls]
-        if not pts:
-            return len(cv[0]) // 2, len(cv) // 2
-        return ((min(x for x, _ in pts) + max(x for x, _ in pts) + 1) // 2,
-                (min(y for _, y in pts) + max(y for _, y in pts) + 1) // 2)
-
     # ---- spec 17: instruction banner ----
+    # Black letters on a checkerboard, like the mg4 banners. The window is x 26-229; the
+    # letters stay within x 30-225, so each row is refilled from its two clean pixels.
     parts = [(748, 8, 4, 0, 0), (780, 8, 4, 64, 0),
              (812, 8, 4, 128, 0), (844, 8, 4, 192, 0)]
     cv = decode(parts)
-    INK = {1, 2, 4, 5, 7, 8, 9, 11, 12}
-    gcx, gcy = bbox_center(cv, INK)
-    # dither parity from a clean interior patch (x24,y9)
-    par = (24 + 9) % 2 if cv[9][24] == 13 else (24 + 9 + 1) % 2
-    for y in range(9, 23):
-        for x in range(24, 252):
-            if cv[y][x] in INK:
-                cv[y][x] = 13 if (x + y) % 2 == par else 15
-    # centred on the window it is drawn in (x 24-251), not on the Japanese: a
-    # longer line drawn from x 128 lost the C of "Check" (part 3 quick review)
     text = "Does it match the layout above?"
-    f = ImageFont.truetype(FONT_PATH, 13)
-    bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
-    tx = (24 + 252) // 2 - (bb[2] - bb[0]) // 2 - bb[0]
-    if tx + bb[0] < 26 or tx + bb[2] > 250:
-        raise RuntimeError(f"mg3 banner: {text!r} does not fit x 24-251")
-    ty = gcy - (bb[3] - bb[1]) // 2 - bb[1]
-    fimg = Image.new("L", (256, 32), 255)
-    ImageDraw.Draw(fimg).text((tx, ty), text, fill=0, font=f)
+    font = ImageFont.truetype(find_font("arialbd.ttf"), 12)
+    if font.getlength(text) > 194:
+        raise RuntimeError(f"mg3 banner: {text!r} does not fit its window")
     for y in range(9, 23):
-        for x in range(24, 252):
-            if fimg.getpixel((x, y)) < 128:
-                cv[y][x] = 1
+        if set(cv[y][28:30]) != MG4_CHECKER:
+            raise RuntimeError(f"mg3 banner: row {y} has no clean checkerboard")
+        for x in range(30, 226):
+            cv[y][x] = cv[y][28 + (x & 1)]
+    img = Image.new("L", (256, 32), 0)
+    ImageDraw.Draw(img).text((128, 20), text, fill=255, font=font, anchor="ms")
+    for y in range(9, 23):
+        for x in range(30, 226):
+            v = MG4_INK[round(img.getpixel((x, y)) / 51)]
+            if v:
+                cv[y][x] = v
     encode(parts, cv)
     print(f"  mg3 instruction banner: {text}")
 
