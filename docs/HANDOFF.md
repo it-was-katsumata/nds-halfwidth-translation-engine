@@ -373,7 +373,7 @@ Flash_data, which the older tools could not.
    at the middle left of 48. The answer buttons on 32-38 stay empty (user's choice). `bmp/sn_bg.R00` 31-50
    (rules) and 51-70 (titles). Text in `translation_data/mg_guide_labels.tsv`, drawn by
    `src/mg_guides.py` (op `mg_guides` in step 7, replaces `snbg_photoshoot`). Wording
-   reviewed by a second agent. The faint 第N問 on cards 56-58 stays Japanese, like the
+   reviewed by a second agent. (Later: 第N問 on cards 56-58 is "Question N" too.) It had stayed Japanese, like the
    in-game emblem.
 3. Memo hints: in English, confirmed by the user 2026-12-18. You get them by talking to the
    bartender at the bar.

@@ -514,10 +514,10 @@ ram_va	group	english
 0x02083938	layout	Stylist assistant interview at the stylist office
 0x02083960	layout	Late-night cleaning at Gatten Ginpei
 0x02083988	layout	Late-night cleaning interview at Gatten Ginpei
-0x020839b0	intro	You don't know of any jobs right now. You can learn about jobs from items or from people. Each one lists the pay, hours and other conditions, so pick one you like, or one you think you can do, and get in touch.
-0x020839b2	intro	You don't know of any jobs right now. You can learn about jobs from items or from people. Each one lists the pay, hours and other conditions, so pick one you like, or one you think you can do, and get in touch.
-0x02083a58	intro	You don't have a job right now. To get one, choose Find Work, call to set up an interview, then go and get the OK. Do well on the job and your pay and skills will go up, and more kinds of work will open up to you.
-0x02083a5a	intro	You don't have a job right now. To get one, choose Find Work, call to set up an interview, then go and get the OK. Do well on the job and your pay and skills will go up, and more kinds of work will open up to you.
+0x020839b0	intro	You know of no jobs yet. You can learn about jobs from items or from people. Each one lists the pay, hours and conditions. Pick one you like or think you can do, and get in touch.
+0x020839b2	intro	You know of no jobs yet. You can learn about jobs from items or from people. Each one lists the pay, hours and conditions. Pick one you like or think you can do, and get in touch.
+0x02083a58	intro	You have no job right now. To get one, choose Find Work, call to set up an interview, and get the OK there. Do the job well and your pay and skills go up, and new kinds of work open.
+0x02083a5a	intro	You have no job right now. To get one, choose Find Work, call to set up an interview, and get the OK there. Do the job well and your pay and skills go up, and new kinds of work open.
 0x02084aee	intro	What to do...
 0x02084efc	item	You got a sewing kit!
 0x02084f38	item	You got a set of lenses!

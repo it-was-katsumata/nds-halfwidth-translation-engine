@@ -236,7 +236,8 @@ def main() -> int:
 
     if args.sample:
         args.input = SAMPLE_IN
-        args.output = SAMPLE_OUT
+        if args.output == DEFAULT_OUT:
+            args.output = SAMPLE_OUT
 
     if not args.input.is_file():
         print(f"ERROR: {args.input} not found"); return 1

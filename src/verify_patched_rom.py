@@ -7,7 +7,7 @@ Text engine:
   - /sou/script_en.bin and /sou/script_remap.bin are in the ROM and equal the
     local files; the sizes the hook was assembled for match them
   - every pointer of ptr_table_patches.bin is in place and points into the text bank
-  - the in-place edits: item price, Sales Pitch lists, heap end, fixed ARM9 labels
+  - the in-place edits: item price, Sales Pitch lists, heap end
   - step 7 filled the data blocks of Hooks 7, 8 and 10
 Graphics:
   - every rewritten .R00 file is exactly what step 7 wrote (graphics_build.tsv)
@@ -81,7 +81,7 @@ class Check:
 
 
 def check_graphics(chk: Check, rom, rom_path: Path, rebuild: bool) -> None:
-    """The .R00 files step 7 rewrote, the files it must leave alone, the ARM9 labels."""
+    """The .R00 files step 7 rewrote, and the files it must leave alone."""
     from lzss import decode_lzss_blob
     import translate_r00_graphics as gfx
     orig = ndspy.rom.NintendoDSRom.fromFile(str(ORIGINAL_ROM))
@@ -125,10 +125,6 @@ def check_graphics(chk: Check, rom, rom_path: Path, rebuild: bool) -> None:
     touched = [orig.filenames.filenameOf(i) for i, data in enumerate(orig.files)
                if rom.files[i] != data and orig.filenames.filenameOf(i) not in rewritten]
     chk("Files no step rewrites are the original ones", not touched, ", ".join(map(str, touched[:5])))
-
-    bad = [f"0x{a:08x}" for jp, en, addrs in gfx.ARM9_LABELS for a in addrs
-           if bytes(rom.arm9[a - ARM9_RAM_BASE:][:len(en)]) != en]
-    chk("Fixed-width ARM9 labels (Wage, Money...) are English", not bad, ", ".join(bad))
 
     if rebuild:
         import subprocess

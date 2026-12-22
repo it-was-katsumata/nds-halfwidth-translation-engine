@@ -5,8 +5,7 @@ with roms/YNAJA4_00.nds as the clean source for the original Japanese tiles.
 Rewrites pre-rendered text in ~30 NitroFS .R00 files in place: title/system
 menus, the name-entry keyboard, character creation, dialogue choices, the
 location/shop/job/map lists, every minigame's UI, and full-screen top-screen
-art (the nine Character-Info bio pages and the photo-shoot backdrop). Also
-applies a few fixed-width ARM9 label replacements.
+art (the nine Character-Info bio pages and the photo-shoot backdrop).
 
 Each .R00 holds LZSS-compressed tile chunks indexed by an ARM9 chunk table;
 that table MUST be rewritten whenever a chunk's size changes or the game will
@@ -6534,7 +6533,7 @@ PATCH_OP_FILES = {
 }
 
 
-ALL_OPS = set(PATCH_OP_FILES) | {"arm9_labels"}
+ALL_OPS = set(PATCH_OP_FILES)
 
 
 def reset_r00_from_orig(rom, arm9, orig_rom, fname):
@@ -6717,35 +6716,6 @@ def patch_skill_ratings(rom, arm9, orig_rom):
     same_size(new, dec)
     new = rebuild_r00(rom, arm9, fname, ST3_TABLE, entries, cur, {ci: compress_with_header(new)})
     print(f"  skill ratings: {len(cur):,} -> {len(new):,} bytes")
-
-
-# Fixed-width labels inside ARM9 messages (same byte count, so they are edited
-# in place). Every one of these messages is also in the text remap, which is
-# what the player normally sees. Pinned by address: searching ARM9 for the JP
-# bytes also hit 37 shop order prompts.
-ARM9_LABELS = [
-    (b"\x94\x40\x96\x89", b"Wage", (0x02083ACF, 0x020BF568, 0x020BF598)),            # 時給
-    (b"\x95\x48\x94\x60\x58\x97\x47", b"Min Day", (0x020833D3,)),                    # 最低日数
-    (b"\x95\x48\x94\x60\x40\x53", b"MinHrs", (0x020835CE,)),                         # 最低時間
-    (b"\x95\x81\x96\x8b\x8a", b"Money", (0x020B6D69, 0x020BF957, 0x020BFA16, 0x020BFB9D)),  # 所持金
-]
-
-
-def patch_arm9_labels(arm9: bytearray, orig_arm9: bytes) -> int:
-    """Write ARM9_LABELS, checking the original bytes; returns how many."""
-    n = 0
-    for jp, en, addrs in ARM9_LABELS:
-        if len(jp) != len(en):
-            raise RuntimeError(f"ARM9 label {en!r} is not as long as the Japanese")
-        for addr in addrs:
-            off = addr - BASE
-            if bytes(orig_arm9[off:off + len(jp)]) != jp:
-                raise RuntimeError(f"0x{addr:08x} does not hold the JP label for {en!r}")
-            if bytes(arm9[off:off + len(jp)]) not in (jp, en):
-                raise RuntimeError(f"0x{addr:08x} was changed by something else")
-            arm9[off:off + len(jp)] = en
-            n += 1
-    return n
 
 
 def main() -> int:
@@ -7034,12 +7004,6 @@ def main() -> int:
         print("\nPatching sound.R00 chunk 4 Back button (tile 0)...")
         patch_sound_back_button(rom, arm9, orig_rom)
 
-    # ── ARM9 runtime-font label replacements ────────────────────────
-    # The game draws some labels using a runtime font system where JP
-    # strings are stored in the ARM9 binary using the game's custom
-    # 2-byte encoding (docs/user_encoding.tsv).  ASCII chars are 1 byte
-    # (0x20-0x7E).  When JP byte count == EN byte count, direct
-    # replacement works.  Found via Ghidra byte-pattern search 2026-05-24.
     # Date/time box labels: after every R00 op that rewrites these files.
     if "date_hud" not in skip:
         print("\nPatching date/time box frame (line 1 drawn by Hook 8)...")
@@ -7053,10 +7017,6 @@ def main() -> int:
     if "leftover_labels" not in skip:
         print("\nPatching the labels no table reaches (item cards, pills, Album pages)...")
         patch_leftover_labels(rom, arm9, orig_rom)
-
-    if "arm9_labels" not in skip:
-        n_replaced = patch_arm9_labels(arm9, orig_rom.arm9)
-        print(f"\nARM9 label replacements: {n_replaced} pinned addresses patched")
 
     # Guard the reset above: a file patched without being reset would compose
     # on --rom-in again and break idempotency.

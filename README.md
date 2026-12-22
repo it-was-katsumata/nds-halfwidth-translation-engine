@@ -60,7 +60,7 @@ For technical details see:
 - Python 3.11
 - `pip install -r requirements.txt` (`ndspy`, `Pillow`, `numpy`, `keystone-engine`; `unicorn` for the hook tests)
 - Step 7 draws with Arial, Arial Bold, Arial Narrow Bold, Verdana Bold and
-  Verdana Bold Italic. They are found in the usual system font folders; set
+  Verdana Bold Italic, and Segoe UI Symbol for the ★ on six job buttons. They are found in the usual system font folders; set
   `NANA_FONT_DIR` to point at your own copies
 - Your own legally dumped ROM at `roms/YNAJA4_00.nds`
 
@@ -113,6 +113,7 @@ preserved exactly in the English translation:
 | `[TIME]` | Time value | `Let's practice guitar for [TIME] hours.` |
 | `[DAYS]` | Day count | `In [DAYS] days at [TIME]...` |
 | `[COST]` | Cost amount | `Rent....[COST] yen` |
+| `[PARTNER]` | The character who likes the player most (endings) | see the `decoded` column |
 | `[VAL]` | General number | `I placed [VAL], but it was fun!` |
 
 The `decoded` column shows where they go: `[NAME]` for a name or job, `[VAL]` for any number. In
@@ -283,8 +284,7 @@ table. For every element the script decompresses the original Japanese
 tiles, erases the JP text (palette-matched fill, or cross-page background
 reconstruction for full-screen art), redraws the English in the game's own
 palette indices, recompresses, and rewrites the ARM9 chunk-table offsets so
-the game can find the new data. It also applies a few fixed-width ARM9
-string replacements (Wage, Money, …).
+the game can find the new data.
 
 Running this step again on its own output gives the same ROM. It stops when a label is
 missing, empty or too long for its button. `--skip NAME ...` leaves groups of pictures

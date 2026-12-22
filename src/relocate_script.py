@@ -44,7 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from patch_layout import SCRIPT_REGION_BASE, check_sizes
 from text_rules import (  # noqa: E402
     ALLOWLIST_TSV_NAME, NUMBER_CMDS, PARTNER_CMDS, PLACEHOLDER_CMDS, SHOP_MONEY_LINE,
-    SHOP_ORDER_RANGE, VALUE_CMDS,
+    SCREEN_LAYOUT, SHOP_ORDER_RANGE, VALUE_CMDS,
     is_allowed, load_allowlist, screen_kind,
 )
 
@@ -776,8 +776,10 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
                 and (0x04, 0x10) in body_cmds and ". " in clean_by_va.get(va, "")):
             parts = clean_by_va[va].split(". ", 1)
             (head, cut1), (rest, cut2) = (_wrap(parts[0] + ".", 28, 2), _wrap(parts[1], 28, 8))
-            if cut1 or cut2:
-                print(f"ERROR: the job help at 0x{va:08x} is too long")
+            rows, most = head.count("\n") + rest.count("\n") + 3, SCREEN_LAYOUT["job_help"][1]
+            if cut1 or cut2 or rows > most:     # the 9th row is at the screen's edge
+                print(f"ERROR: the job help at 0x{va:08x} takes {rows} rows with its heading, "
+                      f"the page has {most}; shorten it")
                 return 1
             en_bytes = (enc(head, va) + b"\x04\x10\x0a\x0a"
                         + enc(rest, va))

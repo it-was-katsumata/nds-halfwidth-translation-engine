@@ -123,7 +123,7 @@ left on any of these screens apart from signs in the background art.
 
 | Location | Menu | Notes |
 |---|---|---|
-| Family Diner | Place Order + standard | Gyoza 300, Ramen 500, Chashu Ramen 1000, Fried Rice 1000, Pasta Set 1000, Grilled Meat Set 1000, Garlic Soy Sauce Pickles 1500, Hamburger Set 1500, Steak Set 2000 |
+| Family Diner | Place Order + standard | Gyoza 300, Ramen 500, Chashu Ramen 1000, Fried Rice 1000, Pasta Set 1000, Grilled Meat Set 1000, Pickled Garlic 1500, Hamburg Steak Set 1500, Steak Set 2000 |
 | Gyudon Machinoya | Place Order + standard | Ren is there at 6 PM; the talk takes an hour |
 | Dept. Store | Go Shopping + standard | Naoki at 6 PM; takes an hour |
 | Terminal Records | Go Shopping + standard | Nobu at 6 PM; takes an hour |

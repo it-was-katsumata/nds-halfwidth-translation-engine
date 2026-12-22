@@ -44,7 +44,7 @@ def groups(audit, rows):
         msg = audit.message(va)
         lead = leading_cmd_list(msg)
         n = sum(map(len, lead))
-        return any(len(c) == 2 and c[0] in VALUE_CMDS for c in lead) or any(
+        return any(c[0] in VALUE_CMDS for c in lead) or any(
             c[0] in VALUE_CMDS for c in text_cmds(msg, n))
 
     _, sample = parse_tsv(DATA / "sample_translated_script.tsv")
