@@ -1,7 +1,7 @@
 # st3.R00 yes/no confirmation dialogs
 
 Reference for the shared confirmation-dialog renderer `patch_yesno_dialog`
-(`src/investigation/translate_r00_graphics.py`). It translates every
+(`src/translate_r00_graphics.py`). It translates every
 st3.R00 message/confirmation box (the "!" alert dialogs and the plain info
 dialogs) in one pass. All values below were measured from the original tile
 data, never guessed.

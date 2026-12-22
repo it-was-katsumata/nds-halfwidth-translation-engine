@@ -6,7 +6,7 @@ TRANSLATE target must pass `tools/qa_button_render.py` (floor) AND the
 `button-critic` subagent (offline) — no cheating, no skipping the critic.
 
 Rebuild cmd (ROM stays closed in BizHawk during offline work):
-`python src/investigation/translate_r00_graphics.py` → `roms/YNAJA4_00_patched_v4.nds`
+`python src/translate_r00_graphics.py` → `roms/YNAJA4_00_patched.nds`
 
 ## TEMPORARY RULES (user, this loop)
 1. **DO NOT rebuild the full ROM** until the entire offline list is done. Verify each

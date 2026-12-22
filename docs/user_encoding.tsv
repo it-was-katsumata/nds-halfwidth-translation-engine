@@ -1,5 +1,5 @@
-# user_encoding.tsv — user-confirmed + inferred pre-fills; highest priority in build_encoding_full_coverage.
-# New rows: edit here or merge a batch. Regenerate: python src/build_transcription_tool_html.py
+# user_encoding.tsv — the game's text encoding: byte code -> character. Read by the build.
+# Edit by hand: one code per line, columns separated by tabs.
 code	char	confidence	evidence
 # batch: _batch_transcription_2026.tsv (merge)
 # batch: _batch_missing_hw.tsv (missing only)

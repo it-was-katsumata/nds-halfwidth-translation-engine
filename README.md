@@ -76,7 +76,9 @@ python src/populate_script_text.py
 **Output:** `translation_data/translated_script.tsv` with the `decoded` column filled from ROM
 
 If `translated_script.tsv` already exists, existing `english`
-translations are preserved — only the `decoded` column is regenerated.
+translations are preserved — only the `decoded` column is regenerated. The previous
+file is kept as `translated_script.tsv.bak`. If a translated line has an address that is
+not in the script map, the step stops and lists it instead of dropping it.
 
 **Starter lines.** Most of the script is yours to translate freely, but 1,384 of the 6,021 lines
 break something when they are off, so the step fills in our English for them
@@ -167,9 +169,11 @@ for its game screen:
 | Narration / emails | 34 chars | 9 |
 | Location info (bubble) | 16 chars | 6 |
 | Shift screen warnings | 20 chars | 2 |
+| Name entry prompts | 18 chars | 1 |
 | Location names | preserved | — |
 
-Truncation warnings are printed for any entry that exceeds its max lines.
+The step stops when an entry needs more lines than its screen has, or when a single
+word is wider than its screen.
 
 ### Step 4: Build text bank and remap
 
@@ -181,7 +185,9 @@ Each placeholder is bound to a JP CMD of its type (`[NAME]` → name/job
 CMD, number placeholders → number CMD). If a placeholder has no matching
 CMD, or the JP has a name/number the English never uses, the step stops
 and writes the rows to `translation_data/relocate_cmd_report.tsv`. Fix the
-translation or allowlist the row (see Step 2b); `--warn-only` builds anyway.
+translation or allowlist the row (see Step 2b); `--warn-only` builds anyway. It also
+stops when a name or number would be printed in front of an English sentence that
+does not use it, and when a character is missing from the game's font.
 `--out-dir DIR` writes every output somewhere else (handy for diffing).
 
 **Input:** `roms/YNAJA4_00.nds`, `docs/user_encoding.tsv`, `translation_data/translated_wrapped.tsv`, `translation_data/script_map.tsv`
@@ -205,8 +211,8 @@ python src/build_boot_hook.py
 ```
 
 **Input:** `translation_data/script_en.bin`, `script_msg_remap.bin`
-**Output:** `translation_data/boot_hook.bin`, plus the 4-byte `B hook` words
-(`*_replacement.bin`) that step 6 plants
+**Output:** `translation_data/boot_hook.bin`. Step 6 plants the branches to the hooks; all
+hook addresses are in `src/patch_layout.py`
 
 Rerun this step whenever step 4 ran: the hook holds the two file sizes, and
 steps 6 and 8 refuse a hook built for other files. Hooks 1-4 share one loader
@@ -233,8 +239,8 @@ name goes through unchanged. Test offline with
 **Hooks 7-10: dates and prices.** Hook 7 (`0x023C1100`) draws the Schedule tab
 and Hook 8 (`0x023C1300`) the first line of the top-screen date box; step 7
 fills in their artwork. Hook 9 (`0x023C15A0`) writes " yen" in the item price
-bubble. Hook 10 (`0x023C4C00`) places the profile page's date; test it offline with
-`python src/test_profile_date_hook.py`. Details are in [docs/ram_map.md](docs/ram_map.md).
+bubble. Hook 10 (`0x023C4C00`) places the profile page's date. Test them offline with
+`python src/test_date_price_hooks.py` and `python src/test_profile_date_hook.py`. Details are in [docs/ram_map.md](docs/ram_map.md).
 
 ### Step 6: Patch ROM
 
@@ -280,7 +286,9 @@ palette indices, recompresses, and rewrites the ARM9 chunk-table offsets so
 the game can find the new data. It also applies a few fixed-width ARM9
 string replacements (Wage, Money, …).
 
-Running this step again on its own output gives the same ROM.
+Running this step again on its own output gives the same ROM. It stops when a label is
+missing, empty or too long for its button. `--skip NAME ...` leaves groups of pictures
+out; `--help` lists the names.
 
 Coverage spans ~30 R00 files. Highlights:
 
@@ -297,7 +305,8 @@ Coverage spans ~30 R00 files. Highlights:
 | Jobs | the 58 ad cards on the Find Work screen, and the work shift screen (labels, units, weekdays) |
 | Status & makeup | the ten skill ratings, the Makeup panel headings, the Hair & Makeup meter |
 
-The full per-file ledger is in [docs/r00_audit_ledger.md](docs/r00_audit_ledger.md).
+The English is in `translation_data/*_labels.tsv`. How the files were worked through is
+recorded in [docs/r00_audit_ledger.md](docs/r00_audit_ledger.md) (May and June 2026).
 
 ### Step 8: Verify
 
@@ -305,7 +314,10 @@ The full per-file ledger is in [docs/r00_audit_ledger.md](docs/r00_audit_ledger.
 python src/verify_patched_rom.py
 ```
 
-Runs the static checks (54 at the time of writing). Exit 0 on success.
+Runs the static checks: the hooks and their branches, the text files, every patched
+pointer, every redrawn picture (it must unpack and lie inside its file), and that no
+other file changed. Exit 0 on success. `--graphics` also runs step 7 again and requires
+the same ROM (about a minute and a half).
 
 For live in-game introspection (reading VRAM/OAM/IO during a specific
 scene, sampling tile layouts, screenshotting a patched render), use BizHawk
@@ -364,8 +376,7 @@ text-only patch to the full English build. It covers two kinds of asset:
   backdrop.
 
 So the full build is steps 1–6 (text engine) followed by step 7 (graphics).
-See Step 7 above for the coverage table and
-[docs/r00_audit_ledger.md](docs/r00_audit_ledger.md) for the per-file ledger.
+See Step 7 above for the coverage table.
 
 ## Coverage and known gaps
 
@@ -393,13 +404,12 @@ Changed from the original game: the Sales Pitch quiz asks about the speech you j
 (see step 6).
 
 See [docs/ram_map.md](docs/ram_map.md) for the R00 format and ARM9 chunk
-tables, and [docs/r00_audit_ledger.md](docs/r00_audit_ledger.md) for the
-status of every graphics group.
+tables.
 
 ## Hardware testing
 
 Builds up to June 2026 were tested on a Nintendo 3DS using TWiLight Menu++
-with the settings below. The changes since then (the heap limit, hooks 5-9 and
+with the settings below. The changes since then (the heap limit, hooks 5-10 and
 the newer artwork) have been tested in BizHawk and offline, **not yet on
 hardware**.
 

@@ -1,7 +1,7 @@
 # st3.R00 chunk 7 — system menu (Save / Options / Quit Game / Back)
 
 How the in-game system menu is rendered and how the patch in
-[translate_r00_graphics.py](../src/investigation/translate_r00_graphics.py)
+[translate_r00_graphics.py](../src/translate_r00_graphics.py)
 (`patch_st3_sysmenu`) maps to it. This was a major blocker before
 2026-05-23; capturing the derivation here so it doesn't have to be
 rediscovered.

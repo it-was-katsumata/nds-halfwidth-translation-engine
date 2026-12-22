@@ -1,5 +1,9 @@
 # Encoding validation report
 
+> **Historical.** The scripts named here (`regen_encoding_pipeline.py` and what it called)
+> are not in the repository. The encoding is complete; `user_encoding.tsv` is what the
+> build reads, and it is edited by hand.
+
 - Source: `translation_data/encoding_inferred.tsv` (local-only; regenerate via `python src/regen_encoding_pipeline.py`)
 - Parsed entries: **1972**
 - Parse issues (duplicate keys): **0**
@@ -59,5 +63,5 @@ The **89-entry** TMGS↔internal table at ROM `0x000630C8` (MRAM `0x0205F0C8`), 
 
 ## LZSS / `chara.R00` (chunk 13)
 
-Dialog glyphs are stored as **LZSS-compressed 4bpp tiles** in `BMP/CHARA.R00` (see [`../analysis_findings.md`](../analysis_findings.md)). Completing *glyph* coverage = decode all 28 chunks and map tile order to Unicode; that extends the font atlas, not this TSV. This file validates the **script opcode / character code** table only.
+Dialog glyphs are stored as **LZSS-compressed 4bpp tiles** in `BMP/CHARA.R00` (see [`legacy/analysis_findings.md`](legacy/analysis_findings.md)). Completing *glyph* coverage = decode all 28 chunks and map tile order to Unicode; that extends the font atlas, not this TSV. This file validates the **script opcode / character code** table only.
 

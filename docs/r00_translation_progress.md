@@ -1,5 +1,8 @@
 # R00 Graphics Translation Progress
 
+> **Working notes of May and June 2026.** The pipeline below is still right; the per-file
+> tables are not kept up to date. See the note at the top of `r00_audit_ledger.md`.
+
 > **QA audit in progress (offline-first).** The live per-chunk status now lives in
 > [`docs/r00_audit_ledger.md`](r00_audit_ledger.md) (one code-verified row per patch op,
 > old/new render method, junk + misread risk). This prose doc is the narrative tracker;
@@ -16,9 +19,10 @@
 
 Each R00 file follows this workflow:
 1. `tools/translate_r00_file.py <file>` — finds ARM9 chunk table, dumps labels
+   (`--new-tsv` also writes an empty label file; it never overwrites one)
 2. Translation agents read images and produce TSV
-3. TSV wired into `src/investigation/translate_r00_graphics.py`
-4. Full build: `python src/build_patched_rom.py && python src/investigation/translate_r00_graphics.py`
+3. TSV wired into `src/translate_r00_graphics.py`
+4. Full build: `python src/build_patched_rom.py && python src/translate_r00_graphics.py`
 
 ### Deduplication
 

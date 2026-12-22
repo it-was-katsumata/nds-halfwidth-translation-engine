@@ -1,5 +1,9 @@
 # Second-byte model vs 1BPP sheet (NTR-YNAJ-JPN)
 
+> **Historical.** The scripts named here (`regen_encoding_pipeline.py` and what it called)
+> are not in the repository. The encoding is complete; `user_encoding.tsv` is what the
+> build reads, and it is edited by hand.
+
 ## Full matrix (script engine)
 
 - Two-byte keys: first `0x90`..`0x9F` (16 pages), second `0x00`..`0xFF` = **4096** pairs
