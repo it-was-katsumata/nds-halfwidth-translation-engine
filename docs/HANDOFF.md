@@ -82,8 +82,13 @@ roulette and bonus cards, the six ★ career jobs, the shortened Change Shift he
 - **Change Shift help**: write `[0x02081838]=0x02083A58` before opening Find Work.
 - **Rental**: Ando Real Estate, 09:00-18:00 (route in `SCREEN_RECIPES.md`; hold the map edges ~900 frames).
 
-**Not seen in game yet**: most jobs' work trials, including the Proofreading word cards. The scripts for all of this
-are in `tmp_lint_review/session_tools/live/`.
+- **Work trials**: all 20 were run (`gm4.py`), with all six Proofreading passages. In a script they are
+  `11 61 00 00 00 02 <game, 4 bytes> <0, 4 bytes> 00 00 00 F1`, then `15 7B`; game 1-20, F0 for a normal shift.
+  From the Mini Game screen game 12 is Proofreading: `0x02032A88 = E1A00000` for the magazine passages,
+  `E2855004` for the fashion ones.
+- Opening a scene from the main room leaves the room's menu behind it; the Japanese game does the same.
+
+The scripts for all of this are in `tmp_lint_review/session_tools/live/`.
 
 **Open questions for the user**
 - The old local branches, worktrees and a stash hold the history from before the rewrite: never push them.
@@ -371,7 +376,7 @@ Flash_data, which the older tools could not.
    - Seen in game: the question header, Sevens emblem (4th), profile page labels, title tagline (the recognized English
      name, the user's choice) (`bg_labels.py`); the
      Album bubble (`word_cards.py`) and the Album's PAGE label (`patch_album`).
-   - Not seen in game: the 54 Proofreading word cards (`word_cards.py`) and the mg1
+   - Seen in game 2026-12-21: the Proofreading word cards (`word_cards.py`) and the mg1
      instruction banners. The banners had been drawn since June, but the `mg1` op rebuilt
      the file from the original ROM and dropped them. Step 7 now fails when a later step
      undoes an earlier one (`DISCARDED` in `rebuild_r00`).

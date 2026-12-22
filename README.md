@@ -388,8 +388,7 @@ English artwork and 1,384 of the 6,021 text lines; the rest is up to you.
   walk through all stored pointers and dialogue scripts can tell (step 4b). Text
   that the game assembles in some other way would not show up there.
 - **Artwork:** all the Japanese found so far is translated, apart from the list below. The
-  main paths were played, not every branch. Not seen in game yet: most jobs' work trials,
-  including the Proofreading word cards.
+  main paths were played, not every branch.
 
 Left Japanese by choice:
 
