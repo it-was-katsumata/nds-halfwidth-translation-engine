@@ -168,6 +168,7 @@ for its game screen:
 | Job listings / help | 28 chars | 8 |
 | Memo (bottom screen) | 32 chars | 8 |
 | Narration / emails | 34 chars | 9 |
+| Staff credits | 40 chars, line breaks kept | 12 |
 | Location info (bubble) | 16 chars | 6 |
 | Shift screen warnings | 20 chars | 2 |
 | Name entry prompts | 18 chars | 1 |
@@ -393,6 +394,7 @@ English artwork and 1,384 of the 6,021 text lines; the rest is up to you.
 Left Japanese by choice:
 
 - the copyright line and the kana keyboards
+- the staff names in the ending credits (the band line-up after them is in English)
 - print that is part of a drawing: shop signs and posters in the backgrounds, the covers
   of a few items (a manga, a sake bottle, two tickets), and the body text of the Album's
   magazine pages, which is too small to be real letters

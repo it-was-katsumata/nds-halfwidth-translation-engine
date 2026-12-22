@@ -7,7 +7,7 @@ Current branch: `image-cleanup`, from `main`. (`review-fixes` is merged and dele
 review (`tmp_lint_review/FULL_REVIEW_2026-12-21.md`, with the corrections by Astra and Neon at its top) is fixed and
 committed. The user approved the redrawn pictures on 2026-12-21: 31 ending cards, 9 `mg4` banners, 10 arrival
 banners, the name-entry buttons and "Outfit". **Album picture 14 stays as it was; the user prefers it.**
-The cards and banners were checked as pictures only, not yet seen in game.
+The cards and banners were then seen in the running game (see "Seen in game 2026-12-21").
 The unpushed commits were rewritten to remove a private folder path; old hashes in notes may not exist.
 Step 8 runs 58 checks and needs step 7 to have run (`translation_data/graphics_build.tsv`). The full
 `translated_script.tsv` (6,021 rows) is git-ignored: back it up before editing, and **edit it (and every TSV)
@@ -55,6 +55,8 @@ Evidence and preview scripts: `tmp_lint_review/part3/` (`*_preview.py` render on
 - Buttons must look like the originals; the lettering style we use is good. All labels on one height.
 - Puu-saku, not "Buu-saku". "Let's see..." stays for えーっと.
 - Tiny unreadable Japanese in pictures may stay.
+- The staff names in the ending credits stay Japanese (decided 2026-12-21): their eight rows in
+  `translated_script.tsv` are empty on purpose, so the audit counts "8 lines have no English yet".
 - When the two reviewers disagree, the user goes with Astra.
 
 **Seen in game 2026-12-20**: all 89 memo pages, all 59 item descriptions, the six shift warnings, the quiz
@@ -63,11 +65,22 @@ Memos can all be shown at once: RAM `0x02036F50` (beq) -> `E1A00000`.
 Seen by Astra in DeSmuME on the final builds: START! in Cooking / Photo Shoot / Ticket Check, "Left: 10",
 "Shiny Lip Gloss!" as the right answer, the three Sales Pitch speeches, the mg3 banner in five minigames.
 
-**Not seen in game yet**: a real rental, a real ending, the new pills in a conversation, the career-job stars,
-most of the repaired part 3 art (System / name entry / confirm buttons, shift ovals, ending OK, banners, cards).
+**Seen in game 2026-12-21** (headless, on copies; screenshots in `final_check/images/in_game/`): a rental from
+start to finish, both endings (BLAST and TRAPNEST, musician branch) with the credits, all 31 ending cards with
+their descriptions and the OK button, eight `mg4` topics including "Curly Perm", the nine arrival banners with the
+roulette and bonus cards, the six ★ career jobs, the shortened Change Shift help. How to get there again:
+- **Any script**: in the main room write `[0x021BE35C]=0`, then `[0x021BE364]=script address`. BLAST ending
+  `0x020D0BC8`, TRAPNEST `0x020D29B8`; one of the ending choices `0x020D1C98`.
+- **Any minigame**: the hidden Mini Game screen with `0x0203296C = E3A05000 | N` (13-17 are the `mg4` games).
+- **A friend arrives in it**: `0x02057E9C = E3A00001`, `0x02057EA0 = E12FFF1E`, and `E3A00000 | character` (0-8)
+  at `0x020583EC`, `0x0205840C`, `0x02058680`.
+- **Change Shift help**: write `[0x02081838]=0x02083A58` before opening Find Work.
+- **Rental**: Ando Real Estate, 09:00-18:00 (route in `SCREEN_RECIPES.md`; hold the map edges ~900 frames).
+
+**Not seen in game yet**: the new pills in a conversation, the other jobs' ending branches, some repaired
+part 3 art (System / name entry / confirm buttons, shift ovals).
 
 **Open questions for the user**
-- The staff names in the credits are best readings (麓川, 谷ヶ城 and others), not checked anywhere.
 - The old local branches, worktrees and a stash hold the history from before the rewrite: never push them.
 
 **Tools.** `tmp_lint_review/session_tools/` (local, README inside): `build_all.sh` (full build + checks;

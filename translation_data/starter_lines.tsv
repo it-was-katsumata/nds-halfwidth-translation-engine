@@ -178,14 +178,14 @@ ram_va	group	english
 0x02076b61	intro	I found work to pay the bills, but city life is expensive. My savings are about to run out... Forget finding what I want to do, just getting by is hard enough.
 0x020771e8	email	FROM: Hachi␤SUBJ: An invitation♥␤Done with work yet? Won't you come to Junko's Room tonight? I'll be waiting♥
 0x020771ea	email	FROM: Hachi␤SUBJ: An invitation♥␤Done with work yet? Won't you come to Junko's Room tonight? I'll be waiting♥
-0x02077b1c	value	Guitar: [NAME]
-0x02077b38	value	Keyboard: [NAME]
-0x02077b58	value	Tambourine: [NAME]
-0x02077b78	value	Hair & Makeup: [NAME]
-0x02077b98	value	Stylist: [NAME]
-0x02077bb8	value	Music Writer: [NAME]
-0x02077bd8	value	Photographer: [NAME]
-0x02077bf8	value	Stage Design: [NAME]
+0x02077b1c	value	Guitar␤␤[NAME]
+0x02077b38	value	Keyboard␤␤[NAME]
+0x02077b58	value	Tambourine␤␤[NAME]
+0x02077b78	value	Hair & Makeup␤␤[NAME]
+0x02077b98	value	Stylist␤␤[NAME]
+0x02077bb8	value	Music Writer␤␤[NAME]
+0x02077bd8	value	Photographer␤␤[NAME]
+0x02077bf8	value	Stage Design␤␤[NAME]
 0x02077c24	email	FROM: Nana␤SUBJ: To [NAME]␤Hey, I'm going to the Discount Shop in [DAYS] day(s), at [TIME]:00. Wanna come with me?
 0x02077c26	email	FROM: Nana␤SUBJ: To [NAME]␤Hey, I'm going to the Discount Shop in [DAYS] day(s), at [TIME]:00. Wanna come with me?
 0x02077ca0	email	FROM: Nana␤SUBJ: To [NAME]␤Can I come hang out at your place in [DAYS] day(s), at [TIME]:00?

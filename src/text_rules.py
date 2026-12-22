@@ -88,6 +88,10 @@ JOB_SCHEDULE_VAS: frozenset[str] = frozenset({
 QUESTION_RANGE  = (0x020E4000, 0x020E5000)  # multiple-choice bubbles
 LOCATION_RANGE  = (0x02066000, 0x02067000)  # location names / data
 NARRATION_RANGE = (0x02074A00, 0x02079500)  # narration + emails
+# Staff credits and the band line-up at the end. Every message is one page of 12 rows
+# that scrolls by; the line breaks are the layout (one name per row).
+CREDITS_RANGE   = (0x020774A8, 0x02077C20)
+STAFF_NAMES_RANGE = (0x020774A8, 0x02077A1C)  # its staff pages: left Japanese by choice
 ITEM_DESC_RANGE = (0x0207CA00, 0x0207EF00)  # shop / inventory descriptions
 MEMO_RANGE      = (0x0207EF00, 0x02080000)  # bottom-screen memo / character info
 SCHEDULE_RANGE  = (0x02080000, 0x02081000)  # character / band / fixed events
@@ -113,6 +117,7 @@ SCREEN_LAYOUT: dict[str, tuple[int, int, bool]] = {
     "location_bubble": (16,  6, True),
     "schedule":        (26,  3, True),
     "narration":       (34,  9, False),
+    "credits":         (40, 12, True),
     "shift_warning":   (20,  2, True),
     "name_prompt":     (18,  1, False),
     "job_help":        (28,  8, False),
@@ -136,6 +141,8 @@ def screen_kind(va: int) -> str:
         return "location"
     if _in(va, SCHEDULE_RANGE) or va_str in JOB_SCHEDULE_VAS:
         return "schedule"
+    if _in(va, CREDITS_RANGE):
+        return "credits"
     if _in(va, NARRATION_RANGE):
         return "narration"
     if va in SHIFT_WARNING_VAS:

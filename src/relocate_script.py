@@ -45,7 +45,7 @@ from patch_layout import SCRIPT_REGION_BASE, check_sizes
 from text_rules import (  # noqa: E402
     ALLOWLIST_TSV_NAME, NUMBER_CMDS, PARTNER_CMDS, PLACEHOLDER_CMDS, SHOP_MONEY_LINE,
     SCREEN_LAYOUT, SHOP_ORDER_RANGE, VALUE_CMDS,
-    is_allowed, load_allowlist, screen_kind,
+    columns, is_allowed, load_allowlist, screen_kind,
 )
 
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
@@ -716,6 +716,17 @@ def relocate(sample: bool = False, out_dir: Path | None = None,
             # Mails get the JP mail layout (header indent, blank line, body
             # indent). The JP message's own leading newlines are in prefix_cmds.
             en_text = _format_email(clean_by_va[va])
+        elif screen_kind(va) == "credits":
+            # Laid out by hand like the JP: the breaks stay, every row is centred, and
+            # the JP message brings its own blank rows at the top.
+            en_text = clean_by_va.get(va, "").replace("␤", "\n")
+            lead = leading_cmd_list(_jp_msg(va))
+            centred = b"\x09\x00" in lead
+            rows, (wide, most, _) = en_text.count("\n") + 1, SCREEN_LAYOUT["credits"]
+            if en_text.strip() and (rows + lead.count(b"\x0a") > most
+                                    or max(map(columns, en_text.split("\n"))) > wide):
+                print(f"ERROR: the credits page at 0x{va:08x} is larger than {wide} x {most}")
+                return 1
         elif is_narr:
             en_text = clean_by_va.get(va, "")
             if en_text.strip():
