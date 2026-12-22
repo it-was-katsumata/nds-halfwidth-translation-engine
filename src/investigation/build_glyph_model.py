@@ -26,7 +26,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/
 from script_decoder import decode_bytes, load_encoding  # noqa: E402
 
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
@@ -40,7 +40,7 @@ def _find_root(start: Path) -> Path:
     return start
 
 
-ROOT = _find_root(Path(__file__).resolve().parents[1])
+ROOT = _find_root(Path(__file__).resolve().parents[2])
 ROM_PATH      = ROOT / "roms" / "YNAJA4_00.nds"
 ENC_TSV       = ROOT / "docs" / "user_encoding.tsv"
 TRANSLATED    = ROOT / "translation_data" / "translated_script.tsv"

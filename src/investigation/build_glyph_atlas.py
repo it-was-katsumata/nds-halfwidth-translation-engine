@@ -36,7 +36,7 @@ def _find_project_root(start: Path) -> Path:
     return start
 
 
-ROOT = _find_project_root(Path(__file__).resolve().parents[1])
+ROOT = _find_project_root(Path(__file__).resolve().parents[2])
 DUMP_DIR = ROOT / "translation_data" / "glyph_search"
 JSON_DIR = ROOT / "translation_data" / "tile_id_export"
 OUT_DIR = ROOT / "translation_data"

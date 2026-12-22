@@ -32,7 +32,7 @@ def _find_root(start: Path) -> Path:
     return start
 
 
-ROOT = _find_root(Path(__file__).resolve().parents[1])
+ROOT = _find_root(Path(__file__).resolve().parents[2])
 ROM_PATH      = ROOT / "roms" / "YNAJA4_00.nds"
 ENC_TSV       = ROOT / "docs" / "user_encoding.tsv"
 TRANSLATED    = ROOT / "translation_data" / "translated_script.tsv"

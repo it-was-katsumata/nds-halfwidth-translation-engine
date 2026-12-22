@@ -40,7 +40,7 @@ def _find_root(start: Path) -> Path:
     return start
 
 
-ROOT = _find_root(Path(__file__).resolve().parents[1])
+ROOT = _find_root(Path(__file__).resolve().parents[2])
 REMAP_BIN = ROOT / "translation_data" / "script_msg_remap.bin"
 
 TRACE_BASE_VA = 0x023D0000

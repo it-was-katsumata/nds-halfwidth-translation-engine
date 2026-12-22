@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 # Import shared decoder
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/
 from script_decoder import (        # noqa: E402
     Decoded,
     decode_bytes,
@@ -41,7 +41,7 @@ def _find_root(start: Path) -> Path:
     return start
 
 
-ROOT = _find_root(Path(__file__).resolve().parents[1])
+ROOT = _find_root(Path(__file__).resolve().parents[2])
 DEFAULT_ENC  = ROOT / "docs" / "user_encoding.tsv"
 DEFAULT_MSGS = ROOT / "translation_data" / "bp_fn_hits_nogba" / "script_messages.tsv"
 DEFAULT_OUT  = ROOT / "translation_data" / "decoded_script.tsv"

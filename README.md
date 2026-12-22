@@ -57,8 +57,8 @@ For technical details see:
 
 ## Requirements
 
-- Python 3.10+
-- `ndspy`, `Pillow`, `keystone-engine` (`pip install -r requirements.txt`)
+- Python 3.11
+- `pip install -r requirements.txt` (`ndspy`, `Pillow`, `numpy`, `keystone-engine`; `unicorn` for the hook tests)
 - Step 7 draws with Arial, Arial Bold, Arial Narrow Bold, Verdana Bold and
   Verdana Bold Italic. They are found in the usual system font folders; set
   `NANA_FONT_DIR` to point at your own copies

@@ -20,7 +20,7 @@ import sys
 from collections import deque
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/
 from script_decoder import Decoded, decode_bytes, load_encoding  # noqa: E402
 from relocate_script import op11_length  # noqa: E402
 
@@ -35,7 +35,7 @@ def _find_root(start: Path) -> Path:
     return start
 
 
-ROOT = _find_root(Path(__file__).resolve().parents[1])
+ROOT = _find_root(Path(__file__).resolve().parents[2])
 ROM_PATH = ROOT / "roms" / "YNAJA4_00.nds"
 ENC_TSV  = ROOT / "docs" / "user_encoding.tsv"
 OUT_TSV  = ROOT / "translation_data" / "static_strings_all_v3.tsv"

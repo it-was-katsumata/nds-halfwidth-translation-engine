@@ -66,7 +66,7 @@ def _find_nds(rom_dir: Path) -> Path:
 
 
 def main() -> None:
-    root = Path(__file__).resolve().parent.parent
+    root = Path(__file__).resolve().parents[2]
     rom_dir = root / "roms"
     out_root = root / "extracted_files"
 

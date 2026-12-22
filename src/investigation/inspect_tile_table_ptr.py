@@ -24,7 +24,7 @@ import struct
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 DS_MAIN = 0x02000000
 DS_MAIN_END = 0x02000000 + 0x00400000  # 4MB
 PTR_VA = 0x0202A150  # g_TileIndex_LookupTable_Ptr
