@@ -66,19 +66,24 @@ Seen by Astra in DeSmuME on the final builds: START! in Cooking / Photo Shoot / 
 "Shiny Lip Gloss!" as the right answer, the three Sales Pitch speeches, the mg3 banner in five minigames.
 
 **Seen in game 2026-12-21** (headless, on copies; screenshots in `final_check/images/in_game/`): a rental from
-start to finish, both endings (BLAST and TRAPNEST, musician branch) with the credits, all 31 ending cards with
-their descriptions and the OK button, eight `mg4` topics including "Curly Perm", the nine arrival banners with the
+start to finish, the endings of all six careers for both bands (one choice each) with the credits and the player's own credit page,
+the writer's six articles, all 31 ending cards with their descriptions and the OK button, 574 of the 577
+conversation buttons (not "Just a little" / "For a while" / "For a long time": no menu shows them), the System menu, name entry, the confirm screen, the shift screen, all nine `mg4` topics, the nine arrival banners with the
 roulette and bonus cards, the six ★ career jobs, the shortened Change Shift help. How to get there again:
 - **Any script**: in the main room write `[0x021BE35C]=0`, then `[0x021BE364]=script address`. BLAST ending
   `0x020D0BC8`, TRAPNEST `0x020D29B8`; one of the ending choices `0x020D1C98`.
+- **A career's ending**: before launching, write (16-bit) `[0x021BE42A] = career << 4` and `[0x021BE434] = career`;
+  0 musician, 1 hair & makeup, 2 stylist, 3 writer, 4 photographer, 5 stage design.
+- **Any conversation menu**: launch the script `11 52 <menu, 2 bytes> 15 7A 00`. Menus 0-7 are fixed ones; from 8
+  on they come in sixes, the same three answers in every order, up to 1171; 1172 is Yes / No.
 - **Any minigame**: the hidden Mini Game screen with `0x0203296C = E3A05000 | N` (13-17 are the `mg4` games).
 - **A friend arrives in it**: `0x02057E9C = E3A00001`, `0x02057EA0 = E12FFF1E`, and `E3A00000 | character` (0-8)
   at `0x020583EC`, `0x0205840C`, `0x02058680`.
 - **Change Shift help**: write `[0x02081838]=0x02083A58` before opening Find Work.
 - **Rental**: Ando Real Estate, 09:00-18:00 (route in `SCREEN_RECIPES.md`; hold the map edges ~900 frames).
 
-**Not seen in game yet**: the new pills in a conversation, the other jobs' ending branches, some repaired
-part 3 art (System / name entry / confirm buttons, shift ovals).
+**Not seen in game yet**: most jobs' work trials, including the Proofreading word cards. The scripts for all of this
+are in `tmp_lint_review/session_tools/live/`.
 
 **Open questions for the user**
 - The old local branches, worktrees and a stash hold the history from before the rewrite: never push them.
