@@ -16,7 +16,6 @@ Validated against the 6 known SHORT chunks in loc_com.R00 (TSV indices
 36/37/42/43/44/45 = the "What to do" 3x2 grid).
 """
 import argparse
-import csv
 import struct
 import sys
 from pathlib import Path
