@@ -1,41 +1,25 @@
-"""Assemble the final patched NDS ROM (autoload-extension design).
+"""Put the English text engine into the ROM (step 6).
 
-Key insight discovered after multiple failed attempts:
+How the hooks get into memory: the space that looks free inside ARM9 is not
+(0x02073AC8 holds a resource table the game writes to), so the hook code goes
+to 0x023C0000 through the DS autoload list instead. That address is past
+BSS_end (0x021C2180), so the start-up clear leaves it alone.
 
-  The original "free space at ARM9+0x73AC1 (RAM 0x02073AC1)" is not actually
-  free — it's a 12-entry x 144-byte resource array, base 0x02073AC8, used by
-  FUN_0202B9D0 etc. (BMP/CHARA.R00 loader and friends). Putting our hook
-  there gets clobbered at runtime.
+  1. The bytes of boot_hook.bin go where the autoload list was, at the end of
+     ARM9, followed by the list with a third entry
+     { dest = 0x023C0000, size = len(boot_hook.bin), bss = 0 }.
+  2. The autoload table at 0x02000B68 gets the new start and end of the list.
+     The init-data start and the BSS bounds stay as they were.
+  3. The ten instructions in patch_layout.HOOK_SITES become branches to the hooks.
+  4. A few words change in place: the item price routine, the Sales Pitch
+     question lists, the end of the heap, and the pointers of
+     ptr_table_patches.bin (text the game composes in its own buffers).
 
-  The clean solution: use the NDS autoload mechanism. We add a NEW autoload
-  entry that copies our hook code to RAM 0x023C0000 — which is past BSS_end
-  (0x021C2180), so BSS clear doesn't touch it. Concretely:
+At boot the autoload code copies the hooks to 0x023C0000. The first hook that
+runs loads the two files this step adds to NitroFS, /sou/script_en.bin and
+/sou/script_remap.bin.
 
-    1. Append 424 bytes of hook init-data at the end of the existing
-       autoload init-data section (between the original last entry's data
-       and the autoload list).
-    2. Append a third entry to the autoload list:
-         { dest=0x023C0000, size=424, bss_size=0 }
-    3. Update the autoload table at RAM 0x02000B68:
-         +0x00 (list_start) from 0x020EC160 -> 0x020EC308
-         +0x04 (list_end)   from 0x020EC178 -> 0x020EC32C
-       (The init-data start at +0x08/0x0C and BSS_end at +0x10 are
-       unchanged — BSS_start = 0x020EBE00, BSS_end = 0x021C2180 stays
-       fixed; our growth is between init-data start and the moved list.)
-    4. Bump ARM9 size in NDS header by 436 bytes (424 + 12).
-    5. Patch Script_Launch[0] (RAM 0x0203FFE8) with `B 0x023C0000`.
-
-  At boot:
-    - BIOS copies extended ARM9 image from cart to RAM 0x02000000..
-    - Entry function calls FUN_020009FC (autoload walker) which copies our
-      hook bytes from RAM 0x020EC160 -> RAM 0x023C0000.
-    - BSS clear zeros 0x020EBE00..0x021C2180 (= original autoload init-data
-      area + BSS). Our hook at 0x023C0000 survives.
-    - Game runs normally; first Script_Launch hits our hook.
-
-Also adds the two NitroFS files /sou/script_en.bin and /sou/script_remap.bin
-(the hook does runtime translation by binary-searching the remap on every
-Script_Launch call).
+Every replaced word is checked against the original game first.
 """
 from __future__ import annotations
 
@@ -49,7 +33,7 @@ import ndspy.rom
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from patch_layout import (  # noqa: E402
-    HEAP_END, HOOK_ADDR, HOOK_INFO_MAGIC, XLAT_ADDR, check_sizes,
+    HEAP_END, HOOK_ADDR, HOOK_INFO_MAGIC, HOOK_SITES, XLAT_ADDR, check_sizes,
 )
 import banner  # noqa: E402
 from rom_io import write_rom_atomic  # noqa: E402
@@ -72,13 +56,6 @@ SCRIPT_BIN      = ROOT / "translation_data" / "script_en.bin"
 REMAP_BIN       = ROOT / "translation_data" / "script_msg_remap.bin"
 HOOK_BIN        = ROOT / "translation_data" / "boot_hook.bin"
 PTR_PATCHES_BIN = ROOT / "translation_data" / "ptr_table_patches.bin"
-SL_REPLACE_BIN  = ROOT / "translation_data" / "script_launch_replacement.bin"
-NC_REPLACE_BIN  = ROOT / "translation_data" / "name_copy_replacement.bin"
-NT_REPLACE_BIN  = ROOT / "translation_data" / "name_tag_replacement.bin"
-ST_REPLACE_BIN  = ROOT / "translation_data" / "sched_tab_replacement.bin"
-DB_REPLACE_BIN  = ROOT / "translation_data" / "date_box_replacement.bin"
-PY_REPLACE_BIN  = ROOT / "translation_data" / "price_yen_replacement.bin"
-PD_REPLACE_BIN  = ROOT / "translation_data" / "profile_date_replacement.bin"
 PATCHED_ROM     = ROOT / "roms" / "YNAJA4_00_patched.nds"
 
 # ARM9 layout — original
@@ -92,53 +69,6 @@ INIT_DATA_START     = 0x020EBE00     # also = BSS_start
 # Hook destination RAM (in heap region, past BSS_end at 0x021C2180)
 HOOK_DEST_RAM       = HOOK_ADDR
 
-# Script_Launch site
-SCRIPT_LAUNCH       = 0x0203FFE8
-ORIG_FIRST_WORD     = 0xE92D4070     # `push {r4,r5,r6,lr}`
-
-# Translate_Script_To_TileIndices site (called directly by table-driven
-# render paths that bypass Script_Launch). We patch its first instruction
-# to branch to our second hook stub at TRANSLATE_HOOK_ADDR.
-TRANSLATE_SCRIPT_FN     = 0x02029CB4
-TRANSLATE_FIRST_WORD    = 0xE92D4FF8     # `push {r3-r11, lr}`
-TRANSLATE_HOOK_ADDR     = 0x023C0400     # must match build_boot_hook.py
-
-# FUN_0202603c (universal text renderer) — hooked to catch menu/item/job text
-TEXT_RENDER_FN          = 0x0202603C
-TEXT_RENDER_FIRST_WORD  = 0xE92D4FF0     # `push {r4-r11, lr}`
-TEXT_RENDER_HOOK_ADDR   = 0x023C0800     # must match build_boot_hook.py
-
-# FUN_02022688 (card game reaction display) — copies text to stack before render
-CARD_GAME_FN            = 0x02022688
-CARD_GAME_FIRST_WORD    = 0xE92D4008     # `push {r3, lr}`
-CARD_GAME_HOOK_ADDR     = 0x023C0C00     # must match build_boot_hook.py
-
-# Player-name copy loop in Translate_Script_To_TileIndices' CMD 01 handler.
-# Its first word is replaced with `B` to Hook 5 (half-width player name).
-NAME_COPY_SITE          = 0x02029DC8
-NAME_COPY_ORIG_WORD     = 0xE3A02000     # `mov r2, #0`
-NAME_COPY_HOOK_ADDR     = 0x023C0E00     # must match build_boot_hook.py
-
-# Speaker name tag: FUN_02029B38 calls the text renderer at 0x02029B64; that
-# BL is redirected to Hook 6 (half-width player name in the tag).
-NAME_TAG_SITE           = 0x02029B64
-NAME_TAG_ORIG_WORD      = 0xEBFFF134     # `bl 0x0202603C`
-NAME_TAG_HOOK_ADDR      = 0x023C0F00     # must match build_boot_hook.py
-# Schedule tab update: `sub r1, r5, r1` at 0x020386BC becomes `B` to Hook 7
-# (own-number "Fri 1st" date tab).
-SCHED_TAB_SITE          = 0x020386BC
-SCHED_TAB_ORIG_WORD     = 0xE0451001     # `sub r1, r5, r1`
-SCHED_TAB_HOOK_ADDR     = 0x023C1100     # must match build_boot_hook.py
-# Date box HUD update: the weekday frame store at 0x02034414 becomes `B` to
-# Hook 8 (own-number "1st month  Fri 1st" on the top-screen date box).
-DATE_BOX_SITE           = 0x02034414
-DATE_BOX_ORIG_WORD      = 0xE18010B2     # `strh r1, [r0, r2]`
-DATE_BOX_HOOK_ADDR      = 0x023C1300     # must match build_boot_hook.py
-# Profile page date: the weekday frame store at 0x02053178 becomes `B` to
-# Hook 10 (own-number "1st month  Fri 1st").
-PROFILE_DATE_SITE       = 0x02053178
-PROFILE_DATE_ORIG_WORD  = 0xE1C017B4     # `strh r1, [r0, #0x74]`
-PROFILE_DATE_HOOK_ADDR  = 0x023C4C00     # must match build_boot_hook.py
 # Item price in the shop / flea-market bubble: "１０００円" -> "1000 yen".
 # The price routine (0x02035600) copies 2-byte digits from the table at
 # 0x0207CA98 (full-width ０-９, then 円); English text has no full-width digits
@@ -146,9 +76,6 @@ PROFILE_DATE_HOOK_ADDR  = 0x023C4C00     # must match build_boot_hook.py
 # half-width codes (0x90 page + ASCII cell). Its only other user is that CMD
 # 0x02. Hook 9 replaces the 円 store with " yen"; the routine's own width
 # sums for centring change from 12 px per digit / 12 for 円 to 6 / 24.
-PRICE_YEN_SITE          = 0x020356E4
-PRICE_YEN_ORIG_WORD     = 0xE5C84000     # `strb r4, [r8]`
-PRICE_YEN_HOOK_ADDR     = 0x023C15A0     # must match build_boot_hook.py
 DIGIT_TABLE_ADDR        = 0x0207CA98
 DIGIT_TABLE_ORIG        = bytes.fromhex("9371937293739374937593769377937893799" "37a")
 DIGIT_TABLE_NEW         = bytes(b for d in range(10) for b in (0x90, 0x30 + d))
@@ -201,6 +128,15 @@ def add_to_sou(rom: ndspy.rom.NintendoDSRom, name: str, data: bytes) -> int:
     return new_fid
 
 
+def load_ptr_patches(path: Path) -> list[tuple[int, int]]:
+    """Read ptr_table_patches.bin: (offset in ARM9, new pointer) pairs."""
+    data = path.read_bytes()
+    n = struct.unpack_from("<I", data, 0)[0]
+    if len(data) != 4 + 8 * n:
+        raise SystemExit(f"ERROR: {path} is damaged - rerun relocate_script.py")
+    return [struct.unpack_from("<II", data, 4 + 8 * i) for i in range(n)]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--rom",         type=Path, default=ROM_PATH)
@@ -210,14 +146,9 @@ def main() -> int:
     ap.add_argument("--out",         type=Path, default=PATCHED_ROM)
     args = ap.parse_args()
 
-    for f in [args.rom, args.script_bin, args.remap_bin, args.hook_bin]:
+    for f in [args.rom, args.script_bin, args.remap_bin, args.hook_bin, PTR_PATCHES_BIN]:
         if not f.is_file():
             print(f"ERROR: {f} not found"); return 1
-    for f in (SL_REPLACE_BIN, NC_REPLACE_BIN, NT_REPLACE_BIN, ST_REPLACE_BIN,
-              DB_REPLACE_BIN, PY_REPLACE_BIN, PD_REPLACE_BIN):
-        if not f.is_file():
-            print(f"ERROR: {f} not found - run build_boot_hook.py"); return 1
-
     print(f"Loading {args.rom} ...")
     rom = ndspy.rom.NintendoDSRom.fromFile(str(args.rom))
     arm9 = bytearray(rom.arm9)
@@ -249,26 +180,19 @@ def main() -> int:
         return 1
     # An older boot_hook.bin stops before the later hooks and the planted
     # branches would jump into zeros.
-    if HOOK_DEST_RAM + len(hook_blob) <= PROFILE_DATE_HOOK_ADDR:
+    last = max(h.hook for h in HOOK_SITES.values())
+    if HOOK_DEST_RAM + len(hook_blob) <= last:
         print(f"ERROR: {args.hook_bin} ends at 0x{HOOK_DEST_RAM+len(hook_blob):08x}, "
-              f"before Hook 10 at 0x{PROFILE_DATE_HOOK_ADDR:08x} - rerun build_boot_hook.py")
+              f"before the hook at 0x{last:08x} - rerun build_boot_hook.py")
         return 1
-    if HOOK_DEST_RAM + len(hook_blob) <= PRICE_YEN_HOOK_ADDR:
-        print(f"ERROR: {args.hook_bin} ends at 0x{HOOK_DEST_RAM+len(hook_blob):08x}, "
-              f"before Hook 9 at 0x{PRICE_YEN_HOOK_ADDR:08x} - rerun build_boot_hook.py")
-        return 1
-    if HOOK_DEST_RAM + len(hook_blob) <= DATE_BOX_HOOK_ADDR:
-        print(f"ERROR: {args.hook_bin} ends at 0x{HOOK_DEST_RAM+len(hook_blob):08x}, "
-              f"before Hook 8 at 0x{DATE_BOX_HOOK_ADDR:08x} - rerun build_boot_hook.py")
-        return 1
-    if HOOK_DEST_RAM + len(hook_blob) <= SCHED_TAB_HOOK_ADDR:
-        print(f"ERROR: {args.hook_bin} ends at 0x{HOOK_DEST_RAM+len(hook_blob):08x}, "
-              f"before Hook 7 at 0x{SCHED_TAB_HOOK_ADDR:08x} - rerun build_boot_hook.py")
-        return 1
-    if HOOK_DEST_RAM + len(hook_blob) <= NAME_TAG_HOOK_ADDR:
-        print(f"ERROR: {args.hook_bin} ends at 0x{HOOK_DEST_RAM+len(hook_blob):08x}, "
-              f"before Hook 6 at 0x{NAME_TAG_HOOK_ADDR:08x} - rerun build_boot_hook.py")
-        return 1
+
+    def put(addr: int, orig: int, new: int, what: str) -> None:
+        """Replace one ARM9 word, after checking that the original is there."""
+        off = addr - ARM9_RAM_BASE
+        cur = struct.unpack_from("<I", arm9, off)[0]
+        if cur != orig:
+            raise SystemExit(f"ERROR: 0x{addr:08x} = 0x{cur:08x}, expected 0x{orig:08x} ({what})")
+        struct.pack_into("<I", arm9, off, new)
 
     # ── 1. Verify the autoload table is where we expect ──
     table_off = AUTOLOAD_TABLE_ADDR - ARM9_RAM_BASE
@@ -285,8 +209,8 @@ def main() -> int:
     # New layout (last bytes of extended ARM9 image):
     #   ARM9+0xEBE00..0xEC100  : entry 0 init  (768 b, unchanged)
     #   ARM9+0xEC100..0xEC160  : entry 1 init  (96  b, unchanged)
-    #   ARM9+0xEC160..0xEC308  : NEW entry 2 init = hook bytes (424 b)
-    #   ARM9+0xEC308..0xEC32C  : list (3 entries x 12 b = 36 b)
+    #   ARM9+0xEC160..          : NEW entry 2 init = hook bytes
+    #   then                    : list (3 entries x 12 b = 36 b)
     list_start_off = ORIG_LIST_START - ARM9_RAM_BASE   # 0xEC160
     list_end_off   = ORIG_LIST_END   - ARM9_RAM_BASE   # 0xEC178
 
@@ -324,226 +248,34 @@ def main() -> int:
     print(f"  [3] Updated autoload table: list_start={new_list_start_ram:08x}, "
           f"list_end={new_list_end_ram:08x}")
 
-    # ── 4. Patch Script_Launch[0] with `B 0x023C0000` ──
-    # Need to recompute the B offset since target changed (was 0x02073AC4, now 0x023C0000).
-    sl_off = SCRIPT_LAUNCH - ARM9_RAM_BASE
-    cur = struct.unpack_from("<I", arm9, sl_off)[0]
-    if cur != ORIG_FIRST_WORD:
-        print(f"ERROR: Script_Launch[0] = 0x{cur:08x}, expected 0x{ORIG_FIRST_WORD:08x}"); return 1
-    pc_after = SCRIPT_LAUNCH + 8
-    rel = (HOOK_DEST_RAM - pc_after) >> 2
-    if rel < -(1 << 23) or rel >= (1 << 23):
-        print(f"ERROR: hook too far for B (rel={rel:+})"); return 1
-    branch_instr = 0xEA000000 | (rel & 0x00FFFFFF)
-    struct.pack_into("<I", arm9, sl_off, branch_instr)
-    print(f"  [4] Script_Launch[0] (ARM9+0x{sl_off:x}) "
-          f"0x{cur:08x} -> 0x{branch_instr:08x}  (B 0x{HOOK_DEST_RAM:08x})")
+    # ── 4. Branches to the hooks ──
+    for n, h in HOOK_SITES.items():
+        put(h.site, h.orig_word, h.branch_word, h.what)
+        print(f"  [4] Hook {n:<2} {h.what}: 0x{h.site:08x} -> "
+              f"{'BL' if h.link else 'B'} 0x{h.hook:08x}")
 
-    # ── 4b. Patch Translate_Script_To_TileIndices[0] with B to second hook ──
-    t_off = TRANSLATE_SCRIPT_FN - ARM9_RAM_BASE
-    cur_t = struct.unpack_from("<I", arm9, t_off)[0]
-    if cur_t != TRANSLATE_FIRST_WORD:
-        print(f"ERROR: Translate[0] = 0x{cur_t:08x}, expected 0x{TRANSLATE_FIRST_WORD:08x}")
-        return 1
-    pc_after_t = TRANSLATE_SCRIPT_FN + 8
-    rel_t = (TRANSLATE_HOOK_ADDR - pc_after_t) >> 2
-    if rel_t < -(1 << 23) or rel_t >= (1 << 23):
-        print(f"ERROR: translate hook too far for B (rel={rel_t:+})"); return 1
-    branch_t = 0xEA000000 | (rel_t & 0x00FFFFFF)
-    struct.pack_into("<I", arm9, t_off, branch_t)
-    print(f"  [4b] Translate_Script_To_TileIndices[0] (ARM9+0x{t_off:x}) "
-          f"0x{cur_t:08x} -> 0x{branch_t:08x}  (B 0x{TRANSLATE_HOOK_ADDR:08x})")
-
-    # ── 5. Patch FUN_0202603c[0] (universal text renderer) with B to hook 3 ──
-    tr_off = TEXT_RENDER_FN - ARM9_RAM_BASE
-    cur_tr = struct.unpack_from("<I", arm9, tr_off)[0]
-    if cur_tr != TEXT_RENDER_FIRST_WORD:
-        print(f"ERROR: FUN_0202603c[0] = 0x{cur_tr:08x}, expected 0x{TEXT_RENDER_FIRST_WORD:08x}")
-        return 1
-    pc_after_tr = TEXT_RENDER_FN + 8
-    rel_tr = (TEXT_RENDER_HOOK_ADDR - pc_after_tr) >> 2
-    if rel_tr < -(1 << 23) or rel_tr >= (1 << 23):
-        print(f"ERROR: text render hook too far for B (rel={rel_tr:+})"); return 1
-    branch_tr = 0xEA000000 | (rel_tr & 0x00FFFFFF)
-    struct.pack_into("<I", arm9, tr_off, branch_tr)
-    print(f"  [5] FUN_0202603c[0] (ARM9+0x{tr_off:x}) "
-          f"0x{cur_tr:08x} -> 0x{branch_tr:08x}  (B 0x{TEXT_RENDER_HOOK_ADDR:08x})")
-
-    # ── 5c. Patch FUN_02022688[0] (card game) with B to hook 4 ──
-    cg_off = CARD_GAME_FN - ARM9_RAM_BASE
-    cur_cg = struct.unpack_from("<I", arm9, cg_off)[0]
-    if cur_cg != CARD_GAME_FIRST_WORD:
-        print(f"ERROR: FUN_02022688[0] = 0x{cur_cg:08x}, expected 0x{CARD_GAME_FIRST_WORD:08x}")
-        return 1
-    pc_after_cg = CARD_GAME_FN + 8
-    rel_cg = (CARD_GAME_HOOK_ADDR - pc_after_cg) >> 2
-    if rel_cg < -(1 << 23) or rel_cg >= (1 << 23):
-        print(f"ERROR: card game hook too far for B (rel={rel_cg:+})"); return 1
-    branch_cg = 0xEA000000 | (rel_cg & 0x00FFFFFF)
-    struct.pack_into("<I", arm9, cg_off, branch_cg)
-    print(f"  [5c] FUN_02022688[0] (ARM9+0x{cg_off:x}) "
-          f"0x{cur_cg:08x} -> 0x{branch_cg:08x}  (B 0x{CARD_GAME_HOOK_ADDR:08x})")
-
-    # ── 5d. Patch the CMD 01 name copy loop (0x02029DC8) with B to hook 5 ──
-    nc_off = NAME_COPY_SITE - ARM9_RAM_BASE
-    cur_nc = struct.unpack_from("<I", arm9, nc_off)[0]
-    if cur_nc != NAME_COPY_ORIG_WORD:
-        print(f"ERROR: name copy loop 0x{NAME_COPY_SITE:08x} = 0x{cur_nc:08x}, "
-              f"expected 0x{NAME_COPY_ORIG_WORD:08x}")
-        return 1
-    pc_after_nc = NAME_COPY_SITE + 8
-    rel_nc = (NAME_COPY_HOOK_ADDR - pc_after_nc) >> 2
-    if rel_nc < -(1 << 23) or rel_nc >= (1 << 23):
-        print(f"ERROR: name copy hook too far for B (rel={rel_nc:+})"); return 1
-    branch_nc = 0xEA000000 | (rel_nc & 0x00FFFFFF)
-    built_nc = struct.unpack("<I", NC_REPLACE_BIN.read_bytes()[:4])[0]
-    if built_nc != branch_nc:
-        print(f"ERROR: {NC_REPLACE_BIN} holds 0x{built_nc:08x}, expected 0x{branch_nc:08x} "
-              f"- NAME_COPY_HOOK_ADDR differs from build_boot_hook.py")
-        return 1
-    struct.pack_into("<I", arm9, nc_off, branch_nc)
-    print(f"  [5d] Name copy loop (ARM9+0x{nc_off:x}) "
-          f"0x{cur_nc:08x} -> 0x{branch_nc:08x}  (B 0x{NAME_COPY_HOOK_ADDR:08x})")
-
-    # ── 5e. Patch the name tag render call (0x02029B64) with BL to hook 6 ──
-    nt_off = NAME_TAG_SITE - ARM9_RAM_BASE
-    cur_nt = struct.unpack_from("<I", arm9, nt_off)[0]
-    if cur_nt != NAME_TAG_ORIG_WORD:
-        print(f"ERROR: name tag call 0x{NAME_TAG_SITE:08x} = 0x{cur_nt:08x}, "
-              f"expected 0x{NAME_TAG_ORIG_WORD:08x}")
-        return 1
-    rel_nt = (NAME_TAG_HOOK_ADDR - (NAME_TAG_SITE + 8)) >> 2
-    if rel_nt < -(1 << 23) or rel_nt >= (1 << 23):
-        print(f"ERROR: name tag hook too far for BL (rel={rel_nt:+})"); return 1
-    bl_nt = 0xEB000000 | (rel_nt & 0x00FFFFFF)
-    built_nt = struct.unpack("<I", NT_REPLACE_BIN.read_bytes()[:4])[0]
-    if built_nt != bl_nt:
-        print(f"ERROR: {NT_REPLACE_BIN} holds 0x{built_nt:08x}, expected 0x{bl_nt:08x} "
-              f"- NAME_TAG_HOOK_ADDR differs from build_boot_hook.py")
-        return 1
-    struct.pack_into("<I", arm9, nt_off, bl_nt)
-    print(f"  [5e] Name tag call (ARM9+0x{nt_off:x}) "
-          f"0x{cur_nt:08x} -> 0x{bl_nt:08x}  (BL 0x{NAME_TAG_HOOK_ADDR:08x})")
-
-    # ── 5f. Patch the Schedule tab update (0x020386BC) with B to hook 7 ──
-    st_off = SCHED_TAB_SITE - ARM9_RAM_BASE
-    cur_st = struct.unpack_from("<I", arm9, st_off)[0]
-    if cur_st != SCHED_TAB_ORIG_WORD:
-        print(f"ERROR: Schedule tab site 0x{SCHED_TAB_SITE:08x} = 0x{cur_st:08x}, "
-              f"expected 0x{SCHED_TAB_ORIG_WORD:08x}")
-        return 1
-    rel_st = (SCHED_TAB_HOOK_ADDR - (SCHED_TAB_SITE + 8)) >> 2
-    if rel_st < -(1 << 23) or rel_st >= (1 << 23):
-        print(f"ERROR: Schedule tab hook too far for B (rel={rel_st:+})"); return 1
-    b_st = 0xEA000000 | (rel_st & 0x00FFFFFF)
-    built_st = struct.unpack("<I", ST_REPLACE_BIN.read_bytes()[:4])[0]
-    if built_st != b_st:
-        print(f"ERROR: {ST_REPLACE_BIN} holds 0x{built_st:08x}, expected 0x{b_st:08x} "
-              f"- SCHED_TAB_HOOK_ADDR differs from build_boot_hook.py")
-        return 1
-    struct.pack_into("<I", arm9, st_off, b_st)
-    print(f"  [5f] Schedule tab update (ARM9+0x{st_off:x}) "
-          f"0x{cur_st:08x} -> 0x{b_st:08x}  (B 0x{SCHED_TAB_HOOK_ADDR:08x})")
-
-    # ── 5g. Patch the date box HUD update (0x02034414) with B to hook 8 ──
-    db_off = DATE_BOX_SITE - ARM9_RAM_BASE
-    cur_db = struct.unpack_from("<I", arm9, db_off)[0]
-    if cur_db != DATE_BOX_ORIG_WORD:
-        print(f"ERROR: date box site 0x{DATE_BOX_SITE:08x} = 0x{cur_db:08x}, "
-              f"expected 0x{DATE_BOX_ORIG_WORD:08x}")
-        return 1
-    rel_db = (DATE_BOX_HOOK_ADDR - (DATE_BOX_SITE + 8)) >> 2
-    if rel_db < -(1 << 23) or rel_db >= (1 << 23):
-        print(f"ERROR: date box hook too far for B (rel={rel_db:+})"); return 1
-    b_db = 0xEA000000 | (rel_db & 0x00FFFFFF)
-    built_db = struct.unpack("<I", DB_REPLACE_BIN.read_bytes()[:4])[0]
-    if built_db != b_db:
-        print(f"ERROR: {DB_REPLACE_BIN} holds 0x{built_db:08x}, expected 0x{b_db:08x} "
-              f"- DATE_BOX_HOOK_ADDR differs from build_boot_hook.py")
-        return 1
-    struct.pack_into("<I", arm9, db_off, b_db)
-    print(f"  [5g] Date box HUD update (ARM9+0x{db_off:x}) "
-          f"0x{cur_db:08x} -> 0x{b_db:08x}  (B 0x{DATE_BOX_HOOK_ADDR:08x})")
-
-    # ── 5h. Item price "1000 yen": B to hook 9, half-width digit table, widths ──
-    py_off = PRICE_YEN_SITE - ARM9_RAM_BASE
-    cur_py = struct.unpack_from("<I", arm9, py_off)[0]
-    if cur_py != PRICE_YEN_ORIG_WORD:
-        print(f"ERROR: price yen site 0x{PRICE_YEN_SITE:08x} = 0x{cur_py:08x}, "
-              f"expected 0x{PRICE_YEN_ORIG_WORD:08x}")
-        return 1
-    b_py = 0xEA000000 | (((PRICE_YEN_HOOK_ADDR - (PRICE_YEN_SITE + 8)) >> 2) & 0x00FFFFFF)
-    built_py = struct.unpack("<I", PY_REPLACE_BIN.read_bytes()[:4])[0]
-    if built_py != b_py:
-        print(f"ERROR: {PY_REPLACE_BIN} holds 0x{built_py:08x}, expected 0x{b_py:08x} "
-              f"- PRICE_YEN_HOOK_ADDR differs from build_boot_hook.py")
-        return 1
-    struct.pack_into("<I", arm9, py_off, b_py)
+    # ── 5. Words changed in place ──
     t_off = DIGIT_TABLE_ADDR - ARM9_RAM_BASE
     if bytes(arm9[t_off:t_off + 20]) != DIGIT_TABLE_ORIG:
         print(f"ERROR: digit table 0x{DIGIT_TABLE_ADDR:08x} is not the original"); return 1
     arm9[t_off:t_off + 20] = DIGIT_TABLE_NEW
-    for addr, orig, new, what in PRICE_WORD_EDITS:
-        off = addr - ARM9_RAM_BASE
-        cur = struct.unpack_from("<I", arm9, off)[0]
-        if cur != orig:
-            print(f"ERROR: 0x{addr:08x} = 0x{cur:08x}, expected 0x{orig:08x} ({what})"); return 1
-        struct.pack_into("<I", arm9, off, new)
-    print(f"  [5h] Item price: B 0x{PRICE_YEN_HOOK_ADDR:08x} at 0x{PRICE_YEN_SITE:08x}, "
-          f"half-width digit table, {len(PRICE_WORD_EDITS)} word edits")
-
-    # ── 5h2. Patch the profile page date (0x02053178) with B to hook 10 ──
-    pd_off = PROFILE_DATE_SITE - ARM9_RAM_BASE
-    cur_pd = struct.unpack_from("<I", arm9, pd_off)[0]
-    if cur_pd != PROFILE_DATE_ORIG_WORD:
-        print(f"ERROR: profile date site 0x{PROFILE_DATE_SITE:08x} = 0x{cur_pd:08x}, "
-              f"expected 0x{PROFILE_DATE_ORIG_WORD:08x}")
-        return 1
-    b_pd = 0xEA000000 | (((PROFILE_DATE_HOOK_ADDR - (PROFILE_DATE_SITE + 8)) >> 2) & 0x00FFFFFF)
-    built_pd = struct.unpack("<I", PD_REPLACE_BIN.read_bytes()[:4])[0]
-    if built_pd != b_pd:
-        print(f"ERROR: {PD_REPLACE_BIN} holds 0x{built_pd:08x}, expected 0x{b_pd:08x} "
-              f"- PROFILE_DATE_HOOK_ADDR differs from build_boot_hook.py")
-        return 1
-    struct.pack_into("<I", arm9, pd_off, b_pd)
-    print(f"  [5h2] Profile date (ARM9+0x{pd_off:x}) "
-          f"0x{cur_pd:08x} -> 0x{b_pd:08x}  (B 0x{PROFILE_DATE_HOOK_ADDR:08x})")
-
-    # ── 5h3. Sales Pitch quiz: each speech asks about itself ──
-    for addr, orig, new, what in SALES_PITCH_LISTS:
-        off = addr - ARM9_RAM_BASE
-        cur = struct.unpack_from("<I", arm9, off)[0]
-        if cur != orig:
-            print(f"ERROR: Sales Pitch slot 0x{addr:08x} = 0x{cur:08x}, expected 0x{orig:08x} ({what})")
-            return 1
-        struct.pack_into("<I", arm9, off, new)
-    print(f"  [5h3] Sales Pitch quiz: {len(SALES_PITCH_LISTS)} question lists put back "
+    for edit in PRICE_WORD_EDITS:
+        put(*edit)
+    print(f"  [5] Item price: half-width digit table, {len(PRICE_WORD_EDITS)} word edits")
+    for edit in SALES_PITCH_LISTS:
+        put(*edit)
+    print(f"      Sales Pitch quiz: {len(SALES_PITCH_LISTS)} question lists put back "
           f"with their speeches (a bug of the original game)")
+    put(HEAP_END_SITE, HEAP_END_ORIG_WORD, HEAP_END_NEW_WORD, "heap end")
+    print(f"      Heap guard: the heap ends at 0x{HEAP_END:08x}")
 
-    # ── 5i. Heap guard: end the game's heap at the text bank ──
-    hg_off = HEAP_END_SITE - ARM9_RAM_BASE
-    cur_hg = struct.unpack_from("<I", arm9, hg_off)[0]
-    if cur_hg != HEAP_END_ORIG_WORD:
-        print(f"ERROR: heap end site 0x{HEAP_END_SITE:08x} = 0x{cur_hg:08x}, "
-              f"expected 0x{HEAP_END_ORIG_WORD:08x}")
-        return 1
-    struct.pack_into("<I", arm9, hg_off, HEAP_END_NEW_WORD)
-    print(f"  [5i] Heap guard (ARM9+0x{hg_off:x}) "
-          f"0x{cur_hg:08x} -> 0x{HEAP_END_NEW_WORD:08x}  (heap ends at 0x02300000)")
-
-    # ── 5b. Apply Category B pointer table patches ──
-    if PTR_PATCHES_BIN.is_file():
-        patches_data = PTR_PATCHES_BIN.read_bytes()
-        n_patches = struct.unpack_from("<I", patches_data, 0)[0]
-        for i in range(n_patches):
-            off = 4 + i * 8
-            arm9_off = struct.unpack_from("<I", patches_data, off)[0]
-            new_addr = struct.unpack_from("<I", patches_data, off + 4)[0]
-            if arm9_off + 4 <= len(arm9):
-                struct.pack_into("<I", arm9, arm9_off, new_addr)
-        print(f"  [5b] Applied {n_patches} Category B pointer table patches")
-    else:
-        print(f"  [5b] No pointer patches file found (skipped)")
+    patches = load_ptr_patches(PTR_PATCHES_BIN)
+    for off, new_addr in patches:
+        if not 0 <= off <= list_start_off - 4:
+            print(f"ERROR: {PTR_PATCHES_BIN.name}: offset 0x{off:x} is outside the original ARM9")
+            return 1
+        struct.pack_into("<I", arm9, off, new_addr)
+    print(f"      {len(patches)} text pointers now point into the English text bank")
 
     rom.arm9 = bytes(arm9)
 

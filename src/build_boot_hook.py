@@ -22,13 +22,8 @@ investigation/_diag_decode_trace.py); release builds leave it out.
 
 Output
 ------
-- translation_data/boot_hook.bin                -- assembled hook bytes
-- translation_data/script_launch_replacement.bin -- 4-byte `B hook` to overwrite
-                                             Script_Launch's first word
-- translation_data/name_copy_replacement.bin    -- 4-byte `B hook 5` for the
-                                             CMD 01 name copy loop (0x02029DC8)
-- translation_data/name_tag_replacement.bin     -- 4-byte `BL hook 6` for the
-                                             speaker name tag render call (0x02029B64)
+- translation_data/boot_hook.bin -- all ten hooks and their data blocks. The
+  branches to them are planted by build_patched_rom.py (patch_layout.HOOK_SITES).
 """
 from __future__ import annotations
 
@@ -42,7 +37,7 @@ import keystone as ks
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from patch_layout import (  # noqa: E402
-    HOOK_ADDR, HOOK_INFO_MAGIC, HOOK_INFO_SIZE, REMAP_BASE, SCRIPT_REGION_BASE,
+    HOOK_ADDR, HOOK_INFO_MAGIC, HOOK_INFO_SIZE, HOOK_SITES, REMAP_BASE, SCRIPT_REGION_BASE,
     TRACE_BASE, XLAT_ADDR, check_sizes, padded_size,
 )
 
@@ -62,7 +57,6 @@ ROOT          = _find_root(Path(__file__).resolve().parents[1])
 SCRIPT_BIN    = ROOT / "translation_data" / "script_en.bin"
 REMAP_BIN     = ROOT / "translation_data" / "script_msg_remap.bin"
 OUT_BIN       = ROOT / "translation_data" / "boot_hook.bin"
-OUT_REPLACE_BIN = ROOT / "translation_data" / "script_launch_replacement.bin"
 
 # Anchor addresses (all RAM)
 # HOOK_ADDR is past BSS_end (0x021C2180), in the heap region. The autoload
@@ -90,39 +84,35 @@ REGION_START            = 0x02065890   # two Sevens players' "パス" come first
 REGION_END              = 0x020EADF9
 
 # Script_Launch site
-SCRIPT_LAUNCH      = 0x0203FFE8
-SCRIPT_LAUNCH_NEXT = 0x0203FFEC      # Script_Launch + 4
-ORIG_FIRST_INSTR   = 0xE92D4070      # push {r4, r5, r6, lr}
+SCRIPT_LAUNCH      = HOOK_SITES[1].site
+SCRIPT_LAUNCH_NEXT = SCRIPT_LAUNCH + 4
 
 # Translate_Script_To_TileIndices site (called directly from many tables that
 # bypass Script_Launch -- e.g., FUN_0202A284 / FUN_0202B9D0 / FUN_02037D24).
 # We hook this so any direct caller passing a JP-region pointer gets routed
 # through our remap and walks the EN bytecode.
-TRANSLATE_SCRIPT_FN     = 0x02029CB4
-TRANSLATE_SCRIPT_NEXT   = 0x02029CB8     # +4
-TRANSLATE_FIRST_INSTR   = 0xE92D4FF8     # push {r3-r11, lr}
+TRANSLATE_SCRIPT_FN     = HOOK_SITES[2].site
+TRANSLATE_SCRIPT_NEXT   = TRANSLATE_SCRIPT_FN + 4
 
 # Address inside our autoload blob where the second hook lives.
 # Must be after the Script_Launch hook; the shared routine follows at XLAT_ADDR.
-TRANSLATE_HOOK_ADDR     = 0x023C0400
+TRANSLATE_HOOK_ADDR     = HOOK_SITES[2].hook
 
 # FUN_0202603c — universal text renderer used by menus, items, jobs,
 # questions, and other UI that bypasses Translate_Script_To_TileIndices.
 # We hook it to redirect script-region text pointers to the EN text bank.
-TEXT_RENDER_FN          = 0x0202603C
-TEXT_RENDER_NEXT        = 0x02026040     # +4
-TEXT_RENDER_FIRST_INSTR = 0xE92D4FF0     # push {r4-r11, lr}
-TEXT_RENDER_HOOK_ADDR   = 0x023C0800
+TEXT_RENDER_FN          = HOOK_SITES[3].site
+TEXT_RENDER_NEXT        = TEXT_RENDER_FN + 4
+TEXT_RENDER_HOOK_ADDR   = HOOK_SITES[3].hook
 
 # FUN_02022688 — sevens card game reaction display. Receives a struct in r0
 # with text pointer at +0x04. Copies text to stack with a preamble (0x0A
 # 0x0A 0x09) and calls Draw_Translated_String. Without this hook, the text
 # is copied from the original JP address and rendered in Japanese because
 # the stack address fails Hook 2's bounds check.
-CARD_GAME_FN            = 0x02022688
-CARD_GAME_NEXT          = 0x0202268C     # +4
-CARD_GAME_FIRST_INSTR   = 0xE92D4008     # push {r3, lr}
-CARD_GAME_HOOK_ADDR     = 0x023C0C00
+CARD_GAME_FN            = HOOK_SITES[4].site
+CARD_GAME_NEXT          = CARD_GAME_FN + 4
+CARD_GAME_HOOK_ADDR     = HOOK_SITES[4].hook
 
 # Hook 5: player-name copy loop inside Translate_Script_To_TileIndices' CMD 01
 # handler. The loop copies the NUL-terminated name buffer (r1) to the output
@@ -130,10 +120,9 @@ CARD_GAME_HOOK_ADDR     = 0x023C0C00
 # (`mov r2, #0`), so that one word is replaced with `B NAME_COPY_HOOK_ADDR`.
 # The hook rewrites full-width Latin letters (page 0x93) to the half-width
 # ASCII cells on page 0x90 and returns to 0x02029DF0 (`strb r5, [r7], #1`).
-NAME_COPY_SITE          = 0x02029DC8
-NAME_COPY_ORIG_WORD     = 0xE3A02000     # mov r2, #0
+NAME_COPY_SITE          = HOOK_SITES[5].site
 NAME_COPY_RETURN        = 0x02029DF0
-NAME_COPY_HOOK_ADDR     = 0x023C0E00
+NAME_COPY_HOOK_ADDR     = HOOK_SITES[5].hook
 # Hook 6: player name in the speaker name tag above the dialog box.
 # FUN_02029B38 renders a speaker's name tag and passes the name string to the
 # text renderer with `BL 0x0202603C` at 0x02029B64 (lr = 0x02029B68). For the
@@ -141,10 +130,9 @@ NAME_COPY_HOOK_ADDR     = 0x023C0E00
 # 0x0206A244, all in full-width letters. That BL is redirected to Hook 6,
 # which copies such a name half-width into NAME_TAG_SCRATCH and passes that
 # instead. Any other pointer goes through untouched (Hook 3 remaps it).
-NAME_TAG_SITE           = 0x02029B64
-NAME_TAG_ORIG_WORD      = 0xEBFFF134     # bl 0x0202603C
+NAME_TAG_SITE           = HOOK_SITES[6].site
 NAME_TAG_TARGET         = 0x0202603C     # FUN_0202603c (itself hooked by Hook 3)
-NAME_TAG_HOOK_ADDR      = 0x023C0F00
+NAME_TAG_HOOK_ADDR      = HOOK_SITES[6].hook
 NAME_TAG_SCRATCH        = 0x023C1000     # 32 bytes after Hook 6: converted name + NUL
 NAME_TAG_BUFFERS        = (0x021BC0DC, 0x021BC0ED, 0x021BC0FE, 0x0206A244)
 # Hook 7: Schedule screen date tab ("Fri 1st", own numbers, centred).
@@ -156,11 +144,10 @@ NAME_TAG_BUFFERS        = (0x021BC0DC, 0x021BC0ED, 0x021BC0FE, 0x0206A244)
 # and weekday art, and places both objects so the pair is centred. It returns
 # to 0x0203872C with r0 as the code there expects. The art's tile bases and
 # ink widths are filled into SCHED_TAB_DATA by step 7 (translate_r00_graphics).
-SCHED_TAB_SITE          = 0x020386BC
-SCHED_TAB_ORIG_WORD     = 0xE0451001     # sub r1, r5, r1
+SCHED_TAB_SITE          = HOOK_SITES[7].site
 SCHED_TAB_RETURN        = 0x0203872C
 SCHED_TAB_R0_LITERAL    = 0x021BC0B4     # word at 0x02038794; r0 = it + 0xE00
-SCHED_TAB_HOOK_ADDR     = 0x023C1100
+SCHED_TAB_HOOK_ADDR     = HOOK_SITES[7].hook
 SCHED_TAB_DATA          = 0x023C1200     # 64 bytes, layout below
 SCHED_TAB_MAGIC         = b"SCHEDTAB"
 SCHED_OBJS              = 0x021B0B5C     # object n at + n * 0x84 (+8 frame, +0xE/+0x10 x/y * 16)
@@ -181,9 +168,8 @@ SCHED_FRAMES            = 0x021AFED8     # frame record f at + f * 16 (+4 tile, 
 # stale frame base, so Hook 8 does nothing unless the first HUD object is alive
 # (flags bit 0); drawing there corrupted other sprites. Step 7 fills the
 # data block (see DATE_BOX_* in translate_r00_graphics.py for the layout).
-DATE_BOX_SITE           = 0x02034414
-DATE_BOX_ORIG_WORD      = 0xE18010B2     # strh r1, [r0, r2]
-DATE_BOX_HOOK_ADDR      = 0x023C1300
+DATE_BOX_SITE           = HOOK_SITES[8].site
+DATE_BOX_HOOK_ADDR      = HOOK_SITES[8].hook
 DATE_BOX_DATA           = 0x023C1600
 DATE_BOX_DATA_SIZE      = 12608
 DATE_BOX_MAGIC          = b"DATEHUD1"
@@ -197,10 +183,9 @@ DATE_BOX_FRAME_BASE     = 0x021BE0B4     # s16: HUD frame base (digit d = base +
 # bytes of 円 plus a NUL. Its first store, `strb r4, [r8]` at 0x020356E4,
 # becomes `B hook9`, which writes " yen" + NUL (ASCII cells; the digits leave
 # page 0x90 selected); the two later stores are NOPed by build_patched_rom.py.
-PRICE_YEN_SITE          = 0x020356E4
-PRICE_YEN_ORIG_WORD     = 0xE5C84000     # strb r4, [r8]
+PRICE_YEN_SITE          = HOOK_SITES[9].site
 PRICE_YEN_RETURN        = 0x020356E8
-PRICE_YEN_HOOK_ADDR     = 0x023C15A0     # between Hook 8's code and its data
+PRICE_YEN_HOOK_ADDR     = HOOK_SITES[9].hook
 PRICE_YEN_TEXT          = b" yen"
 # Hook 10: date on the profile page (System, then L/R), "1st month  Fri 1st" like the
 # date box. FUN_02053108 fills the page once: obj 56 = month digit, 57/58 = day digits
@@ -208,10 +193,9 @@ PRICE_YEN_TEXT          = b" yen"
 # at 0x02053178 (the weekday frame) becomes `B hook10`, which does that store, turns the
 # RAM records of frames 58 and 59 into a 64x32 month and a 32x16 day piece (art that
 # step 7 appends to the sheet), hides obj 57 (y = 0) and centres the three pieces.
-PROFILE_DATE_SITE       = 0x02053178
-PROFILE_DATE_ORIG_WORD  = 0xE1C017B4     # strh r1, [r0, #0x74]
+PROFILE_DATE_SITE       = HOOK_SITES[10].site
 PROFILE_DATE_RETURN     = 0x0205317C
-PROFILE_DATE_HOOK_ADDR  = 0x023C4C00     # after Hook 8's buffer
+PROFILE_DATE_HOOK_ADDR  = HOOK_SITES[10].hook
 PROFILE_DATE_DATA       = 0x023C4E00     # 64 bytes, filled by step 7 (bg_labels.py)
 PROFILE_DATE_MAGIC      = b"PROFDATE"
 OBJ_VRAM_MAIN           = 0x06400000     # the box is on the top screen: main engine when
@@ -1057,81 +1041,6 @@ def main() -> int:
         return 1
     args.out.write_bytes(blob)
     print(f"Wrote {args.out} (combined {len(blob)} bytes)")
-
-    # Build the 4-byte replacement instruction for Script_Launch[0]:
-    pc_after = SCRIPT_LAUNCH + 8
-    rel = (HOOK_ADDR - pc_after) >> 2
-    if rel < -(1 << 23) or rel >= (1 << 23):
-        print(f"ERROR: hook too far for B"); return 1
-    branch_instr = 0xEA000000 | (rel & 0x00FFFFFF)
-    OUT_REPLACE_BIN.write_bytes(struct.pack("<I", branch_instr))
-    print(f"Wrote {OUT_REPLACE_BIN}: B 0x{HOOK_ADDR:08x} (encoded 0x{branch_instr:08x})")
-
-    # Replacement for Translate_Script_To_TileIndices[0]:
-    pc_after_t = TRANSLATE_SCRIPT_FN + 8
-    rel_t = (TRANSLATE_HOOK_ADDR - pc_after_t) >> 2
-    if rel_t < -(1 << 23) or rel_t >= (1 << 23):
-        print(f"ERROR: translate hook too far for B"); return 1
-    branch_instr_t = 0xEA000000 | (rel_t & 0x00FFFFFF)
-    out_t_replace = OUT_REPLACE_BIN.parent / "translate_replacement.bin"
-    out_t_replace.write_bytes(struct.pack("<I", branch_instr_t))
-    print(f"Wrote {out_t_replace}: B 0x{TRANSLATE_HOOK_ADDR:08x} (encoded 0x{branch_instr_t:08x})")
-
-    # Replacement for FUN_02022688[0] (card game):
-    pc_after_cg = CARD_GAME_FN + 8
-    rel_cg = (CARD_GAME_HOOK_ADDR - pc_after_cg) >> 2
-    if rel_cg < -(1 << 23) or rel_cg >= (1 << 23):
-        print(f"ERROR: card game hook too far for B"); return 1
-    branch_instr_cg = 0xEA000000 | (rel_cg & 0x00FFFFFF)
-    out_cg_replace = OUT_REPLACE_BIN.parent / "cardgame_replacement.bin"
-    out_cg_replace.write_bytes(struct.pack("<I", branch_instr_cg))
-    print(f"Wrote {out_cg_replace}: B 0x{CARD_GAME_HOOK_ADDR:08x} (encoded 0x{branch_instr_cg:08x})")
-
-    # Replacement for FUN_0202603c[0]:
-    pc_after_tr = TEXT_RENDER_FN + 8
-    rel_tr = (TEXT_RENDER_HOOK_ADDR - pc_after_tr) >> 2
-    if rel_tr < -(1 << 23) or rel_tr >= (1 << 23):
-        print(f"ERROR: text render hook too far for B"); return 1
-    branch_instr_tr = 0xEA000000 | (rel_tr & 0x00FFFFFF)
-    out_tr_replace = OUT_REPLACE_BIN.parent / "textrender_replacement.bin"
-    out_tr_replace.write_bytes(struct.pack("<I", branch_instr_tr))
-    print(f"Wrote {out_tr_replace}: B 0x{TEXT_RENDER_HOOK_ADDR:08x} (encoded 0x{branch_instr_tr:08x})")
-
-    # Replacement for the name copy loop at 0x02029DC8 (Hook 5):
-    branch_instr_nc = arm_branch(NAME_COPY_SITE, NAME_COPY_HOOK_ADDR)
-    out_nc_replace = OUT_REPLACE_BIN.parent / "name_copy_replacement.bin"
-    out_nc_replace.write_bytes(struct.pack("<I", branch_instr_nc))
-    print(f"Wrote {out_nc_replace}: B 0x{NAME_COPY_HOOK_ADDR:08x} (encoded 0x{branch_instr_nc:08x})")
-
-    # Replacement for the name tag render call at 0x02029B64 (Hook 6):
-    bl_instr_nt = arm_bl(NAME_TAG_SITE, NAME_TAG_HOOK_ADDR)
-    out_nt_replace = OUT_REPLACE_BIN.parent / "name_tag_replacement.bin"
-    out_nt_replace.write_bytes(struct.pack("<I", bl_instr_nt))
-    print(f"Wrote {out_nt_replace}: BL 0x{NAME_TAG_HOOK_ADDR:08x} (encoded 0x{bl_instr_nt:08x})")
-
-    # Replacement for the Schedule tab weekday computation at 0x020386BC (Hook 7):
-    b_instr_st = arm_branch(SCHED_TAB_SITE, SCHED_TAB_HOOK_ADDR)
-    out_st_replace = OUT_REPLACE_BIN.parent / "sched_tab_replacement.bin"
-    out_st_replace.write_bytes(struct.pack("<I", b_instr_st))
-    print(f"Wrote {out_st_replace}: B 0x{SCHED_TAB_HOOK_ADDR:08x} (encoded 0x{b_instr_st:08x})")
-
-    # Replacement for the HUD weekday frame store at 0x02034414 (Hook 8):
-    b_instr_db = arm_branch(DATE_BOX_SITE, DATE_BOX_HOOK_ADDR)
-    out_db_replace = OUT_REPLACE_BIN.parent / "date_box_replacement.bin"
-    out_db_replace.write_bytes(struct.pack("<I", b_instr_db))
-    print(f"Wrote {out_db_replace}: B 0x{DATE_BOX_HOOK_ADDR:08x} (encoded 0x{b_instr_db:08x})")
-
-    # Replacement for the price routine's 円 store at 0x020356E4 (Hook 9):
-    b_instr_py = arm_branch(PRICE_YEN_SITE, PRICE_YEN_HOOK_ADDR)
-    out_py_replace = OUT_REPLACE_BIN.parent / "price_yen_replacement.bin"
-    out_py_replace.write_bytes(struct.pack("<I", b_instr_py))
-    print(f"Wrote {out_py_replace}: B 0x{PRICE_YEN_HOOK_ADDR:08x} (encoded 0x{b_instr_py:08x})")
-
-    # Replacement for the profile page's weekday store at 0x02053178 (Hook 10):
-    b_instr_pd = arm_branch(PROFILE_DATE_SITE, PROFILE_DATE_HOOK_ADDR)
-    out_pd_replace = OUT_REPLACE_BIN.parent / "profile_date_replacement.bin"
-    out_pd_replace.write_bytes(struct.pack("<I", b_instr_pd))
-    print(f"Wrote {out_pd_replace}: B 0x{PROFILE_DATE_HOOK_ADDR:08x} (encoded 0x{b_instr_pd:08x})")
     return 0
 
 
