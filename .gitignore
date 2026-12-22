@@ -38,3 +38,4 @@
 # Inside the allowed dirs, still skip Python cruft
 __pycache__/
 *.pyc
+/docs/HANDOFF.md

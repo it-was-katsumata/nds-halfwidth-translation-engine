@@ -53,7 +53,6 @@ For technical details see:
 | [docs/opcode_table_complete.md](docs/opcode_table_complete.md) | Full parser dispatch table (opcodes 0x00, 0x10-0x16) |
 | [docs/SCREEN_RECIPES.md](docs/SCREEN_RECIPES.md) | **How to get around the game**: map screenshots, where to tap for each location, what each one contains, and routes to harder screens (job interview, shift screen, emails) |
 | [docs/NAVIGATION_GUIDE.md](docs/NAVIGATION_GUIDE.md) | Menus and boot sequence, written for driving BizHawk from scripts |
-| [docs/HANDOFF.md](docs/HANDOFF.md) | Working notes: what was done last, what is open |
 
 ## Requirements
 

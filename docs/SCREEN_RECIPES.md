@@ -210,3 +210,28 @@ Rent···50000 yen".
 ### Notebook: Character Info
 Main room → R → Down, Down → A → pick a character → A. Memo hints stay empty
 until you get them by talking to the bartender at the bar (from the user, 2026-12-18).
+
+## Opening scenes directly (for testing)
+
+These need an emulator that can write RAM or a test copy of the ROM. Addresses are the game's
+own, so they work on the Japanese ROM too. "Mini Game screen" is the hidden one: Extras > Album
+opens it with `0x0202F15C = E3A000A0`, and the byte `FF` at `0x0202EB20`, `0x0202EE38` and
+`0x0202F114` unlocks Extras. Use a copy of the save.
+
+- **Any script**: in the main room write `[0x021BE35C]=0`, then `[0x021BE364]=script address`. BLAST ending
+  `0x020D0BC8`, TRAPNEST `0x020D29B8`; one of the ending choices `0x020D1C98`.
+- **A career's ending**: before launching, write (16-bit) `[0x021BE42A] = career << 4` and `[0x021BE434] = career`;
+  0 musician, 1 hair & makeup, 2 stylist, 3 writer, 4 photographer, 5 stage design.
+- **Any conversation menu**: launch the script `11 52 <menu, 2 bytes> 15 7A 00`. Menus 0-7 are fixed ones; from 8
+  on they come in sixes, the same three answers in every order, up to 1171; 1172 is Yes / No.
+- **Any minigame**: the hidden Mini Game screen with `0x0203296C = E3A05000 | N` (13-17 are the `mg4` games).
+- **A friend arrives in it**: `0x02057E9C = E3A00001`, `0x02057EA0 = E12FFF1E`, and `E3A00000 | character` (0-8)
+  at `0x020583EC`, `0x0205840C`, `0x02058680`.
+- **Change Shift help**: write `[0x02081838]=0x02083A58` before opening Find Work.
+- **Rental**: Ando Real Estate, 09:00-18:00 (route above; hold the map edges ~900 frames).
+
+- **Work trials**: in a script they are
+  `11 61 00 00 00 02 <game, 4 bytes> <0, 4 bytes> 00 00 00 F1`, then `15 7B`; game 1-20, F0 for a normal shift.
+  From the Mini Game screen game 12 is Proofreading: `0x02032A88 = E1A00000` for the magazine passages,
+  `E2855004` for the fashion ones.
+- Opening a scene from the main room leaves the room's menu behind it; the Japanese game does the same.
