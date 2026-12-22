@@ -167,7 +167,7 @@ def render_st1_label(text, tiles, start, w_tiles, h_tiles, font_size,
     f = ImageFont.truetype(FONT_PATH, font_size)
     bb = ImageDraw.Draw(text_img).textbbox((0, 0), text, font=f)
     tw, th = bb[2] - bb[0], bb[3] - bb[1]
-    tx = (w_px - tw) // 2
+    tx = (w_px - tw) // 2 - bb[0]
     ty = (h_px - th) // 2 - bb[1]
     ImageDraw.Draw(text_img).text((tx, ty), text, fill=0, font=f, stroke_width=1, stroke_fill=0)
     ImageDraw.Draw(fill_img).text((tx, ty), text, fill=0, font=f)
@@ -201,7 +201,7 @@ def patch_st1(rom, arm9, orig_rom):
     labels = [
         (192, "Hair",  False),
         (200, "Color", False),
-        (208, "Fit",   True),
+        (208, "Outfit", True),
         (216, "Color", False),
         (224, "Face",  True),
         (232, "Skin",  True),
@@ -304,11 +304,15 @@ def patch_st2(rom, arm9, orig_rom):
 
         # Lettering in the button's own style: the name buttons have white
         # letters with a dark outline, Back / Confirm dark letters on the
-        # stripes.  Arial Narrow Bold, the largest size that fits the body.
+        # stripes.  Arial Narrow Bold, the largest size at which every label
+        # of the same style fits.
         for size in (12, 11, 10):
             f = ImageFont.truetype(find_font("arialnb.ttf"), size)
-            if f.getlength(text) <= 42:
+            if all(f.getlength(t) <= 43 for st, t in ST2_LABELS
+                   if (st in ST2_STRIPED) == striped):
                 break
+        else:
+            raise RuntimeError("name entry: a button label is too long")
         d0 = ImageDraw.Draw(Image.new("L", (1, 1)))
         bb = _level(d0.textbbox((0, 0), text, font=f), f)
         tx = round(W_PX / 2 - (bb[2] - bb[0]) / 2) - bb[0]
@@ -1209,7 +1213,7 @@ def _clear_and_render_sysmenu_button(tile_bytes, sprite_starts, sprite_widths,
     th = vb[3] - vb[1]
     region_w = tx_end - tx_start
     region_h = ty_end - ty_start
-    tx = tx_start + (region_w - tw) // 2
+    tx = tx_start + (region_w - tw) // 2 - bb[0]
     ty = ty_start + (region_h - th) // 2 - vb[1]
 
     fill_img = Image.new("L", (w_px, h_px), 255)
@@ -2576,7 +2580,7 @@ def patch_yesno_dialog(rom, arm9, orig_rom):
             bb = _level(bb, f)
             tw, th = bb[2] - bb[0], bb[3] - bb[1]
             if cx is None:
-                tx = x0 + ((x1 - x0) - tw) // 2
+                tx = x0 + ((x1 - x0) - tw) // 2 - bb[0]
             else:
                 tx = cx - tw // 2 - bb[0]
             if cy is None:
@@ -2877,7 +2881,7 @@ def patch_option_buttons(rom, arm9, orig_rom):
         f = ImageFont.truetype(FONT_PATH, 14)
         bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), en_text, font=f)
         tw, th = bb[2] - bb[0], bb[3] - bb[1]
-        tx = TX_START + ((TX_END - TX_START) - tw) // 2
+        tx = TX_START + ((TX_END - TX_START) - tw) // 2 - bb[0]
         ty = TY_START + ((TY_END - TY_START) - th) // 2 - bb[1]
         fill_img = Image.new("L", (canvas_w, canvas_h), 255)
         ImageDraw.Draw(fill_img).text((tx, ty), en_text, fill=0, font=f)
@@ -4558,7 +4562,7 @@ def patch_st0(rom, arm9, orig_rom):
         bb = ImageDraw.Draw(Image.new("L", (1, 1))).textbbox((0, 0), text, font=f)
         bb = _level(bb, f)
         tw, th = bb[2] - bb[0], bb[3] - bb[1]
-        tx = (128 - tw) // 2
+        tx = (128 - tw) // 2 - bb[0]
         ty = (32 - th) // 2 - bb[1]
 
         # Layer 1: edge (widest, stroke=4) → index 3
@@ -4858,7 +4862,7 @@ def _render_mg128_button(tile_bytes, base_tile, text, zone_l, zone_r,
 # frame). A big bold ALL-CAPS name reads as the arrival call "X's here!" in
 # context and renders crisply. お手伝い終了 (chunk 18) -> "HELP OVER!".
 MG_RSLT_BANNER = _tsv_english("mg_rslt_128_labels.tsv", 9, range(2, 12))
-MG_RSLT_BAN_SIZE = 16    # fixed letter size: TAKUMI! (longest single name) = ideal; all banners match
+MG_RSLT_BAN_SIZE = 16    # one letter size for all; TAKUMI'S is the widest line
 
 # JP glyph indices on the arrival banners (probed, tools/_idx_probe.py): fill 15
 # (white in EVERY ch7/ch8 theme palette), outline ramp 5 (theme mid) -> 3 (theme
@@ -5021,7 +5025,7 @@ def _render_mg_rslt_banner(tile_bytes, text, background):
     """Render one 128x64 mg_rslt arrival banner index-faithfully: decode the
     ORIGINAL tiles, put the shared clean background (_mg_rslt_banner_background)
     over the old lettering, then overlay the EN name with the
-    ORIGINAL glyph indices (fill 15, outline 5 inner / 3 outer) at the FIXED
+    ORIGINAL glyph indices (fill 15, outline 3 inner / 1 outer) at the FIXED
     letter size MG_RSLT_BAN_SIZE so every banner matches and the game's
     palette swapping recolors text and background together."""
     from collections import deque
@@ -5055,9 +5059,9 @@ def _render_mg_rslt_banner(tile_bytes, text, background):
         for y in range(H):
             for x in range(W):
                 if outer.getpixel((x, y)) > 128:
-                    px[y][x] = 3          # theme-dark outer outline
+                    px[y][x] = 1          # darkest: the JP letters' outline
                 if inner.getpixel((x, y)) > 128:
-                    px[y][x] = 5          # theme-mid inner outline
+                    px[y][x] = 3          # theme-dark inner outline
                 if fill.getpixel((x, y)) > 128:
                     px[y][x] = 15         # white fill (white in every theme)
         cy += (b[3] - b[1]) + 2
@@ -5294,92 +5298,51 @@ def patch_mg_rslt_buttons(rom, arm9, orig_rom):
           "+ chunks20-27 effect banners + chunks29-36 bonus cards custom-rendered")
 
 
-# mg4.R00 topic/instruction banners (chunks 101-109): 256t = 4 sprites of 8x8 =
-# 256x64. A wide pink pill (body magenta 3 / pink 13, transparent cyan-key 0
-# outside) holding white(15)+dark(1) JP text. The text is wiped row by row and the
-# English drawn over it (white 15 + dark 1 outline), wrapped to fit the pill.
+# mg4.R00 topic / instruction banners (chunks 101-109): 256x64, four 64x64 sprites.
+# A pill with black letters on a checkerboard of two pale colours. The letters stay
+# within x 42-211, so every row is refilled from the two clean pixels left of them, and
+# the frame is the game's own.
 MG4_BANNER = _tsv_english("mg4_256_labels.tsv", 101, range(0, 9))
-MG4_BAN_SIZE = 15                   # uniform letter size for EVERY banner
-MG4_FILL_IDX = 15                   # white fill
-MG4_OUTLINE_IDX = 1                 # dark-pink (140,8,115) outline
-MG4_MAXW = 200                      # usable text width inside the 250px pill (end-caps eat the rest)
-
-# Two clean pink-pill backgrounds (kanji removed, Gemini-rendered), one per layout:
-#   short = 1-line "Topic: X" pill (ch101/102/106-109);  tall = 2-line instruction pill (ch103-105)
-_MG4_BG_BINS = {
-    "short": Path(__file__).resolve().parents[1] / "translation_data" / "mg4_256_bg_short.bin",
-    "tall":  Path(__file__).resolve().parents[1] / "translation_data" / "mg4_256_bg_tall.bin",
-}
-_mg4_bg_cache = {}
-
-
-def _mg4_bg(layout):
-    if layout not in _mg4_bg_cache:
-        raw = _MG4_BG_BINS[layout].read_bytes()
-        _mg4_bg_cache[layout] = [[raw[y * 256 + x] for x in range(256)] for y in range(64)]
-    return _mg4_bg_cache[layout]
+MG4_PARTS = tuple((64 * k, 8, 8, 64 * k, 0) for k in range(4))
+MG4_CHECKER = {13, 15}
+MG4_FONT = (find_font("arialbd.ttf"), 14)
+MG4_WIDTH = 194                     # the checkerboard, less a margin on both sides
+MG4_INK = (None, 11, 8, 5, 2, 1)    # letter coverage in fifths -> palette index
 
 
 def _render_mg4_banner(tile_bytes, text):
-    """Render one 256x64 mg4 banner. Paint the shared clean pink-pill background for the
-    matching layout (kanji removed, Gemini-rendered — _mg4_bg()), then overlay English at the
-    UNIFORM size MG4_BAN_SIZE: white fill (15) + dark-pink (1) outline, greedy-wrapped to the
-    pill. Layout (short 1-line / tall 2-line pill) is detected from the original pill height."""
-    W, H = 256, 64
-    # decode the ORIGINAL to detect layout by pill height (short ~32px / tall ~50px)
-    opx = [[0] * W for _ in range(H)]
-    for spr in range(4):
-        for t in range(64):
-            ti = spr * 64 + t; tx = spr * 64 + (t % 8) * 8; ty = (t // 8) * 8
-            get_tile(tile_bytes, ti, opx, tx, ty)
-    oys = [y for y in range(H) for x in range(W) if opx[y][x]]
-    layout = "tall" if (oys and (max(oys) - min(oys) + 1) >= 40) else "short"
-    # start from the clean baked background for this layout
-    px = [row[:] for row in _mg4_bg(layout)]
-    pys = [y for y in range(H) for x in range(W) if px[y][x]]
-    cy_pill = (min(pys) + max(pys)) // 2 if pys else H // 2
-    cx = W // 2
-    # greedy word-wrap at the fixed uniform size
-    f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, MG4_BAN_SIZE)
-    draw = ImageDraw.Draw(Image.new("L", (1, 1)))
-    lines, cur = [], ""
-    for w in text.split():
-        t = (cur + " " + w).strip()
-        if cur and draw.textbbox((0, 0), t, font=f, stroke_width=1)[2] > MG4_MAXW:
-            lines.append(cur); cur = w
+    card = Canvas(bytearray(tile_bytes), MG4_PARTS)
+    rows = [y for y in range(64) if set(card.px[y][40:42]) == MG4_CHECKER]
+    for y in rows:
+        for x in range(42, 212):
+            card.px[y][x] = card.px[y][40 + (x & 1)]
+    font = ImageFont.truetype(*MG4_FONT)
+    lines = [""]
+    for word in text.split():
+        longer = f"{lines[-1]} {word}".strip()
+        if font.getlength(longer) <= MG4_WIDTH:
+            lines[-1] = longer
         else:
-            cur = t
-    if cur:
-        lines.append(cur)
-    dims = [draw.textbbox((0, 0), ln, font=f, stroke_width=1) for ln in lines]
-    htot = sum(d[3] - d[1] for d in dims) + (len(lines) - 1) * 2
-    cy = cy_pill - htot // 2
-    for li, ln in enumerate(lines):
-        b = dims[li]; lw, lh = b[2] - b[0], b[3] - b[1]
-        lx = cx - lw // 2 - b[0]; ly = cy - b[1]
-        out_img = Image.new("L", (W, H), 0)
-        ImageDraw.Draw(out_img).text((lx, ly), ln, fill=255, font=f,
-                                     stroke_width=1, stroke_fill=255)
-        fill_img = Image.new("L", (W, H), 0)
-        ImageDraw.Draw(fill_img).text((lx, ly), ln, fill=255, font=f)  # exact glyph, NO dilation
-        for y in range(H):
-            for x in range(W):
-                if fill_img.getpixel((x, y)) > 128:
-                    px[y][x] = MG4_FILL_IDX            # thin white fill (exact glyph)
-                elif out_img.getpixel((x, y)) > 128:
-                    px[y][x] = MG4_OUTLINE_IDX         # 1px dark-pink outline
-        cy += lh + 2
-    out = bytearray(tile_bytes)
-    for spr in range(4):
-        for t in range(64):
-            ti = spr * 64 + t; tx = spr * 64 + (t % 8) * 8; ty = (t // 8) * 8
-            put_tile(out, ti, px, tx, ty)
-    return bytes(out)
+            lines.append(word)
+    step, cap = font.size + 2, -font.getbbox("H", anchor="ls")[1]
+    height = step * (len(lines) - 1) + cap
+    if height > len(rows) - 4 or max(font.getlength(t) for t in lines) > MG4_WIDTH:
+        raise RuntimeError(f"mg4_256_labels.tsv: {text!r} does not fit its banner")
+    img = Image.new("L", (card.w, card.h), 0)
+    for k, line in enumerate(lines):
+        ImageDraw.Draw(img).text((128, (rows[0] + rows[-1] + 1 - height) // 2 + cap + k * step),
+                                 line, fill=255, font=font, anchor="ms")
+    ink = img.load()
+    for y in range(card.h):
+        for x in range(card.w):
+            v = MG4_INK[round(ink[x, y] / 51)]
+            if v:
+                card.px[y][x] = v
+    card.save()
+    return bytes(card.tiles)
 
 
 def patch_mg4_banners(rom, arm9, orig_rom):
-    """mg4.R00 topic/instruction banners (chunks 101-109): keep the pink pill,
-    wipe the JP, overlay word-wrapped English."""
     TBL = 0x020EB244
     orig_arm9 = orig_rom.arm9
     orig_data = orig_rom.getFileByName("bmp/mg4.R00")
@@ -5421,106 +5384,84 @@ def _endsel_mask(design):
     return _endsel_mask_cache[design]
 
 
-# Standardized card text sizes. The longest single word caps the size on the narrow card, so
-# labels with long words are abbreviated in endsel_128_labels.tsv (American->USA, Japanese->JP,
-# European->EU, Trapnest->band, etc.). The largest size whose greedy word-wrap fits the card's
-# text mask wins; 8 is the last-resort fallback (only "Pompadour"-class single words hit it).
-ENDSEL_SIZES = (13, 11, 9)
+# Every card has the same letter size. A single word that is wider than its card
+# ("Pompadour") keeps the height and is drawn narrower.
+ENDSEL_FONT = (find_font("arialnb.ttf"), 12)
+ENDSEL_PARTS = ((0, 8, 16, 0, 0),)                  # one 64x128 picture
+ENDSEL_LETTERS = (1, 2, 3, 15)                      # outlines and fill of the JP lettering
 
 
-def _endsel_wrap(text, size, maxw, maxh, draw):
-    f = ImageFont.truetype(SCHED_OVAL_FONT_PATH, size)
-    words = text.split() or [text]
-    lines, cur = [], ""
+def _endsel_design(px):
+    """A is full-width (left edge at x 0-1), B is inset."""
+    return "A" if min(x for row in px for x, v in enumerate(row) if v) <= 1 else "B"
 
-    def w(s):
-        b = draw.textbbox((0, 0), s, font=f)
-        return b[2] - b[0]
 
-    for word in words:
-        t = (cur + " " + word).strip()
-        if w(t) <= maxw:
-            cur = t
+def _endsel_texture(cards, mask):
+    """{(x, y): index}: the dotted ground of one design, without lettering.
+
+    The dots repeat every 8 pixels and only shade slowly down the card, so each pixel
+    is the commonest colour among its neighbours 8, 16 and 24 pixels to the side, over all
+    cards of the design.
+    """
+    from collections import Counter
+    ground = {}
+    for y, row in enumerate(mask):
+        for x in (x for x, inside in enumerate(row) if inside):
+            seen = Counter(px[y][k] for px in cards for k in range(x - 24, x + 25, 8)
+                           if 0 <= k < 64 and mask[y][k] and px[y][k] not in ENDSEL_LETTERS)
+            ground[x, y] = seen.most_common(1)[0][0]
+    return ground
+
+
+def _endsel_lines(text, font, width):
+    """Greedy wrap to *width*; a word that is wider gets a line of its own."""
+    lines = []
+    for word in text.split():
+        if lines and font.getlength(f"{lines[-1]} {word}") <= width:
+            lines[-1] += f" {word}"
         else:
-            if cur:
-                lines.append(cur)
-            cur = word
-            if w(word) > maxw:               # single word too wide at this size
-                return None
-    if cur:
-        lines.append(cur)
-    dims = [draw.textbbox((0, 0), ln, font=f) for ln in lines]
-    if sum(d[3] - d[1] for d in dims) + (len(lines) - 1) * 2 > maxh:
-        return None
-    return f, lines, dims
+            lines.append(word)
+    return lines
 
 
-def _render_endsel_card(tile_bytes, text):
-    P = [[0] * 64 for _ in range(128)]
-    for t in range(128):
-        c, r = t % 8, t // 8
-        get_tile(tile_bytes, t, P, c * 8, r * 8)
-    # detect card design by its drawn extent: A is full-width (left edge at x0-1), B is inset.
-    nzx = [x for y in range(128) for x in range(64) if P[y][x] != 0]
-    design = "A" if (nzx and min(nzx) <= 1) else "B"
-    mask, (mx0, mx1, my0, my1) = _endsel_mask(design)
-    # clear the text zone to the card's DOMINANT interior index (the diamond-
-    # texture base, themed by the live palettes ch36/ch44). A hardcoded index
-    # only looked right under the wrong preview palette: idx1 is a fixed brown
-    # in every theme. Excluding 0 (transparent key) and 15 (JP glyph fill),
-    # the mode of the original mask pixels is the texture base. Flattening the
-    # diamond texture here is an accepted tradeoff. Frame, inner border, dots
-    # and the speech bubble (all outside the mask) are preserved untouched.
-    in_cnt, tot_cnt = {}, {}
-    for y in range(128):
-        for x in range(64):
-            v = P[y][x]
-            tot_cnt[v] = tot_cnt.get(v, 0) + 1
-            if mask[y][x]:
-                in_cnt[v] = in_cnt.get(v, 0) + 1
-    # glyph indices (fill AND outline — outline differs per design: 2 on A,
-    # 3 on B) live almost exclusively inside the mask, while the texture base
-    # also covers the interior margins outside it. On text-dense cards the
-    # outline can outnumber the base (ch57), so an in-mask-only mode is wrong.
-    cands = {v: c for v, c in in_cnt.items()
-             if v not in (0, 15) and c < 0.9 * tot_cnt.get(v, 1)}
-    body = max(cands, key=cands.get) if cands else (
-        max((v for v in in_cnt if v != 0), key=in_cnt.get, default=1))
-    for y in range(128):
-        for x in range(64):
-            if mask[y][x]:
-                P[y][x] = body
-    draw = ImageDraw.Draw(Image.new("L", (1, 1)))
-    mw, mh = (mx1 - mx0) - 2, (my1 - my0) - 6
-    res = None
-    for sz in ENDSEL_SIZES:                  # largest standardized size that fits wins
-        res = _endsel_wrap(text, sz, mw, mh, draw)
-        if res:
-            break
-    if res is None:                          # last resort: size 8
-        f8 = ImageFont.truetype(SCHED_OVAL_FONT_PATH, 8)
-        res = _endsel_wrap(text, 8, mw, mh, draw) or (
-            f8, [text], [draw.textbbox((0, 0), text, font=f8)])
-    f, lines, dims = res
-    htot = sum(d[3] - d[1] for d in dims) + (len(lines) - 1) * 2
-    cy = my0 + ((my1 - my0) - htot) // 2
-    cx = (mx0 + mx1) // 2
-    for li, ln in enumerate(lines):
-        b = dims[li]
-        lx = cx - (b[2] - b[0]) // 2 - b[0]; ly = cy - b[1]
-        # crisp WHITE glyph (idx15), NO outline — sharpest legibility at small sizes (per user)
-        glyph = Image.new("L", (64, 128), 0)
-        ImageDraw.Draw(glyph).text((lx, ly), ln, fill=255, font=f)
-        for y in range(128):
-            for x in range(64):
-                if mask[y][x] and glyph.getpixel((x, y)) > 128:
-                    P[y][x] = 15
-        cy += b[3] - b[1] + 2
-    out = bytearray(tile_bytes)
-    for t in range(128):
-        c, r = t % 8, t // 8
-        put_tile(out, t, P, c * 8, r * 8)
-    return bytes(out)
+def _endsel_word(text, font, width):
+    """Mask of one line, base line at row 16 of 24, squeezed when it is wider than *width*."""
+    w = round(font.getlength(text)) + 4
+    if w - 4 <= width:
+        mask = Image.new("L", (w, 24), 0)
+        ImageDraw.Draw(mask).text((2, 16), text, fill=255, font=font, anchor="ls")
+        return mask
+    if w - 4 > width * 1.35:
+        raise RuntimeError(f"endsel_128_labels.tsv: {text!r} is too long for its card")
+    big = Image.new("L", (w * 8, 24 * 8), 0)
+    ImageDraw.Draw(big).text((16, 128), text, fill=255, anchor="ls",
+                             font=ImageFont.truetype(font.path, font.size * 8))
+    return big.crop((16, 0, w * 8 - 16, 192)).resize((width, 24), Image.BOX)
+
+
+def _render_endsel_card(tile_bytes, text, ground, area):
+    """The original card, its lettering replaced by the dotted ground and white English."""
+    card = Canvas(bytearray(tile_bytes), ENDSEL_PARTS)
+    x0, x1, y0, y1 = area
+    font = ImageFont.truetype(*ENDSEL_FONT)
+    width = x1 - x0 - 1
+    lines = _endsel_lines(text, font, width)
+    step, cap = font.size + 2, -font.getbbox("H", anchor="ls")[1]
+    height = step * (len(lines) - 1) + cap
+    if height > y1 - y0 - 24:                       # clear of the speech bubble's corner
+        raise RuntimeError(f"endsel_128_labels.tsv: {text!r} needs too many lines")
+    glyphs = Image.new("L", (64, 128), 0)
+    for k, line in enumerate(lines):
+        mask = _endsel_word(line, font, width)
+        glyphs.paste(255, ((x0 + x1 + 1 - mask.width) // 2,
+                           (y0 + y1 - height) // 2 + cap + k * step - 16), mask)
+    dark = 2 if x0 < 9 else 3                       # the outline of this design's own lettering
+    ink = glyphs.load()
+    for (x, y), v in ground.items():
+        near = any(ink[x + i, y + j] > 110 for i in (-1, 0, 1) for j in (-1, 0, 1))
+        card.px[y][x] = 15 if ink[x, y] > 110 else dark if near else v
+    card.save()
+    return bytes(card.tiles)
 
 
 def patch_endsel_cards(rom, arm9, orig_rom):
@@ -5549,14 +5490,22 @@ def patch_endsel_cards(rom, arm9, orig_rom):
             raise RuntimeError(f"endsel chunk {i} decodes to the wrong size")
         if dec[:4] == b"ANCG" and (len(dec) - 8) // 32 == 128:
             order.append(i)
+    if sorted(labels) != list(range(len(order))):
+        raise RuntimeError(f"endsel_128_labels.tsv has {len(labels)} rows for {len(order)} cards")
+    decs = {}
+    for u, ci in enumerate(order):
+        o, s = orig_entries[ci]
+        decs[u] = decode_lzss_blob(bytes(orig_data[o:o + s]))[0]
+    cards = {u: Canvas(dec[8:], ENDSEL_PARTS).px for u, dec in decs.items()}
+    design_of = {u: _endsel_design(px) for u, px in cards.items()}
+    grounds = {d: _endsel_texture([px for u, px in cards.items() if design_of[u] == d],
+                                  _endsel_mask(d)[0]) for d in sorted(set(design_of.values()))}
     modified = {}
     for u, ci in enumerate(order):
-        if u not in labels:
-            continue
-        o, s = orig_entries[ci]
-        dec, _ = decode_lzss_blob(bytes(orig_data[o:o + s]))   # render from clean orig
-        modified[ci] = compress_with_header(dec[:8] + _render_endsel_card(bytearray(dec[8:]), labels[u]))
-        print(f"  endsel card chunk[{ci}] (u{u}): {labels[u]}")
+        d = design_of[u]
+        modified[ci] = compress_with_header(decs[u][:8] + _render_endsel_card(
+            decs[u][8:], labels[u], grounds[d], _endsel_mask(d)[1]))
+    print(f"  {len(modified)} ending cards")
     # unmodified chunks are preserved from the current file
     rebuild_r00(rom, arm9, "bmp/endsel.R00", TBL, cur_entries, cur_data,
                 modified)

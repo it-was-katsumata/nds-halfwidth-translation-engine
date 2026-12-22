@@ -4,15 +4,14 @@ Current branch: `image-cleanup`, from `main`. (`review-fixes` is merged and dele
 
 ## Start here (2026-12-21, evening)
 **State.** Branch `image-cleanup`, ahead of `main`, **not pushed** (push only when the user says so). The full
-review (`tmp_lint_review/FULL_REVIEW_2026-12-21.md`, with corrections at its top) is fixed and committed, except the
-**redrawn pictures, which are uncommitted and wait for the user's approval**: ending cards (dots back, one
-letter size), `mg4` banners (original frames), arrival banners ("NANA'S HERE!", dark outline), Album picture
-14's headline, name-entry buttons (one size), "Outfit" on the look screen, labels centred to the pixel.
-Nothing of these was seen in game except name entry, look screen, options and the main room.
+review (`tmp_lint_review/FULL_REVIEW_2026-12-21.md`, with the corrections by Astra and Neon at its top) is fixed and
+committed. The user approved the redrawn pictures on 2026-12-21: 31 ending cards, 9 `mg4` banners, 10 arrival
+banners, the name-entry buttons and "Outfit". **Album picture 14 stays as it was; the user prefers it.**
+The cards and banners were checked as pictures only, not yet seen in game.
 The unpushed commits were rewritten to remove a private folder path; old hashes in notes may not exist.
-Step 8 runs 59 checks and needs step 7 to have run (`translation_data/graphics_build.tsv`). The full
+Step 8 runs 58 checks and needs step 7 to have run (`translation_data/graphics_build.tsv`). The full
 `translated_script.tsv` (6,021 rows) is git-ignored: back it up before editing, and **edit it (and every TSV)
-as plain text lines, never with csv.reader / csv.writer**. The kit in `final_check/` is older than these fixes.
+as plain text lines, never with csv.reader / csv.writer**.
 
 **What the user is doing now: the final check before calling it "ready to ship".** The kit is in
 `final_check/` (local, git-ignored; `final_check/README.txt` explains it):

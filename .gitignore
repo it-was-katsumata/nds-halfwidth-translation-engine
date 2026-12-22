@@ -26,7 +26,6 @@
 !/translation_data/*_labels.tsv
 # Backgrounds and masks step 7 reads. Everything else ending in .bin is build output.
 !/translation_data/endsel_*.bin
-!/translation_data/mg4_256_bg_*.bin
 
 # Standalone validator for SHORT vs LONG pill classification and other
 # tools the user has historically run via `git add -f`.
