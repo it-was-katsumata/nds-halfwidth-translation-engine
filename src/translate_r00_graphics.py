@@ -10,10 +10,11 @@ applies a few fixed-width ARM9 label replacements.
 
 Each .R00 holds LZSS-compressed tile chunks indexed by an ARM9 chunk table;
 that table MUST be rewritten whenever a chunk's size changes or the game will
-crash. See docs/r00_audit_ledger.md for the per-file ledger.
+crash. PATCH_OP_FILES lists what is redrawn in which file.
 """
 from __future__ import annotations
 
+import hashlib
 import struct
 import sys
 import io
@@ -6053,6 +6054,8 @@ def patch_r00_with_table(rom, arm9, orig_rom, filepath: str,
         o, s = entries[i]
         if o + s > len(orig_data) and i >= label_start:
             raise RuntimeError(f"{filepath} chunk {i}: entry runs past the file")
+        if s < 4 and i >= label_start:
+            raise RuntimeError(f"{filepath} chunk {i}: only {s} bytes")
         if o + s > len(orig_data) or s < 4:
             continue
         try:
@@ -7072,6 +7075,10 @@ def main() -> int:
     rom.arm9 = bytes(arm9)
     rb = rom.save()
     write_rom_atomic(args.rom_out, rb)
+    # for step 8: what each file has to look like
+    (DATA_DIR / "graphics_build.tsv").write_text("".join(
+        f"{f}\t{hashlib.sha256(rom.getFileByName(f)).hexdigest()}\n"
+        for f in sorted({f for files in PATCH_OP_FILES.values() for f in files})), encoding="utf-8")
     print(f"\nROM: {len(rb):,} bytes -> {args.rom_out}")
     return 0
 

@@ -368,7 +368,7 @@ ram_va	group	english
 0x020828f4	name	Security Guard (Night) 
 0x02082904	name	Cinema General Staff 
 0x02082914	name	Paper Route (Morning) 
-0x02082924	name	Photo Studio Assistant 
+0x02082924	name	Studio Photo Assistant 
 0x02082934	layout	 [HOUR]:00 Available
 0x02082944	layout	 is closed today.
 0x02082954	name	Salon Assistant 

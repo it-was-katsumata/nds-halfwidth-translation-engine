@@ -116,6 +116,8 @@ def _wrap_plain(line: str, max_width: int) -> list[str]:
     while n - i > max_width:
         # Find the rightmost space in line[i .. i+max_width]
         end = i + max_width
+        if line[end] == _PAD:       # never between a wide symbol and its second column
+            end -= 1
         k = line.rfind(" ", i, end + 1)
         if k <= i:
             # No space in window: split the word (main() reports it as an error)

@@ -2,12 +2,17 @@
 
 Current branch: `image-cleanup`, from `main`. (`review-fixes` is merged and deleted.)
 
-## Start here (2026-12-21)
-**State.** Branch `image-cleanup`, ahead of `main`, **not pushed** (push only when the user says so). Last code
-commit `7c3edf5`; everything is committed. `roms/YNAJA4_00_patched.nds` is built from it: 54 ROM checks and 4
-hook tests pass. The full `translated_script.tsv` (6,021 rows) is git-ignored: back it up before editing, and
-**edit it (and every TSV) as plain text lines, never with csv.reader / csv.writer** (a csv round trip broke the
-quote marks of 98 lines on 2026-12-20).
+## Start here (2026-12-21, evening)
+**State.** Branch `image-cleanup`, ahead of `main`, **not pushed** (push only when the user says so). The full
+review (`tmp_lint_review/FULL_REVIEW_2026-12-21.md`, with corrections at its top) is fixed and committed, except the
+**redrawn pictures, which are uncommitted and wait for the user's approval**: ending cards (dots back, one
+letter size), `mg4` banners (original frames), arrival banners ("NANA'S HERE!", dark outline), Album picture
+14's headline, name-entry buttons (one size), "Outfit" on the look screen, labels centred to the pixel.
+Nothing of these was seen in game except name entry, look screen, options and the main room.
+The unpushed commits were rewritten to remove a private folder path; old hashes in notes may not exist.
+Step 8 runs 59 checks and needs step 7 to have run (`translation_data/graphics_build.tsv`). The full
+`translated_script.tsv` (6,021 rows) is git-ignored: back it up before editing, and **edit it (and every TSV)
+as plain text lines, never with csv.reader / csv.writer**. The kit in `final_check/` is older than these fixes.
 
 **What the user is doing now: the final check before calling it "ready to ship".** The kit is in
 `final_check/` (local, git-ignored; `final_check/README.txt` explains it):
@@ -64,7 +69,6 @@ most of the repaired part 3 art (System / name entry / confirm buttons, shift ov
 
 **Open questions for the user**
 - The staff names in the credits are best readings (麓川, 谷ヶ城 and others), not checked anywhere.
-- `CLAUDE.md` (local, not in git) still names the branch `review-fixes`.
 - The old local branches, worktrees and a stash hold the history from before the rewrite: never push them.
 
 **Tools.** `tmp_lint_review/session_tools/` (local, README inside): `build_all.sh` (full build + checks;
@@ -119,7 +123,7 @@ Done on this branch, built into `roms/YNAJA4_00_patched.nds` (22/22 verify check
    `relocate_script.py` now builds those 44 entries (money line
    `text_rules.SHOP_MONEY_LINE` + the item row's EN, JP CMD layout mirrored).
 4. `tools/translate_r00_file.py`, `tools/classify_pill_widths.py` import `lzss`
-   from `src/` again (`src/investigation/` scripts were already fixed).
+   from `src/` again (eleven `src/investigation/` scripts were still broken; fixed 2026-12-21).
 
 Checked in BizHawk: title menu, Fashion, map + Family Diner info card, diner
 menu and order prompt ("Cash: 99000 yen / < Ramen.....500 yen >"), "Paid 500

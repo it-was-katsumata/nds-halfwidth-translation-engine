@@ -10,17 +10,19 @@ Text engine:
   - the in-place edits: item price, Sales Pitch lists, heap end, fixed ARM9 labels
   - step 7 filled the data blocks of Hooks 7, 8 and 10
 Graphics:
-  - every chunk of every rewritten .R00 file lies inside the file, unpacks, and
-    is the same kind of data as in the original game
+  - every rewritten .R00 file is exactly what step 7 wrote (graphics_build.tsv)
+  - every chunk of these files lies inside the file, unpacks, and is the same kind of
+    data as in the original game
   - every file no step rewrites is untouched
   - with --graphics: running step 7 again gives the same ROM (about a minute)
 Also: header checksum and DS menu title.
 
-Exits non-zero if any check fails.
+Exits non-zero if any check fails, or if a file to compare with is missing.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import struct
 import sys
@@ -50,6 +52,7 @@ PATCHED_ROM  = ROOT / "roms" / "YNAJA4_00_patched.nds"
 ORIGINAL_ROM = ROOT / "roms" / "YNAJA4_00.nds"
 SCRIPT_BIN   = ROOT / "translation_data" / "script_en.bin"
 PTR_PATCHES_BIN = ROOT / "translation_data" / "ptr_table_patches.bin"
+GRAPHICS_TSV = ROOT / "translation_data" / "graphics_build.tsv"
 REMAP_BIN    = ROOT / "translation_data" / "script_msg_remap.bin"
 HOOK_BIN     = ROOT / "translation_data" / "boot_hook.bin"
 
@@ -79,9 +82,6 @@ class Check:
 
 def check_graphics(chk: Check, rom, rom_path: Path, rebuild: bool) -> None:
     """The .R00 files step 7 rewrote, the files it must leave alone, the ARM9 labels."""
-    if not ORIGINAL_ROM.is_file():
-        chk("Graphics compared with the original game", False, f"{ORIGINAL_ROM} not found")
-        return
     from lzss import decode_lzss_blob
     import translate_r00_graphics as gfx
     orig = ndspy.rom.NintendoDSRom.fromFile(str(ORIGINAL_ROM))
@@ -109,13 +109,18 @@ def check_graphics(chk: Check, rom, rom_path: Path, rebuild: bool) -> None:
                     bad.append(f"{fname}[{i}] changed size or header")
             elif not info.get("match"):
                 bad.append(f"{fname}[{i}] does not unpack")
-            elif (was[:4] == b"ANCG") != (now[:4] == b"ANCG"):
+            elif now[:4] != was[:4] or len(now) < 8:
                 bad.append(f"{fname}[{i}] changed its kind of data")
         if not n_changed:
             bad.append(f"{fname} is still the Japanese file")
         changed += n_changed
     chk(f"{len(rewritten)} graphics files: {chunks} chunks in bounds, "
         f"{changed} redrawn chunks unpack", not bad, "; ".join(bad[:5]))
+
+    wrote = dict(ln.split("\t") for ln in GRAPHICS_TSV.read_text(encoding="utf-8").splitlines())
+    bad = [f for f in sorted(rewritten)
+           if hashlib.sha256(rom.getFileByName(f)).hexdigest() != wrote.get(f)]
+    chk("The graphics files are exactly what step 7 wrote", not bad, ", ".join(bad[:5]))
 
     touched = [orig.filenames.filenameOf(i) for i, data in enumerate(orig.files)
                if rom.files[i] != data and orig.filenames.filenameOf(i) not in rewritten]
@@ -147,8 +152,10 @@ def main() -> int:
                     help="Also run step 7 again and require the same ROM.")
     args = ap.parse_args()
 
-    if not args.rom.is_file():
-        print(f"ERROR: {args.rom} not found"); return 1
+    for f in (args.rom, args.script_bin, args.remap_bin, args.hook_bin, PTR_PATCHES_BIN,
+              GRAPHICS_TSV, ORIGINAL_ROM):
+        if not f.is_file():
+            print(f"ERROR: {f} not found; run the build steps first"); return 1
 
     print(f"Verifying {args.rom}")
     rom = ndspy.rom.NintendoDSRom.fromFile(str(args.rom))

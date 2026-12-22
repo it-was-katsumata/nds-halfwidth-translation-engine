@@ -1,4 +1,0 @@
-index	chunk	tile_start	tile_count	tiles_wide	tiles_tall	japanese	english	notes
-0	4	224	16	8	2	戻る	Back	B button icon (t224) + return text label (t232) as 8x2 block
-1	4	280	16	8	2	決定	OK	Confirm button: bar top (t280) + 決定 text (t288) as 8x2 block
-5	1	16	4	4	1	日(	Day(	Date display fragment in schedule top bar
