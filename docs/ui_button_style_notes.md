@@ -65,3 +65,13 @@ Notes:
   the button pixel for pixel, and the star's outline runs into the next character.
 - **Small ovals:** pick the widest font whose letters *and* outline keep one pixel clear of the ring; Arial
   Bold 9 "Back" and "Quit" touched it.
+- **Ending cards, `mg4` and arrival banners** (2026-12-21, approved by the user):
+  - Keep the original frame. Do not paint a cleaned copy over it: the redrawn `mg4` pills lost their inner
+    outline and had specks along the edge.
+  - A patterned ground can be rebuilt by voting at the same phase of the pattern: the cards' dots repeat
+    every 8 px, the `mg4` ground is a checkerboard of 13 and 15.
+  - White letters on a pattern need the outline colour the Japanese letters had (ending cards 2 or 3,
+    arrival banners 1 outside and 3 inside).
+  - One letter size for a whole set. A single word that is too wide is squeezed, not shrunk ("Pompadour").
+- **Album picture 14:** the user prefers the blended right edge to a plain dark strip. Leave it.
+- **Rows add up:** a heading and a text wrapped apart need one shared limit (job help lost its last line).

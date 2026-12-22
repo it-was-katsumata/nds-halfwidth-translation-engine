@@ -486,12 +486,12 @@ screen (y = 0; clearing their visible bit does not stick), copies the clean top
 strip of the box frame to the buffer, blits the "1st month", weekday and "1st"
 pieces there centred on frame x 66, and copies it into the frame's tiles. The
 sheet base comes from the scene's digit-0 frame record (tile - 128); the VRAM is
-main OBJ when POWCNT1 bit 15 (LCD swap) is set, else sub (the Jobs > Find Work
+main OBJ when POWCNT1 bit 15 (LCD swap) is set, else sub (the Job Manager > Find Work
 screen drives the top screen from engine B). It does nothing when the first
 HUD object is not alive (screens without the box still run the update with a
 stale frame base). Step 7 fills the data block (strip, pieces, widths; Arial
 Bold 12/8 because Verdana does not fit). Checked in game: main room, Notebook,
-map, Family Diner, Park, Jobs > Find Work, and after Kill Time (PM 07:00). The
+map, Family Diner, Park, Job Manager > Find Work, and after Kill Time (PM 07:00). The
 flea market (market.R00) was checked by the user: AKINDO (next to the Park) ->
 open the shop, list an item, choose the time; the box shows correctly. The black blocks on
 the status screen after Kill Time stay with the guard in place, so they are not

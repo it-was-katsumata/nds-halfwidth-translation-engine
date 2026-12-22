@@ -94,7 +94,7 @@ interact with regularly.
 **`st1.R00`** — Character creation labels (DONE)
 - ARM9 chunk table: `0x020E8CA0` (3 entries)
 - ANCG index 1: 412 tiles, labels at tile offsets 192/200/208/216/224/232
-- Labels: Hair, Color, Fit, Color, Face, Skin
+- Labels: Hair, Color, Outfit, Color, Face, Skin
 - Back/OK buttons at tiles 320–400 not yet translated (complex
   multi-element sprites with B/A icons)
 

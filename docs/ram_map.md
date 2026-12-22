@@ -553,7 +553,7 @@ wrong data and crash.
 
 | File | ARM9 table addr | Entries | ANCG indices | Content |
 |------|----------------|---------|--------------|---------|
-| `bmp/st1.R00` | `0x020E8CA0` | 3 | 1 | Character creation labels (Hair, Color, Fit, etc.) |
+| `bmp/st1.R00` | `0x020E8CA0` | 3 | 1 | Character creation labels (Hair, Color, Outfit, etc.) |
 | `bmp/st0.R00` | `0x020E40F0` | 26 | 7-25 | Quiz answer buttons (19 labels, 96 tiles each) |
 
 ### st1.R00 chunk layout
@@ -564,9 +564,9 @@ wrong data and crash.
 | 1 | ANCG — 412 OBJ tiles (4bpp) | 13,192 B |
 | 2 | ANCL — 10 palettes (16 colors each) | 328 B |
 
-Label tile ranges in chunk 1: Hair(192), Color(200), Fit(208), Color(216),
+Label tile ranges in chunk 1: Hair(192), Color(200), Outfit(208), Color(216),
 Face(224), Skin(232). Each label is 4×2 tiles (32×16 px). Single-kanji
-labels (Fit/Face/Skin) have transparent borders that are expanded to white
+labels (Outfit/Face/Skin) have transparent borders that are expanded to white
 for English text readability. Palette 3 (blue) is the active palette.
 
 ### st0.R00 chunk layout

@@ -46,7 +46,7 @@ Launch EmuHawk with
 | Cell Phone | (80, 105) |
 | Fashion | (190, 105) |
 | Hobby | (80, 155) |
-| Jobs | (190, 155) |
+| Job Manager | (190, 155) |
 | Notebook | press R |
 
 ## Map
@@ -181,11 +181,11 @@ Gyudon Machinoya, the email screen is exactly the 10th A press (A, sleep 2.3 s
 each). It can't be reopened from the phone (Email there only sends mail).
 
 ### Finding a job and the interview appointment
-Setup: test save. Jobs > Find Work is empty until you own a job magazine.
+Setup: test save. Job Manager > Find Work is empty until you own a job magazine.
 1. Go Out → Convenience Store (top-left, tap (124, 132)) → A → Go Shopping (A) →
    A past "Welcome." → Down x3 to **Job Listings #1** (1000 yen) → A (Buy) → B.
 2. A past the clerk's lines → Leave Store → B on the map → main room.
-3. Jobs (190, 155) → Find Work (A): the job list. The card on the top screen is
+3. Job Manager (190, 155) → Find Work (A): the job list. The card on the top screen is
    still Japanese. A (Apply) → "First, let's get in touch!" → "Hello?" → the
    **appointment line**: "Please come on day 3 at 17:00."
 4. Notebook (R) → Schedule (A) → day 3: "17:00 ~ / Operations staff interview at

@@ -1,5 +1,9 @@
 # Phase 4B — offline execution tracker (Ralph loop)
 
+> **Notes of June 2026.** The ending cards, the `mg4` banners and the arrival banners were drawn
+> again on 2026-12-21 from the game's own art; the baked backgrounds described below for `mg4` and
+> the arrival banners are gone. See `ui_button_style_notes.md`.
+
 Durable state for the offline BAD-list + overlooked-label work. In-game + human
 verification are DEFERRED to a single boot at the very end (user does it). Each
 TRANSLATE target must pass `tools/qa_button_render.py` (floor) AND the
