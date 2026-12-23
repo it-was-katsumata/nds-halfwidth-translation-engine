@@ -23,6 +23,10 @@ screens listed under step 7.
 
 (Also included in-repo: [docs/demo_gameplay.mp4](docs/demo_gameplay.mp4).)
 
+**New (December 2026):** [V1 and V2 side by side](docs/videos/comparison_v1_v2.mp4) and
+[V2 on its own](docs/videos/demo_v2_2026-12-22.mp4). The [video page](docs/videos/README.md) lists
+good moments to look at.
+
 ## Overview
 
 The game uses custom script bytecode with a tile-based text encoding system.
