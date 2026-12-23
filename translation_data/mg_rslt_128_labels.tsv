@@ -1,21 +1,21 @@
 index	japanese	english
 0	ゲーム敗北	Game Over
 1	続ける　終了	Continue / Quit
-2	ナナが来た！	NANA!
-3	ノブが来た！	NOBU!
-4	ヤスが来た！	YASU!
-5	シンが来た！	SHIN!
-6	タクミが来た！	TAKUMI!
-7	レンが来た！	REN!
-8	レイラが来た！	REIRA!
-9	ナオキが来た！	NAOKI!
-10	ハチが来た！	HACHI!
+2	ナナが来た！	NANA'S HERE!
+3	ノブが来た！	NOBU'S HERE!
+4	ヤスが来た！	YASU'S HERE!
+5	シンが来た！	SHIN'S HERE!
+6	タクミが来た！	TAKUMI'S HERE!
+7	レンが来た！	REN'S HERE!
+8	レイラが来た！	REIRA'S HERE!
+9	ナオキが来た！	NAOKI'S HERE!
+10	ハチが来た！	HACHI'S HERE!
 11	お手伝い終了	HELP'S OVER!
-12	3回分の回答がわかるよ！	3 answers revealed!
-13	残り時間が回復できるよ！	Time recovers!
-14	残り時間が減っちゃうよ！	Time decreases!
+12	3問の回答がわかるよ！	3 answers revealed!
+13	残り時間が回復するよ！	Time restored!
+14	残り時間が減るよ！	Time decreases!
 15	今までのミスが消えるよ！	Mistakes disappear!
-16	出てくるスピードが遅くなるよ！	Speed slows down!
+16	出てくるスピードが遅くなるよ！	Things slow down!
 17	完成度が上がるよ！	Completion goes up!
-18	正解が多く出るよ！	More answers appear!
-19	どれか1つのラインが同じになるよ！	One line matches!
+18	正解が多く出るよ！	More correct answers!
+19	どれか1ラインが同じになるよ！	One line matches!

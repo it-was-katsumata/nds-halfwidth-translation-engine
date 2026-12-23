@@ -33,4 +33,45 @@ Notes:
   higher at y≈11.5 (bbox y5-20). Always measure where the original kanji sits in
   the *actual* OAM sprite shape before picking a y-range — the same chunk bytes
   read as a different shape land the text at a different height.
+- **One baseline for every word (user, 2026-12-20).** Never centre a label by its own ink box: the
+  tail of a y / p / g pushed the word up 1-2 px, and a "t" (1 px taller than a capital in Arial) pushed
+  it down 1, so buttons side by side sat at 19, 20 and 21. `_level()` in `translate_r00_graphics.py`
+  centres by the height of a capital letter instead; every 96-tile pill now has its baseline at 20,
+  the dots of "........." included (user: they must not float in the middle).
 - Verified in-game (map screen, System menu, Options screen, Album Back, Sound Back).
+- **Part 3 review fixes (2026-12-20): rebuild a background from its siblings, never wipe by colour
+  alone.** Most damage the reviewers found came from wipes that treat every pixel of a colour as
+  lettering, or from filling a hole with its nearest pixel. What worked instead:
+  - **Vote across sibling art.** Buttons and cards of one kind share their art bit for bit, and each
+    letters a different spot: the per-pixel majority (leaving out pixels at or next to lettering) is
+    the clean background. Used for the bonus cards (`bonus_cards.py`), the arrival banners
+    (`_mg_rslt_banner_background`), Save / Options / Quit Game (`_consensus_clean_st3_sysmenu`), the
+    character-confirm band and the name-entry rows (`patch_st2`).
+  - **What no sibling shows, fill smoothly on the art's own ramp** (harmonic fill, then a 2x2 ordered
+    dither): nearest-pixel fill pulls rim colours in as streaks.
+  - **Stop the wipe at the frame.** Fill a row only between its first and last body pixel (st2,
+    character confirm), or stop the box before the decoration (System x 141; the oval past it is
+    copied from the siblings). The old boxes ran into rims and ovals and flattened them.
+  - **Shading is part of the button.** The shift-screen ovals get their ring-to-centre steps back
+    (b-8-6 after a 2-px ring, 9-7-6 after a 3-px ring, centre 5), not a flat fill.
+  - **Never pick colour 0** when matching a colour in a picture: it is transparent on these screens
+    (`print_labels.py`, `word_cards.py`).
+  - **Find a sprite layout in its frame list.** The ending choice's 決定 button was found from the
+    chunk table's only reference (literal pool at 0x0205C4C0); its frame list sits just before the
+    table, at 0x020EBB50.
+- **Stars and other symbols the label fonts lack** (2026-12-21): draw them with Segoe UI Symbol
+  (`seguisym.ttf`, hashed in `fonts.py`) in the same three layers as the word (edge, outline, fill), and
+  count them in the fit. Cutting the star out of the Japanese art failed: the recovered pill does not match
+  the button pixel for pixel, and the star's outline runs into the next character.
+- **Small ovals:** pick the widest font whose letters *and* outline keep one pixel clear of the ring; Arial
+  Bold 9 "Back" and "Quit" touched it.
+- **Ending cards, `mg4` and arrival banners** (2026-12-21, approved by the user):
+  - Keep the original frame. Do not paint a cleaned copy over it: the redrawn `mg4` pills lost their inner
+    outline and had specks along the edge.
+  - A patterned ground can be rebuilt by voting at the same phase of the pattern: the cards' dots repeat
+    every 8 px, the `mg4` ground is a checkerboard of 13 and 15.
+  - White letters on a pattern need the outline colour the Japanese letters had (ending cards 2 or 3,
+    arrival banners 1 outside and 3 inside).
+  - One letter size for a whole set. A single word that is too wide is squeezed, not shrunk ("Pompadour").
+- **Album picture 14:** the user prefers the blended right edge to a plain dark strip. Leave it.
+- **Rows add up:** a heading and a text wrapped apart need one shared limit (job help lost its last line).

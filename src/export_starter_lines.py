@@ -23,7 +23,7 @@ from audit_text_coverage import BASE, Audit
 from relocate_script import ROOT, leading_cmd_list, parse_tsv, text_cmds
 from text_rules import (
     ALLOWLIST_TSV_NAME, JOB_SCHEDULE_VAS, LOCATION_BUBBLE_VAS, SCHEDULE_RANGE,
-    SHIFT_WARNING_VAS, SHOP_ORDER_RANGE, STARTER_ALLOWLIST_NAME, VALUE_CMDS,
+    SHIFT_WARNING_VAS, SHOP_ORDER_RANGE, STAFF_NAMES_RANGE, STARTER_ALLOWLIST_NAME, VALUE_CMDS,
 )
 
 DATA = ROOT / "translation_data"
@@ -44,7 +44,7 @@ def groups(audit, rows):
         msg = audit.message(va)
         lead = leading_cmd_list(msg)
         n = sum(map(len, lead))
-        return any(len(c) == 2 and c[0] in VALUE_CMDS for c in lead) or any(
+        return any(c[0] in VALUE_CMDS for c in lead) or any(
             c[0] in VALUE_CMDS for c in text_cmds(msg, n))
 
     _, sample = parse_tsv(DATA / "sample_translated_script.tsv")
@@ -80,7 +80,9 @@ def write(path: Path, lines: list[str]) -> None:
 
 def main() -> int:
     hdr, rows = parse_tsv(DATA / "translated_script.tsv")
-    blank = [r["ram_va"] for r in rows if not r.get("english", "").strip()]
+    staff = range(*STAFF_NAMES_RANGE)       # stays Japanese, so it is no starter line
+    rows = [r for r in rows if r.get("english", "").strip() or int(r["ram_va"], 16) not in staff]
+    blank = [r["ram_va"] for r in rows if not r["english"].strip()]
     if blank:
         print(f"ERROR: {len(blank):,} rows have no English yet; export from a finished script")
         return 1

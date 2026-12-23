@@ -15,6 +15,7 @@ from collections import Counter
 from PIL import Image, ImageDraw, ImageFont
 
 from fonts import find_font
+from label_files import ordinal
 
 SCALE = 8
 
@@ -170,10 +171,6 @@ DAY_INK = (15, 14, 12, 7, 5, 3, 1)      # white halo .. pink letter
 DAY_HALO = (6, 8, 10, 11, 13, 15)       # orange outline .. white halo
 
 
-def ordinal(n):
-    return "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
-
-
 def _date_piece(w, h, parts):
     """(tiles, ink width) of (text, size, px raised, gap after) parts in a w x h sprite."""
     items, x = [], 3.0
@@ -232,7 +229,14 @@ ROSE, GREY = (213, 106, 139), (213, 213, 213)
 
 def draw_tagline(dec):
     pic = Picture(dec, 1)
+    redraw_tagline(pic)
+    return pic.encode()
+
+
+def redraw_tagline(pic, down=0):
+    """`pic`: the title picture; `down`: how much lower its lettering stands than on the title."""
     x0, y0, x1, y1 = TAG_BOX
+    y0, y1 = y0 + down, y1 + down
     rose = [(x, y) for y in range(y0, y1) for x in range(x0, x1)
             if pic.pal[pic.px[y][x]][0] - pic.pal[pic.px[y][x]][1] > 12]
     hole = {(x + i, y + j) for x, y in rose for i in range(-5, 6) for j in range(-5, 6)}
@@ -257,8 +261,8 @@ def draw_tagline(dec):
                                  for i in (-1, 0, 1) for j in (-1, 0, 1)) > 4] for x, y in hole}
         for (x, y), v in new.items():
             pic.px[y][x] = v
-    _paint(pic, TAGLINE, ((2.2, WHITE), (0, ROSE)))
-    return pic.encode()
+    lines = [(text, x, base + down, *rest) for text, x, base, *rest in TAGLINE]
+    _paint(pic, lines, ((2.2, WHITE), (0, ROSE)))
 
 
 # ── Sevens placement emblem ────────────────────────────────────────────

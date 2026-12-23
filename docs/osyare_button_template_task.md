@@ -115,7 +115,7 @@ button overflowed into unpatched tiles 512-527. See STATUS above for both fixes.
 
 ## Files of interest
 
-- `src/investigation/translate_r00_graphics.py`
+- `src/translate_r00_graphics.py`
   - `patch_osyare` — button render. Has the consensus fill (fallback, artifact-free)
     **plus** a "long template" pass that routes the template via
     `OSYARE_BTN_TILEMAP` and applies `OSYARE_BTN_SHARED_BODY`. The template pass
@@ -139,7 +139,7 @@ button overflowed into unpatched tiles 512-527. See STATUS above for both fixes.
 
 ## Build / verify loop
 
-`close_rom` → run patcher (writes `roms/YNAJA4_00_patched_v4.nds`) → `open_rom`
+`close_rom` → run patcher (writes `roms/YNAJA4_00_patched.nds`) → `open_rom`
 v4 → navigate: reset, tap (128,96)×2, A (Continue), Right, Down, A (Fashion) →
 screenshot. See `docs/NAVIGATION_GUIDE.md`. (BizHawk bridge has intermittently
 hung on action commands while state reads still work; needs a Lua reload.)

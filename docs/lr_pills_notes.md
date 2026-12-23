@@ -67,7 +67,7 @@ The katakana band (y13–26) is fully visible, so no special handling needed.
 
 ## The shared renderer: `_render_lr_pill`
 
-`src/investigation/translate_r00_graphics.py` →
+`src/translate_r00_graphics.py` →
 `_render_lr_pill(tile_bytes, main_start, text, keep_L, keep_R, font_size,
 ty_nudge, sx0, sx1)`.
 

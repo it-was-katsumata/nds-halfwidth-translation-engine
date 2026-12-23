@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from PIL import Image
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "translation_data" / "ynaj_1bpp_font.png"
 ARM_BASE = 0x02000000
 DEFAULT_GLYPH_RAM = 0x0206A276

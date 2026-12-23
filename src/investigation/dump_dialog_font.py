@@ -34,7 +34,7 @@ def _find_project_root(start: Path) -> Path:
             return p
     return start
 
-ROOT = _find_project_root(Path(__file__).resolve().parents[1])
+ROOT = _find_project_root(Path(__file__).resolve().parents[2])
 DEFAULT_MRAM = ROOT / "translation_data" / "glyph_search" / "sample_01_main_4mb.bin"
 OUT_DIR = ROOT / "translation_data"
 

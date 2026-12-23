@@ -1,5 +1,9 @@
 # Encoding full-coverage stats (generated)
 
+> **Historical.** The scripts named here (`regen_encoding_pipeline.py` and what it called)
+> are not in the repository. The encoding is complete; `user_encoding.tsv` is what the
+> build reads, and it is edited by hand.
+
 **Last pipeline run:** 2026-05-06 02:57 UTC (`regen_encoding_pipeline.py`)
 
 **One command** (full chain + validation + gap TSVs):

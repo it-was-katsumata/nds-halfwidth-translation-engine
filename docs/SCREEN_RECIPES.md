@@ -22,8 +22,9 @@ python tools/make_affinity_save.py \
     --out  "E:/Emulators/BizHawk-2.11.1-win-x64/NDS/SaveRAM/YNAJA4 00 patched test.SaveRAM"
 ```
 
-This edited save draws clothes and body parts wrongly, on the Japanese ROM too: use an
-unedited save to judge Fashion, Makeup and the status screen. Affinity 1000 makes characters ask their questions. The base save is day 1 of
+`--stage 20` is what breaks clothes and body parts (on the Japanese ROM too); the friendship scores alone do
+not (checked 2026-12-21). For screenshots of Fashion, Makeup or the status screen, raise only the scores, as
+`tmp_lint_review/session_tools/make_final_check.py` does for `final_check/saves/friendship_high.sav`. Affinity 1000 makes characters ask their questions. The base save is day 1 of
 month 1, 6 PM, player name "Kana", 99000 yen. Re-copy the ROM after every
 rebuild, and boot fresh: save states hold the old English text bank in RAM.
 
@@ -45,7 +46,7 @@ Launch EmuHawk with
 | Cell Phone | (80, 105) |
 | Fashion | (190, 105) |
 | Hobby | (80, 155) |
-| Jobs | (190, 155) |
+| Job Manager | (190, 155) |
 | Notebook | press R |
 
 ## Map
@@ -63,7 +64,7 @@ How it works:
   a corner, hold its horizontal arrow for 400 frames, then its vertical arrow
   for 400 frames.
 - In the top-right view, the Back and Move buttons cover Family Diner and
-  Gyudon Machiya, so use the routes below for those two.
+  Gyudon Machinoya, so use the routes below for those two.
 - Leaving a location: its last menu item (Leave Store / Go Elsewhere), usually
   near (128, 166); Cookie Music's Go Elsewhere is at (128, 134). B on the map
   goes back to the main room.
@@ -79,7 +80,7 @@ How it works:
 
 Every route below was replayed and checked against the location's card
 (2026-12-15, test save). 24 locations are on the map in this save: top-left 6,
-top-right 7 (including Family Diner and Gyudon Machiya), bottom-left 8,
+top-right 7 (including Family Diner and Gyudon Machinoya), bottom-left 8,
 bottom-right 3. Junko's Room (Day)/(Night) is one location. About six
 placeholder buildings may become locations later. Not on the map yet: Ando
 Shipping, Design Office, AKINDO, Coffee Shop, Serizawa-ken, Stylist Office,
@@ -88,7 +89,7 @@ LOOK! Editorial, Event Planning Co., Gatten Ginpei.
 | Location | Route (from the map, opened from the main room) |
 |---|---|
 | Family Diner | default view, tap (175, 75) |
-| Gyudon Machiya | default view, hold right 400f, tap (192, 62) |
+| Gyudon Machinoya | default view, hold right 400f, tap (192, 62) |
 | Dept. Store | top-left, tap (52, 36) |
 | Terminal Records | top-left, tap (196, 36) |
 | studio NOIZE | top-left, tap (52, 60) |
@@ -122,8 +123,8 @@ left on any of these screens apart from signs in the background art.
 
 | Location | Menu | Notes |
 |---|---|---|
-| Family Diner | Place Order + standard | Gyoza 300, Ramen 500, Chashu Ramen 1000, Fried Rice 1000, Pasta Set 1000, Grilled Meat Set 1000, Garlic Soy Sauce Pickles 1500, Hamburger Set 1500, Steak Set 2000 |
-| Gyudon Machiya | Place Order + standard | Ren is there at 6 PM; the talk takes an hour |
+| Family Diner | Place Order + standard | Gyoza 300, Ramen 500, Chashu Ramen 1000, Fried Rice 1000, Pasta Set 1000, Grilled Meat Set 1000, Pickled Garlic 1500, Hamburg Steak Set 1500, Steak Set 2000 |
+| Gyudon Machinoya | Place Order + standard | Ren is there at 6 PM; the talk takes an hour |
 | Dept. Store | Go Shopping + standard | Naoki at 6 PM; takes an hour |
 | Terminal Records | Go Shopping + standard | Nobu at 6 PM; takes an hour |
 | studio NOIZE | Practice + standard | Usage fee 3000; Nana at 6 PM; takes an hour |
@@ -171,20 +172,20 @@ locked on this save ("only authorized personnel").
 
 ### Ren conversation (question + Hachi's email)
 Setup: test save (affinity 1000). Boot → Go Out → hold right arrow 400f →
-tap (192, 62) (Gyudon Machiya) → A. Ren is there at 6 PM ("Ah, hello."); at 7 PM
+tap (192, 62) (Gyudon Machinoya) → A. Ren is there at 6 PM ("Ah, hello."); at 7 PM
 he says "Ah, good evening." Press A through: Kana's line → "(Chatted for a
 while...)" → Ren's question "Kana, what flavor miso soup do you like?" with
 3 answers → his reply → goodbye → back at the location. Then an email arrives:
 "Oh, an email. Who's it from?", then Hachi's invite. From arriving at
-Gyudon Machiya, the email screen is exactly the 10th A press (A, sleep 2.3 s
+Gyudon Machinoya, the email screen is exactly the 10th A press (A, sleep 2.3 s
 each). It can't be reopened from the phone (Email there only sends mail).
 
 ### Finding a job and the interview appointment
-Setup: test save. Jobs > Find Work is empty until you own a job magazine.
+Setup: test save. Job Manager > Find Work is empty until you own a job magazine.
 1. Go Out → Convenience Store (top-left, tap (124, 132)) → A → Go Shopping (A) →
    A past "Welcome." → Down x3 to **Job Listings #1** (1000 yen) → A (Buy) → B.
 2. A past the clerk's lines → Leave Store → B on the map → main room.
-3. Jobs (190, 155) → Find Work (A): the job list. The card on the top screen is
+3. Job Manager (190, 155) → Find Work (A): the job list. The card on the top screen is
    still Japanese. A (Apply) → "First, let's get in touch!" → "Hello?" → the
    **appointment line**: "Please come on day 3 at 17:00."
 4. Notebook (R) → Schedule (A) → day 3: "17:00 ~ / Operations staff interview at
@@ -209,3 +210,28 @@ Rent···50000 yen".
 ### Notebook: Character Info
 Main room → R → Down, Down → A → pick a character → A. Memo hints stay empty
 until you get them by talking to the bartender at the bar (from the user, 2026-12-18).
+
+## Opening scenes directly (for testing)
+
+These need an emulator that can write RAM or a test copy of the ROM. Addresses are the game's
+own, so they work on the Japanese ROM too. "Mini Game screen" is the hidden one: Extras > Album
+opens it with `0x0202F15C = E3A000A0`, and the byte `FF` at `0x0202EB20`, `0x0202EE38` and
+`0x0202F114` unlocks Extras. Use a copy of the save.
+
+- **Any script**: in the main room write `[0x021BE35C]=0`, then `[0x021BE364]=script address`. BLAST ending
+  `0x020D0BC8`, TRAPNEST `0x020D29B8`; one of the ending choices `0x020D1C98`.
+- **A career's ending**: before launching, write (16-bit) `[0x021BE42A] = career << 4` and `[0x021BE434] = career`;
+  0 musician, 1 hair & makeup, 2 stylist, 3 writer, 4 photographer, 5 stage design.
+- **Any conversation menu**: launch the script `11 52 <menu, 2 bytes> 15 7A 00`. Menus 0-7 are fixed ones; from 8
+  on they come in sixes, the same three answers in every order, up to 1171; 1172 is Yes / No.
+- **Any minigame**: the hidden Mini Game screen with `0x0203296C = E3A05000 | N` (13-17 are the `mg4` games).
+- **A friend arrives in it**: `0x02057E9C = E3A00001`, `0x02057EA0 = E12FFF1E`, and `E3A00000 | character` (0-8)
+  at `0x020583EC`, `0x0205840C`, `0x02058680`.
+- **Change Shift help**: write `[0x02081838]=0x02083A58` before opening Find Work.
+- **Rental**: Ando Real Estate, 09:00-18:00 (route above; hold the map edges ~900 frames).
+
+- **Work trials**: in a script they are
+  `11 61 00 00 00 02 <game, 4 bytes> <0, 4 bytes> 00 00 00 F1`, then `15 7B`; game 1-20, F0 for a normal shift.
+  From the Mini Game screen game 12 is Proofreading: `0x02032A88 = E1A00000` for the magazine passages,
+  `E2855004` for the fashion ones.
+- Opening a scene from the main room leaves the room's menu behind it; the Japanese game does the same.

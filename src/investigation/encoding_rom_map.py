@@ -10,7 +10,7 @@ from __future__ import annotations
 import struct
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 ROM_PATH = ROOT / "roms" / "YNAJA4_00.nds"
 # Legacy docs cite 0x630CA; entries are 4-byte aligned — table begins at 0x630C8.
 DEFAULT_START = 0x000630C8

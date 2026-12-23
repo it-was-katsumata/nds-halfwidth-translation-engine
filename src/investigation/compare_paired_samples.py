@@ -27,7 +27,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 # Import shared decoder
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/
 from script_decoder import decode_bytes, load_encoding   # noqa: E402
 
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
@@ -41,7 +41,7 @@ def _find_root(start: Path) -> Path:
     return start
 
 
-ROOT = _find_root(Path(__file__).resolve().parents[1])
+ROOT = _find_root(Path(__file__).resolve().parents[2])
 DUMP_DIR = ROOT / "translation_data" / "glyph_search"
 OUT_DIR  = ROOT / "translation_data" / "paired_comparison"
 ENC_PATH = ROOT / "docs" / "user_encoding.tsv"

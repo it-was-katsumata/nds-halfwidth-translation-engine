@@ -17,18 +17,22 @@ Inputs
 ------
 - ``roms/YNAJA4_00.nds`` — original ROM
 - ``docs/user_encoding.tsv`` — tile encoding table
-- ``translation_data/script_map.tsv`` — metadata skeleton (6,037 entries)
+- ``translation_data/script_map.tsv`` — metadata skeleton (6,021 entries)
 
 Output
 ------
 ``translation_data/translated_script.tsv`` — working file for
 translators, with ``decoded`` populated from ROM and ``english`` either
-preserved from prior runs or left empty for new entries.
+preserved from prior runs or left empty for new entries. The previous file is
+kept as ``translated_script.tsv.bak``. If it holds English for an address that is
+no longer in the script map, nothing is written and the lines are listed.
 """
 from __future__ import annotations
 
 import argparse
 import io
+import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -107,6 +111,16 @@ def main() -> int:
     i_dec = hdr.index("decoded")
     i_en = hdr.index("english")
 
+    known = {ln.split("\t")[i_va] for ln in lines[1:] if ln.strip()}
+    orphans = {va: en for va, en in existing_en.items() if va not in known}
+    if orphans:
+        print(f"ERROR: {len(orphans)} translated lines have an address that is not in "
+              f"{SKELETON.name}; they would be lost:")
+        for va, en in orphans.items():
+            print(f"    {va}  {en[:70]!r}")
+        print(f"Correct the address or empty the line in {OUTPUT.name}. Nothing was written.")
+        return 1
+
     n_decoded = 0
     n_skip = 0
     n_en_preserved = 0
@@ -155,8 +169,13 @@ def main() -> int:
         out_lines.append("\t".join(parts) + "\n")
         n_decoded += 1
 
-    with open(OUTPUT, "w", encoding="utf-8") as f:
+    # Write next to the file, then swap: an interrupted run must not lose the work.
+    tmp = OUTPUT.with_name(OUTPUT.name + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
         f.writelines(out_lines)
+    if OUTPUT.is_file():
+        shutil.copy2(OUTPUT, OUTPUT.with_name(OUTPUT.name + ".bak"))
+    os.replace(tmp, OUTPUT)
 
     print(f"Wrote {OUTPUT}")
     print(f"  Entries decoded: {n_decoded:,}")

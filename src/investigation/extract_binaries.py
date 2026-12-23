@@ -24,7 +24,7 @@ def _find_nds(rom_dir: Path) -> Path:
 
 
 def main() -> None:
-    root = Path(__file__).resolve().parent.parent
+    root = Path(__file__).resolve().parents[2]
     rom_dir = root / "roms"
     bin_root = root / "binaries"
     ov_dir = bin_root / "overlays"

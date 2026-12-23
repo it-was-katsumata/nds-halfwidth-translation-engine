@@ -1,7 +1,14 @@
 # R00 Button Audit Ledger
 
-Single source of truth for the offline-first QA/polish audit of the R00 button
-translations. One row per patch op in `src/investigation/translate_r00_graphics.py`
+> **A record of the audit of May and June 2026, not the present state.** Much was redone
+> later: the Sevens round headers and ranking emblems are English, `mg4` banners, ending
+> cards and arrival banners are drawn differently, the Extras unlock is gone, and about 25
+> groups were added. What is translated today is in `PATCH_OP_FILES` and
+> `R00_CHUNK_TABLES` in `src/translate_r00_graphics.py`; the English is in
+> `translation_data/*_labels.tsv`.
+
+Working table of the offline-first QA/polish audit of the R00 button
+translations. One row per patch op in `src/translate_r00_graphics.py`
 `main()` (dispatch lines ~4563–4804). Method column is **code-verified**, not from docs.
 Plan: `~/.claude/plans/abstract-doodling-token.md`. Prose tracker:
 `docs/r00_translation_progress.md` (kept separate, links here).
@@ -385,7 +392,7 @@ rebuild; `tools/_*preview*.py`), then a single clean rebuild at the end.
 | endsel_256 (31 narration) | **TRANSLATED** (un-reverted) | `_render_endsel_narration` / `patch_endsel_narration` | 3 representative critic PASS, all 31 clean |
 | market 所持金 → Money | **DEFERRED to in-game** | — | composite money-bar fragment; needs save-state-1 layout (user reserved) |
 
-Final rebuild: `roms/YNAJA4_00_patched_v4.nds` = 40,029,896 B. Reverts byte-identical to JP;
+Final rebuild: `roms/YNAJA4_00_patched.nds` = 40,029,896 B. Reverts byte-identical to JP;
 all 5 translation groups applied; mg_rslt ch6 preserved, ch2 reverted-JP. ROM reopened in
 BizHawk and navigated to "What to do" (Continue path). **HANDED OFF for user in-game
 verification** of the minigame/end screens + ratification of the 2 deviations (market deferral,

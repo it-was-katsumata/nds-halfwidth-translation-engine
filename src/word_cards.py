@@ -1,6 +1,6 @@
 """The 54 word cards of the Proofreading minigame, and the Album screen's speech bubble.
 
-Word cards: mg3.R00, one 64x64 sprite per chunk with its palette in the chunk before it.
+Word cards: mg3.R00, one 64x64 sprite per chunk with its palette in the chunk after it.
 Six passages are cut into nine cards each. The top screen shows a whole passage, so the
 cards have to read as one sentence in order, and no two cards may say the same thing.
 
@@ -8,17 +8,15 @@ Album bubble: sn_bg.R00 chunk 30, 見たい絵を / えらんでね ("pick a pic
 """
 from __future__ import annotations
 
-import csv
 import struct
-from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
 from fonts import find_font
+from label_files import read_tsv
 from section_blob import decode_blob, encode_blob
 
-LABELS = Path(__file__).resolve().parents[1] / "translation_data" / "mg3_labels.tsv"
-FIRST_CHUNK = 5                         # label n is chunk 5 + 2n, its palette chunk 4 + 2n
+FIRST_CHUNK = 5                         # label n is chunk 5 + 2n, its palette chunk 6 + 2n
 WORDS = [*range(51, 87), *range(105, 123)]
 ROOM, BASE = 59, 36                     # px for the letters, baseline (the original's)
 SCALE = 8
@@ -31,8 +29,7 @@ ALBUM_MAX_TILES = 768                  # the largest full-screen picture in sn_b
 
 
 def load_words():
-    with open(LABELS, encoding="utf-8") as f:
-        rows = {int(r["index"]): r["english"] for r in csv.DictReader(f, delimiter="\t")}
+    rows = {int(r["index"]): r["english"] for r in read_tsv("mg3_labels.tsv")}
     words = {n: rows[n] for n in WORDS}
     if len(set(words.values())) != len(words):
         raise RuntimeError("mg3_labels.tsv: two word cards say the same thing")
@@ -120,6 +117,7 @@ def draw_album_bubble(dec):
                 continue
             under = fill.get((x, y), img[y][x])
             want = [u + (255 - u) * a for u in under]
-            new[y][x] = min(range(len(pal)),
+            # colour 0 is transparent on these screens: never pick it
+            new[y][x] = min(range(1, len(pal)),
                             key=lambda i: sum((c - v) ** 2 for c, v in zip(pal[i], want)))
     return encode_blob(dec, new, ALBUM_MAX_TILES)

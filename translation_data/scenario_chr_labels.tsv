@@ -49,13 +49,13 @@ index	japanese	english
 47	ビーフジャーキー	Beef jerky
 48	ドッグフード	Dog food
 49	たまねぎ	Onion
-50	無理♥	No way
+50	無理♥	No way♥
 51	お願いします	Please
-52	鋲打ち	Studding
+52	鋲打ち	Studded
 53	チェーン	Chain
 54	手錠	Handcuffs
 55	ミルク	Milk
-56	入れない	Leave it out
+56	入れない	Nothing
 57	塩	Salt
 58	イチゴショート	Strawberry cake
 59	チーズケーキ	Cheesecake
@@ -73,7 +73,7 @@ index	japanese	english
 71	純愛ソング	Love song
 72	失恋ソング	Heartbreak song
 73	スキンヘッド	Shave it
-74	伸ばして隠す	Grow it out
+74	伸ばして隠す	Grow it to hide it
 75	マジックで塗る	Draw it on
 76	親展	Confidential
 77	緊急	Emergency
@@ -110,7 +110,7 @@ index	japanese	english
 108	納豆	Natto
 109	見守る	Watch over
 110	身を引く	Back away
-111	奪い取る	Snatch it
+111	奪い取る	Snatch him
 112	悩む	Worry about it
 113	当然	Obviously
 114	次の男探す	Find another guy
@@ -125,14 +125,14 @@ index	japanese	english
 123	待ちぶせ	Ambush
 124	パンク	Punk
 125	民謡	Folk
-126	壊れる	Break down
+126	壊れる	It'd break
 127	大丈夫	It's fine
-128	渡りたくなくなる	Don't wanna go
+128	渡りたくなくなる	Wouldn't cross it
 129	アキちゃん	Aki-chan
 130	ミヨちゃん	Miyo-chan
 131	なな	Nana
 132	イヤかも…	Maybe not...
-133	気にしない	Don't mind
+133	気にしない	I don't mind
 134	依存症？	Addicted?
 135	優しいのかも	Maybe he's kind
 136	可哀そう	Poor thing
@@ -146,8 +146,8 @@ index	japanese	english
 144	自分の夢	My own dream
 145	実家を継ぐ	Take over family biz
 146	どっちもめんどう	Both are a hassle
-147	手近キャラ	Nearby character
-148	味タイプ	Flavor type
+147	手近キャラ	Girl next door
+148	妹タイプ	Little sister type
 149	S	S
 150	近所の古着屋	Local thrift shop
 151	ネットで探す	Search online
@@ -161,11 +161,11 @@ index	japanese	english
 159	写真に撮る	Take a photo
 160	一気食い	Eat it all at once
 161	食べずにとっておく	Save it for later
-162	好きだよ	I like you
+162	好きだよ	I like them
 163	気にしないよ	I don't mind
 164	情けない	How pathetic
-165	でも休まない	But I won't rest
-166	電話して休む	Call in and rest
+165	でも休まない	I'd still go in
+166	電話して休む	Call in sick
 167	無断欠勤	Skip without notice
 168	夢中にバイト	Work hard at my job
 169	ローン組む	Take out a loan
@@ -181,7 +181,7 @@ index	japanese	english
 179	宝物探す	Hunt for treasure
 180	犬	Dog
 181	猫	Cat
-182	大魔王	Great Demon Lord
+182	大魔王	Demon King
 183	ちょっと天然	A bit airheaded
 184	最高の歌姫	Greatest diva
 185	その方どなた？	Who's that?
@@ -199,23 +199,23 @@ index	japanese	english
 197	世間に流される	Go with the flow
 198	ユミちゃん	Yumi-chan
 199	ミユちゃん	Miyu-chan
-200	大魔王	Great Demon Lord
+200	大魔王	Demon King
 201	突風	Gust of wind
 202	台風	Typhoon
 203	興味ない	Not interested
 204	子供の遊び	Child's play
-205	面白い	That's funny
+205	面白い	They're fun
 206	それ何？	What's that?
 207	面白そう	Sounds fun
 208	難しそう	Sounds tough
 209	それ何？	What's that?
 210	大好き	Love it
 211	子供の遊び	Child's play
-212	火遊びは危ない	Playing with fire
+212	火遊びは危ない	Don't play with fire
 213	宣伝材料	Promo material
 214	洗剤	Detergent
 215	前菜	Appetizer
-216	応募のチラシ	Entry flyer
+216	応募のチラシ	Recruiting flyer
 217	音楽雑誌	Music magazine
 218	就職情報誌	Job listings mag
 219	ベースもいいよね	Bass is nice too
@@ -233,7 +233,7 @@ index	japanese	english
 231	パンクシャツ	Punk shirt
 232	ネルシャツ	Flannel shirt
 233	ジャージ	Track jacket
-234	ピアス	Earring
+234	ピアス	Piercing
 235	安全ピン	Safety pin
 236	おしゃぶり	Pacifier
 237	口	Mouth
@@ -245,7 +245,7 @@ index	japanese	english
 243	可愛い	How cute
 244	不器用	So clumsy
 245	食べさせてあげる	I'll feed you
-246	ブラストの曲	Blast's songs
+246	ブラストの曲	BLAST songs
 247	そうだね	Yeah, true
 248	そんなことないよ	That's not true
 249	頭悪いんじゃない？	Are you stupid?
@@ -258,26 +258,26 @@ index	japanese	english
 256	曲の演奏	Play a song
 257	プレゼント	A present
 258	てんぷら	Tempura
-259	地球が暖かくなること	Global warming
+259	地球が暖かくなること	The Earth warming up
 260	分からない	I don't know
 261	部屋を暖めること	Heating a room
-262	恋人にメール	Text my lover
+262	恋人にメール	Email my lover
 263	インターネット	The internet
 264	まくら	Pillow
-265	ゴスロリ甘装	Gothic Lolita outfit
+265	ゴスロリ女装	Gothic Lolita drag
 266	サングラス	Sunglasses
 267	恐竜の着ぐるみ	Dinosaur costume
 268	最前列の席	Front row seat
 269	どの席でも	Any seat is fine
 270	楽屋	Backstage
 271	大きな花	Big flowers
-272	カチューシャ	Headband
+272	カチューシャ	Hairband
 273	はちまき	Headband (hachimaki)
 274	腹筋割れてる？	Got six-pack abs?
 275	着やせするタイプ？	Look thinner dressed?
 276	男？	A guy?
 277	ドレス	Dress
-278	パンクス	Punks
+278	パンクス	Punk gear
 279	和服	Kimono
 280	屋台ラーメン	Street ramen
 281	もつ煮込み	Stewed offal
@@ -290,7 +290,7 @@ index	japanese	english
 288	あたしが出たかった	I wanted to be in it
 289	興味ある	I'm interested
 290	興味ない	Not interested
-291	経営したい	I want to manage
+291	経営したい	I'd run one
 292	セクハラ	Sexual harassment
 293	気がある	He's into you
 294	リストラ？	Laid off?
@@ -322,7 +322,7 @@ index	japanese	english
 320	ロック	Rock
 321	バラード	Ballad
 322	アニソン	Anime songs
-323	作曲・編曲業	Composing
+323	作曲・編曲業	Compose & arrange
 324	ソロデビュー	Solo debut
 325	ヤクザ	Yakuza
 326	もちろん	Of course
@@ -339,14 +339,14 @@ index	japanese	english
 337	彼氏に電話	Call my boyfriend
 338	音楽を聴く	Listen to music
 339	忙しい人	A busy person
-340	自分に興味ない人	Uninterested person
+340	自分に興味ない人	Not into me
 341	機械が苦手な人	Bad with machines
 342	番号非通知	Caller ID blocked
 343	仕事時間は避ける	Avoid work hours
 344	深夜	Late night
 345	恐竜着ぐるみ	Dinosaur costume
 346	帽子とグラサン	Hat and shades
-347	鼻眼鏡	Nose glasses
+347	鼻眼鏡	Fake nose glasses
 348	父親	Father
 349	母親	Mother
 350	社会	Society
@@ -361,10 +361,10 @@ index	japanese	english
 359	合鴨料理	Duck cuisine
 360	大嫌い	I hate it
 361	忙しい	I'm busy
-362	気をひいてる	Leading them on
+362	気をひいてる	Playing hard to get
 363	しゃべらないほうがいい	Better not to talk
-364	ギャップが楽しい	The gap is fun
-365	メイン司会がいい	Want to be MC
+364	ギャップが楽しい	The contrast is fun
+365	メイン司会がいい	Make him main MC
 366	サウンド	Sound
 367	ＣＤ売り上げ	CD sales
 368	長者番付	Rich list
@@ -385,8 +385,8 @@ index	japanese	english
 383	暇つぶし	Killing time
 384	もちろん	Of course
 385	そのうち	Eventually
-386	いらない	Don't need it
-387	孤独なヒーロー	Lone hero
+386	いらない	Don't want any
+387	孤独なヒーロー	A lonely hero
 388	そうめん	Somen noodles
 389	場合による	Depends
 390	無視	Ignore
@@ -395,7 +395,7 @@ index	japanese	english
 393	お菓子の家	Candy house
 394	絶頂感	Ecstasy
 395	空腹感	Hunger
-396	残尿感	Urgency
+396	残尿感	Still need to pee
 397	マンガの発売日	Manga release day
 398	ナナへの連絡	Contact Nana
 399	革ジャン選び	Picking a jacket
@@ -415,7 +415,7 @@ index	japanese	english
 413	アレンジでごまかす	Wing it
 414	そのまま続ける	Keep going as is
 415	やり直す	Start over
-416	乗れればいい	Just need a ride
+416	乗れればいい	Anything that runs
 417	高級なのがいい	Want something fancy
 418	免許持ってない	No license
 419	4代目	4th generation
@@ -431,148 +431,148 @@ index	japanese	english
 429	Tシャツでいい	T-shirt is fine
 430	スーツ	Suit
 431	着ぐるみ	Mascot costume
-432	２代目	2nd Gen
-433	４代目	4th Gen
-434	７７代目	77th Gen
+432	２代目	2nd generation
+433	４代目	4th generation
+434	７７代目	77th generation
 435	七並べ	Sevens
 436	麻雀	Mahjong
-437	洗車	Car Wash
+437	洗車	Car wash
 438	給油	Refuel
-439	安全祈願	Safety Prayer
-440	苦手	Not Good At It
+439	安全祈願	Safety prayer
+440	苦手	Not good at it
 441	眠い	Sleepy
-442	得意	Good At It
-443	進学できるね	You Can Advance
-444	大満足だね	Very Satisfied
-445	バンド解散？	Band Breakup?
-446	気持ちよくハマってる	Really Into It
-447	流行の曲	Trendy Songs
-448	よく眠れる	Sleep Well
-449	有名人みたい？	Like a Celebrity?
+442	得意	Good at it
+443	進学できるね	You can move up!
+444	大満足だね	Very satisfied
+445	バンド解散？	Band breakup?
+446	気持ちよくハマってる	Really into it
+447	流行の曲	Trendy songs
+448	よく眠れる	Sleep well
+449	有名人みたい？	Like a celebrity?
 450	むかつく？	Annoying?
-451	自宅に招待する？	Invite Home?
-452	起こしてほしい	Wake Me Up
-453	お土産がほしい	Want Souvenirs
-454	スマキ	Sumaki
-455	手羽先	Chicken Wings
+451	自宅に招待する？	Invite home?
+452	起こしてほしい	Wake me up
+453	お土産がほしい	Bring me something
+454	スマキ	Wrap me in a mat
+455	手羽先	Chicken wings
 456	天むす	Tenmusu
 457	ピロシキ	Piroshki
-458	大嫌い	Hate It
-459	大好き	Love It
-460	和食	Japanese Food
+458	大嫌い	Hate it
+459	大好き	Love it
+460	和食	Japanese food
 461	ラーメン	Ramen
 462	イタリアン	Italian
-463	ビーフボウル	Beef Bowl
-464	ビーフドン	Beef Don
+463	ビーフボウル	Beef bowl
+464	ビーフドン	Beef don
 465	ギュウドン	Gyudon
-466	モテたいから	To Be Popular
-467	音楽好きだから	I Love Music
-468	更生するため	To Reform
-469	物足りない	Not Enough
+466	モテたいから	To be popular
+467	音楽好きだから	For the music
+468	更生するため	To reform
+469	物足りない	Not enough
 470	充分	Plenty
 471	疲れる	Tiring
-472	お城みたい	Like a Castle
-473	クールな感じ	Cool Vibe
-474	四畳半	Tiny Room
-475	一生ラブ♥	Love Forever
-476	俺についてこい	Follow Me
-477	言わせない	Won't Say It
-478	トラネスの曲	TRAPNEST song
+472	お城みたい	Like a castle
+473	クールな感じ	Cool vibe
+474	四畳半	Tiny room
+475	一生ラブ♥	Love forever♥
+476	俺についてこい	Follow me
+477	言わせない	Won't let him say it
+478	トラネスの曲	TRAPNEST songs
 479	懐メロ	Oldies
-480	ブラストの曲	Blast Music
-481	パンクロック	Punk Rock
-482	ドラム叩くとき	When Drumming
-483	寝てるとき	When Sleeping
-484	まったくない	Not At All
+480	ブラストの曲	BLAST songs
+481	パンクロック	Punk rock
+482	ドラム叩くとき	When drumming
+483	寝てるとき	When sleeping
+484	まったくない	Not at all
 485	お花	Flowers
-486	ぬいぐるみ	Stuffed Animal
-487	変装用鼻眼鏡	Disguise Glasses
+486	ぬいぐるみ	Stuffed animal
+487	変装用鼻眼鏡	Fake nose glasses
 488	花文庫	Hanabunko
-489	蝶々結び	Bow Knot
-490	男結び	Square Knot
-491	ちびっこの靴下	Kid's Socks
+489	蝶々結び	Bow knot
+490	男結び	Square knot
+491	ちびっこの靴下	Kid's socks
 492	マフラー	Scarf
-493	毛糸のパンツ	Knit Pants
-494	ヨガマット	Yoga Mat
-495	フワフワボール	Fluffy Ball
-496	ジョギングシューズ	Jogging Shoes
+493	毛糸のパンツ	Knit undies
+494	ヨガマット	Yoga mat
+495	フワフワボール	Fluffy ball
+496	ジョギングシューズ	Jogging shoes
 497	ビデオデッキ	VCR
-498	エアコン	A/C
-499	電池を入れてない	No Batteries
-500	コンセントにさしてない	Not Plugged In
-501	大魔王の仕業	Demon Lord's Work
-502	ハンバーグ	Hamburger Steak
-503	ピーマンの肉詰め	Stuffed Peppers
+498	エアコン	AC
+499	電池を入れてない	No batteries
+500	コンセントにさしてない	Not plugged in
+501	大魔王の仕業	Demon King's work
+502	ハンバーグ	Hamburg steak
+503	ピーマンの肉詰め	Stuffed peppers
 504	すきやき？	Sukiyaki?
-505	容器に入れて冷蔵庫	Put in Fridge
-506	近所に配る	Share w/ Neighbors
-507	捨てる	Throw Away
+505	容器に入れて冷蔵庫	Put in fridge
+506	近所に配る	Share w/ neighbors
+507	捨てる	Throw away
 508	肉じゃが	Nikujaga
-509	小鉢料理	Side Dishes
+509	小鉢料理	Side dishes
 510	ショッピング	Shopping
-511	腹筋トレーニング	Ab Training
-512	風邪のふり	Fake a Cold
-513	正直に謝る	Apologize Honestly
-514	そのまま辞める	Just Quit
+511	腹筋トレーニング	Ab training
+512	風邪のふり	Fake a cold
+513	正直に謝る	Apologize honestly
+514	そのまま辞める	Just quit
 515	ゆず	Yuzu
-516	しょうゆ	Soy Sauce
+516	しょうゆ	Soy sauce
 517	マラカス	Maracas
 518	カスタネット	Castanets
-519	ノブの曲は好き	I Like Nobu's Songs
-520	実はよくわからない	I Don't Really Know
-521	修理が大変	Repairs Are Hard
-522	チラシを張りまくる	Post Flyers
-523	ネットで募集	Recruit Online
-524	駅で叫ぶ	Shout at Station
-525	流行の服	Trendy Clothes
-526	トラディショナルな服	Traditional Clothes
-527	可愛いくて豪華	Cute and Fancy
-528	神前で厳かに	Solemn at Shrine
-529	地味婚	Simple Wedding
-530	洋服	Western Clothes
+519	ノブの曲は好き	I like Nobu's songs
+520	実はよくわからない	I don't really know
+521	修理が大変	Repairs are hard
+522	チラシを張りまくる	Post flyers
+523	ネットで募集	Recruit online
+524	駅で叫ぶ	Shout at station
+525	流行の服	Trendy clothes
+526	トラディショナルな服	Traditional clothes
+527	可愛いくて豪華	Cute and fancy
+528	神前で厳かに	Solemn at shrine
+529	地味婚	Simple wedding
+530	洋服	Clothes
 531	おやつ	Snacks
-532	寝袋	Sleeping Bag
-533	おうちで作ってあげる	I'll Cook at Home
-534	おごってもらう	Get Treated
-535	おごってあげる	My Treat
+532	寝袋	Sleeping bag
+533	おうちで作ってあげる	I'll cook at home
+534	おごってもらう	Get treated
+535	おごってあげる	My treat
 536	すき焼き	Sukiyaki
-537	お赤飯	Red Rice
-538	玉子ご飯	Egg on Rice
-539	窓際	By the Window
-540	カウンター	Counter Seat
-541	トイレのそば	Near Restroom
-542	花占い	Flower Fortune
-543	靴投げ	Shoe Toss
-544	あみだくじ	Drawing Lots
+537	お赤飯	Red rice
+538	玉子ご飯	Egg on rice
+539	窓際	By the window
+540	カウンター	Counter seat
+541	トイレのそば	Near restroom
+542	花占い	Flower fortune
+543	靴投げ	Shoe toss
+544	あみだくじ	Drawing lots
 545	会話に飢えること	Craving conversation
-546	じっとして太ること	Getting Fat
-547	旦那がうるさいこと	Nagging Husband
+546	じっとして太ること	Getting fat
+547	旦那がうるさいこと	Nagging husband
 548	河原	Riverbank
-549	自分の部屋	My Room
-550	食べない	Don't Eat
-551	話題の映画	Hit Movie
-552	リバイバル映画	Revival Film
-553	ホラー映画	Horror Movie
-554	問題ないよ	No Problem
-555	周囲がうるさい	Others Complain
-556	地縛霊	Bound Spirit
-557	運命的な恋	Fated Love
-558	お見合からの恋	Arranged Meeting
-559	池のコイ	Pond Koi
-560	担任に惹かれて	Drawn to Teacher
-561	淳ちゃんがいるから	Jun-chan Is Here
-562	超絵が得意だから	Great at Drawing
-563	ロン毛	Long Hair
-564	茶髪	Brown Hair
+549	自分の部屋	My room
+550	食べない	Don't eat
+551	話題の映画	Hit movie
+552	リバイバル映画	Revival film
+553	ホラー映画	Horror movie
+554	問題ないよ	No problem
+555	周囲がうるさい	Others complain
+556	地縛霊	Bound spirit
+557	運命的な恋	Fated love
+558	お見合からの恋	Arranged meeting
+559	池のコイ	Pond koi
+560	担任に惹かれて	Drawn to teacher
+561	淳ちゃんがいるから	Jun-chan was there
+562	超絵が得意だから	Great at drawing
+563	ロン毛	Long hair
+564	茶髪	Brown hair
 565	ちょんまげ	Topknot
-566	サクラ咲く	Cherry Blossoms
-567	祝！合格	Congrats! You Pass
-568	トラドラトラ	Tora Dora Tora
+566	サクラ咲く	Sakura bloomed
+567	祝！合格	Congrats! You passed
+568	トラトラトラ	Tora Tora Tora
 569	コーヒー	Coffee
 570	紅茶	Tea
 571	焼酎	Shochu
 572	はい	Yes
 573	いいえ	No
-574	少しだけ	Just a Little
-575	しばらく	For a While
-576	長く	For a Long Time
+574	少しだけ	Just a little
+575	しばらく	For a while
+576	長く	For a long time

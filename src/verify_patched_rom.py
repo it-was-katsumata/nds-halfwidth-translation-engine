@@ -1,20 +1,28 @@
-"""Static-only sanity checks for the patched ROM (runtime-translation design).
+"""Check the finished ROM without running it (step 8).
 
-Validates:
-  - The boot-hook stub is installed at ARM9+0x73AC4 and matches boot_hook.bin
-  - Script_Launch[0] is the expected `B hook` instruction
-  - Hooks 2-5 are planted (Hook 5: B at the CMD 01 name copy loop 0x02029DC8)
-    and Hook 5's bytes sit at 0x023C0E00 in the hook blob
-  - /sou/script_en.bin and /sou/script_remap.bin both reachable in the FNT
-  - Their contents match the local files (mod 4-byte padding)
-  - The hook's literal pool embeds the expected addresses + sizes
-  - NDS header CRC is valid
+Text engine:
+  - the hook code is in ARM9 behind the third autoload entry, matches
+    boot_hook.bin and is what the current source assembles to
+  - the ten branches of patch_layout.HOOK_SITES are planted
+  - /sou/script_en.bin and /sou/script_remap.bin are in the ROM and equal the
+    local files; the sizes the hook was assembled for match them
+  - every pointer of ptr_table_patches.bin is in place and points into the text bank
+  - the in-place edits: item price, Sales Pitch lists, heap end
+  - step 7 filled the data blocks of Hooks 7, 8 and 10
+Graphics:
+  - every rewritten .R00 file is exactly what step 7 wrote (graphics_build.tsv)
+  - every chunk of these files lies inside the file, unpacks, and is the same kind of
+    data as in the original game
+  - every file no step rewrites is untouched
+  - with --graphics: running step 7 again gives the same ROM (about a minute)
+Also: header checksum and DS menu title.
 
-Exits non-zero if any check fails.
+Exits non-zero if any check fails, or if a file to compare with is missing.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import struct
 import sys
@@ -24,7 +32,7 @@ import ndspy.rom
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from patch_layout import (  # noqa: E402
-    HOOK_ADDR, HOOK_INFO_MAGIC, REMAP_BASE, SCRIPT_REGION_BASE, XLAT_ADDR, check_sizes,
+    HOOK_ADDR, HOOK_INFO_MAGIC, HOOK_SITES, REMAP_BASE, SCRIPT_REGION_BASE, XLAT_ADDR, check_sizes, padded_size,
 )
 
 
@@ -43,12 +51,14 @@ ROOT = _find_root(Path(__file__).resolve().parents[1])
 PATCHED_ROM  = ROOT / "roms" / "YNAJA4_00_patched.nds"
 ORIGINAL_ROM = ROOT / "roms" / "YNAJA4_00.nds"
 SCRIPT_BIN   = ROOT / "translation_data" / "script_en.bin"
+PTR_PATCHES_BIN = ROOT / "translation_data" / "ptr_table_patches.bin"
+GRAPHICS_TSV = ROOT / "translation_data" / "graphics_build.tsv"
 REMAP_BIN    = ROOT / "translation_data" / "script_msg_remap.bin"
 HOOK_BIN     = ROOT / "translation_data" / "boot_hook.bin"
 
 ARM9_RAM_BASE       = 0x02000000
 HOOK_RAM_ADDR       = HOOK_ADDR      # loaded via autoload entry
-SCRIPT_LAUNCH       = 0x0203FFE8
+SCRIPT_LAUNCH       = HOOK_SITES[1].site
 NITROFS_OPEN        = 0x0201BF24
 MEM_FREE            = 0x0201C120
 REGION_START        = 0x02065890
@@ -70,16 +80,78 @@ class Check:
         print(f"  {mark} {name}" + (f"  -- {detail}" if detail else ""))
 
 
+def check_graphics(chk: Check, rom, rom_path: Path, rebuild: bool) -> None:
+    """The .R00 files step 7 rewrote, and the files it must leave alone."""
+    from lzss import decode_lzss_blob
+    import translate_r00_graphics as gfx
+    orig = ndspy.rom.NintendoDSRom.fromFile(str(ORIGINAL_ROM))
+    rewritten = {f for files in gfx.PATCH_OP_FILES.values() for f in files}
+
+    bad, chunks, changed = [], 0, 0
+    for fname in sorted(rewritten):
+        new, old = rom.getFileByName(fname), orig.getFileByName(fname)
+        table, count = gfx.R00_CHUNK_TABLES[fname]
+        n_changed = 0
+        for i in range(count):
+            o, s = gfx.read_chunk_entry(rom.arm9, table, i)
+            oo, os_ = gfx.read_chunk_entry(orig.arm9, table, i)
+            chunks += 1
+            if o + s > len(new):
+                bad.append(f"{fname}[{i}] runs past the file")
+                continue
+            if new[o:o + s] == old[oo:oo + os_]:
+                continue
+            n_changed += 1
+            was, was_info = decode_lzss_blob(bytes(old[oo:oo + os_]))
+            now, info = decode_lzss_blob(bytes(new[o:o + s]))
+            if not was_info.get("match"):       # stored as it is, without packing
+                if s != os_ or new[o:o + 8] != old[oo:oo + 8]:
+                    bad.append(f"{fname}[{i}] changed size or header")
+            elif not info.get("match"):
+                bad.append(f"{fname}[{i}] does not unpack")
+            elif now[:4] != was[:4] or len(now) < 8:
+                bad.append(f"{fname}[{i}] changed its kind of data")
+        if not n_changed:
+            bad.append(f"{fname} is still the Japanese file")
+        changed += n_changed
+    chk(f"{len(rewritten)} graphics files: {chunks} chunks in bounds, "
+        f"{changed} redrawn chunks unpack", not bad, "; ".join(bad[:5]))
+
+    wrote = dict(ln.split("\t") for ln in GRAPHICS_TSV.read_text(encoding="utf-8").splitlines())
+    bad = [f for f in sorted(rewritten)
+           if hashlib.sha256(rom.getFileByName(f)).hexdigest() != wrote.get(f)]
+    chk("The graphics files are exactly what step 7 wrote", not bad, ", ".join(bad[:5]))
+
+    touched = [orig.filenames.filenameOf(i) for i, data in enumerate(orig.files)
+               if rom.files[i] != data and orig.filenames.filenameOf(i) not in rewritten]
+    chk("Files no step rewrites are the original ones", not touched, ", ".join(map(str, touched[:5])))
+
+    if rebuild:
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            again = Path(tmp) / "again.nds"
+            run = subprocess.run([sys.executable, str(Path(gfx.__file__)), "--rom-in", str(rom_path),
+                                  "--rom-out", str(again)], stdout=subprocess.DEVNULL)
+            chk("Step 7 run again gives the same ROM",
+                run.returncode == 0 and again.read_bytes() == rom_path.read_bytes(),
+                f"step 7 exit code {run.returncode}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--rom",        type=Path, default=PATCHED_ROM)
     ap.add_argument("--script-bin", type=Path, default=SCRIPT_BIN)
     ap.add_argument("--remap-bin",  type=Path, default=REMAP_BIN)
     ap.add_argument("--hook-bin",   type=Path, default=HOOK_BIN)
+    ap.add_argument("--graphics", action="store_true",
+                    help="Also run step 7 again and require the same ROM.")
     args = ap.parse_args()
 
-    if not args.rom.is_file():
-        print(f"ERROR: {args.rom} not found"); return 1
+    for f in (args.rom, args.script_bin, args.remap_bin, args.hook_bin, PTR_PATCHES_BIN,
+              GRAPHICS_TSV, ORIGINAL_ROM):
+        if not f.is_file():
+            print(f"ERROR: {f} not found; run the build steps first"); return 1
 
     print(f"Verifying {args.rom}")
     rom = ndspy.rom.NintendoDSRom.fromFile(str(args.rom))
@@ -117,13 +189,11 @@ def main() -> int:
                 f"need {len(hook_bytes_padded)}b at +0x{hook_init_off:x}, "
                 f"ARM9 only {len(arm9)}b")
 
-    # 2. Script_Launch[0] replacement
-    sl_word = struct.unpack_from("<I", arm9, SCRIPT_LAUNCH - ARM9_RAM_BASE)[0]
-    expected_rel = (HOOK_RAM_ADDR - (SCRIPT_LAUNCH + 8)) >> 2
-    expected_word = 0xEA000000 | (expected_rel & 0x00FFFFFF)
-    chk(f"Script_Launch[0] = B 0x{HOOK_RAM_ADDR:08x}",
-        sl_word == expected_word,
-        f"got 0x{sl_word:08x}, expected 0x{expected_word:08x}")
+    # 2. The ten branches to the hooks
+    for n, h in HOOK_SITES.items():
+        got = struct.unpack_from("<I", arm9, h.site - ARM9_RAM_BASE)[0]
+        chk(f"Hook {n}: 0x{h.site:08x} ({h.what}) = {'BL' if h.link else 'B'} 0x{h.hook:08x}",
+            got == h.branch_word, f"got 0x{got:08x}, expected 0x{h.branch_word:08x}")
 
     # 2b. Autoload table updated to point at the new (extended) list
     table_off = AUTOLOAD_TABLE - ARM9_RAM_BASE
@@ -156,7 +226,7 @@ def main() -> int:
         local = args.script_bin.read_bytes()
         rom_data = rom.files[fid_script]
         chk("/sou/script_en.bin contents match local",
-            rom_data[:len(local)] == local,
+            rom_data == local.ljust(padded_size(len(local)), b"\0"),
             f"rom={len(rom_data):,}b vs local={len(local):,}b")
 
     # 4. /sou/script_remap.bin reachable + matches local
@@ -167,7 +237,7 @@ def main() -> int:
         local = args.remap_bin.read_bytes()
         rom_data = rom.files[fid_remap]
         chk("/sou/script_remap.bin contents match local",
-            rom_data[:len(local)] == local,
+            rom_data == local.ljust(padded_size(len(local)), b"\0"),
             f"rom={len(rom_data):,}b vs local={len(local):,}b")
         # Sanity check the remap header
         if len(local) >= 4:
@@ -217,53 +287,8 @@ def main() -> int:
         chk(f"Hook literal pool embeds {name} (0x{val:08x})",
             encoded in hook_data)
 
-    # 5a. Translate_Script_To_TileIndices[0] must be patched too
-    TRANSLATE_FN = 0x02029CB4
-    TRANSLATE_HOOK_ADDR = 0x023C0400
-    t_off = TRANSLATE_FN - ARM9_RAM_BASE
-    t_word = struct.unpack_from("<I", arm9, t_off)[0]
-    pc_after_t = TRANSLATE_FN + 8
-    rel_t = (TRANSLATE_HOOK_ADDR - pc_after_t) >> 2
-    expected_t = 0xEA000000 | (rel_t & 0x00FFFFFF)
-    chk(f"Translate_Script_To_TileIndices[0] = B 0x{TRANSLATE_HOOK_ADDR:08x}",
-        t_word == expected_t,
-        f"got 0x{t_word:08x}, expected 0x{expected_t:08x}")
-
-    # 5b. FUN_0202603c[0] (text renderer) must be patched
-    TEXT_RENDER_FN = 0x0202603C
-    TEXT_RENDER_HOOK_ADDR = 0x023C0800
-    tr_off = TEXT_RENDER_FN - ARM9_RAM_BASE
-    tr_word = struct.unpack_from("<I", arm9, tr_off)[0]
-    pc_after_tr = TEXT_RENDER_FN + 8
-    rel_tr = (TEXT_RENDER_HOOK_ADDR - pc_after_tr) >> 2
-    expected_tr = 0xEA000000 | (rel_tr & 0x00FFFFFF)
-    chk(f"FUN_0202603c[0] = B 0x{TEXT_RENDER_HOOK_ADDR:08x}",
-        tr_word == expected_tr,
-        f"got 0x{tr_word:08x}, expected 0x{expected_tr:08x}")
-
-    # 5c. FUN_02022688[0] (card game) must be patched
-    CARD_GAME_FN = 0x02022688
-    CARD_GAME_HOOK_ADDR = 0x023C0C00
-    cg_off = CARD_GAME_FN - ARM9_RAM_BASE
-    cg_word = struct.unpack_from("<I", arm9, cg_off)[0]
-    pc_after_cg = CARD_GAME_FN + 8
-    rel_cg = (CARD_GAME_HOOK_ADDR - pc_after_cg) >> 2
-    expected_cg = 0xEA000000 | (rel_cg & 0x00FFFFFF)
-    chk(f"FUN_02022688[0] = B 0x{CARD_GAME_HOOK_ADDR:08x}",
-        cg_word == expected_cg,
-        f"got 0x{cg_word:08x}, expected 0x{expected_cg:08x}")
-
-    # 5d. CMD 01 name copy loop (0x02029DC8) must branch to hook 5, and hook 5
-    # must be present at its offset in the hook blob.
-    NAME_COPY_SITE = 0x02029DC8
-    NAME_COPY_HOOK_ADDR = 0x023C0E00
-    nc_off = NAME_COPY_SITE - ARM9_RAM_BASE
-    nc_word = struct.unpack_from("<I", arm9, nc_off)[0]
-    rel_nc = (NAME_COPY_HOOK_ADDR - (NAME_COPY_SITE + 8)) >> 2
-    expected_nc = 0xEA000000 | (rel_nc & 0x00FFFFFF)
-    chk(f"Name copy loop 0x{NAME_COPY_SITE:08x} = B 0x{NAME_COPY_HOOK_ADDR:08x}",
-        nc_word == expected_nc,
-        f"got 0x{nc_word:08x}, expected 0x{expected_nc:08x}")
+    # 5d. Hook 5 must be present at its offset in the hook blob.
+    NAME_COPY_HOOK_ADDR = HOOK_SITES[5].hook
     nc_blob_off = NAME_COPY_HOOK_ADDR - HOOK_RAM_ADDR
     chk(f"Hook 5 fits inside the 3rd autoload entry (size 0x{e_size:x})",
         e_size > nc_blob_off, f"hook 5 starts at blob +0x{nc_blob_off:x}")
@@ -279,15 +304,8 @@ def main() -> int:
         chk(f"Hook 5 bytes present at 0x{NAME_COPY_HOOK_ADDR:08x} ({len(hook5)} bytes)",
             rom_hook5 == hook5)
 
-    # 5e. Speaker name tag call (0x02029B64) must BL to hook 6, and hook 6
-    # must be present at its offset in the hook blob.
-    NAME_TAG_SITE = 0x02029B64
-    NAME_TAG_HOOK_ADDR = 0x023C0F00
-    nt_word = struct.unpack_from("<I", arm9, NAME_TAG_SITE - ARM9_RAM_BASE)[0]
-    rel_nt = (NAME_TAG_HOOK_ADDR - (NAME_TAG_SITE + 8)) >> 2
-    expected_nt = 0xEB000000 | (rel_nt & 0x00FFFFFF)
-    chk(f"Name tag call 0x{NAME_TAG_SITE:08x} = BL 0x{NAME_TAG_HOOK_ADDR:08x}",
-        nt_word == expected_nt, f"got 0x{nt_word:08x}, expected 0x{expected_nt:08x}")
+    # 5e. Hook 6 (speaker name tag)
+    NAME_TAG_HOOK_ADDR = HOOK_SITES[6].hook
     nt_blob_off = NAME_TAG_HOOK_ADDR - HOOK_RAM_ADDR
     try:
         from build_boot_hook import assemble_name_tag_hook
@@ -302,16 +320,9 @@ def main() -> int:
         chk(f"Hook 6 bytes present at 0x{NAME_TAG_HOOK_ADDR:08x} ({len(hook6)} bytes)",
             rom_hook6 == hook6)
 
-    # 5f. Schedule tab update (0x020386BC) must B to hook 7; hook 7 must be in
-    # the blob, and its data block filled by step 7 (magic + non-zero widths).
-    SCHED_TAB_SITE = 0x020386BC
-    SCHED_TAB_HOOK_ADDR = 0x023C1100
+    # 5f. Hook 7 (Schedule tab), and its data block filled by step 7.
+    SCHED_TAB_HOOK_ADDR = HOOK_SITES[7].hook
     SCHED_TAB_DATA = 0x023C1200
-    st_word = struct.unpack_from("<I", arm9, SCHED_TAB_SITE - ARM9_RAM_BASE)[0]
-    rel_st = (SCHED_TAB_HOOK_ADDR - (SCHED_TAB_SITE + 8)) >> 2
-    expected_st = 0xEA000000 | (rel_st & 0x00FFFFFF)
-    chk(f"Schedule tab update 0x{SCHED_TAB_SITE:08x} = B 0x{SCHED_TAB_HOOK_ADDR:08x}",
-        st_word == expected_st, f"got 0x{st_word:08x}, expected 0x{expected_st:08x}")
     st_blob_off = SCHED_TAB_HOOK_ADDR - HOOK_RAM_ADDR
     data_off = SCHED_TAB_DATA - HOOK_RAM_ADDR
     try:
@@ -332,16 +343,9 @@ def main() -> int:
             and all(data[17:48]) and all(data[48:55]),
             f"data {data[:24].hex()}...")
 
-    # 5g. Date box HUD update (0x02034414) must B to hook 8; hook 8 in the blob,
-    # its data block filled by step 7.
-    DATE_BOX_SITE = 0x02034414
-    DATE_BOX_HOOK_ADDR = 0x023C1300
+    # 5g. Hook 8 (date box), and its data block filled by step 7.
+    DATE_BOX_HOOK_ADDR = HOOK_SITES[8].hook
     DATE_BOX_DATA = 0x023C1600
-    db_word = struct.unpack_from("<I", arm9, DATE_BOX_SITE - ARM9_RAM_BASE)[0]
-    rel_db = (DATE_BOX_HOOK_ADDR - (DATE_BOX_SITE + 8)) >> 2
-    expected_db = 0xEA000000 | (rel_db & 0x00FFFFFF)
-    chk(f"Date box HUD update 0x{DATE_BOX_SITE:08x} = B 0x{DATE_BOX_HOOK_ADDR:08x}",
-        db_word == expected_db, f"got 0x{db_word:08x}, expected 0x{expected_db:08x}")
     try:
         from build_boot_hook import assemble_date_box_hook, DATE_BOX_DATA_SIZE
         hook8 = assemble_date_box_hook()
@@ -360,12 +364,8 @@ def main() -> int:
             and all(data[16:19]) and all(data[20:27]) and all(data[29:60]) and any(data[64:1088]),
             f"data {data[:32].hex()}...")
 
-    # 5h. Item price "1000 yen": branch to hook 9, hook bytes, digit table, words.
-    PRICE_YEN_SITE, PRICE_YEN_HOOK_ADDR = 0x020356E4, 0x023C15A0
-    py_word = struct.unpack_from("<I", arm9, PRICE_YEN_SITE - ARM9_RAM_BASE)[0]
-    expected_py = 0xEA000000 | (((PRICE_YEN_HOOK_ADDR - (PRICE_YEN_SITE + 8)) >> 2) & 0x00FFFFFF)
-    chk(f"Item price 0x{PRICE_YEN_SITE:08x} = B 0x{PRICE_YEN_HOOK_ADDR:08x}",
-        py_word == expected_py, f"got 0x{py_word:08x}, expected 0x{expected_py:08x}")
+    # 5h. Item price "1000 yen": hook 9, digit table, words.
+    PRICE_YEN_HOOK_ADDR = HOOK_SITES[9].hook
     try:
         from build_boot_hook import assemble_price_yen_hook
         hook9 = assemble_price_yen_hook()
@@ -375,20 +375,19 @@ def main() -> int:
         h9 = PRICE_YEN_HOOK_ADDR - HOOK_RAM_ADDR
         chk(f"Hook 9 bytes present at 0x{PRICE_YEN_HOOK_ADDR:08x} ({len(hook9)} bytes)",
             bytes(arm9[hook_init_off + h9:hook_init_off + h9 + len(hook9)]) == hook9)
-    t_off = 0x0207CA98 - ARM9_RAM_BASE
-    chk("Digit table 0x0207CA98 is half-width (0x90 + ASCII)",
-        bytes(arm9[t_off:t_off + 20]) == bytes(b for d in range(10) for b in (0x90, 0x30 + d)))
-    for addr, word in ((0x020356AC, 0xE2877006), (0x020356F4, 0xE2871018),
-                       (0x0203570C, 0xE1A00000), (0x02035720, 0xE1A00000)):
+    from build_patched_rom import (
+        DIGIT_TABLE_ADDR, DIGIT_TABLE_NEW, HEAP_END_NEW_WORD, HEAP_END_SITE,
+        PRICE_WORD_EDITS, SALES_PITCH_LISTS, load_ptr_patches,
+    )
+    t_off = DIGIT_TABLE_ADDR - ARM9_RAM_BASE
+    chk(f"Digit table 0x{DIGIT_TABLE_ADDR:08x} is half-width (0x90 + ASCII)",
+        bytes(arm9[t_off:t_off + 20]) == DIGIT_TABLE_NEW)
+    for addr, _orig, word, _what in PRICE_WORD_EDITS:
         got = struct.unpack_from("<I", arm9, addr - ARM9_RAM_BASE)[0]
         chk(f"Price routine word 0x{addr:08x} = 0x{word:08x}", got == word, f"got 0x{got:08x}")
 
-    # 5h2. Profile page date: branch to hook 10, hook bytes, data filled by step 7.
-    PD_SITE, PD_HOOK, PD_DATA = 0x02053178, 0x023C4C00, 0x023C4E00
-    pd_word = struct.unpack_from("<I", arm9, PD_SITE - ARM9_RAM_BASE)[0]
-    expected_pd = 0xEA000000 | (((PD_HOOK - (PD_SITE + 8)) >> 2) & 0x00FFFFFF)
-    chk(f"Profile date 0x{PD_SITE:08x} = B 0x{PD_HOOK:08x}",
-        pd_word == expected_pd, f"got 0x{pd_word:08x}, expected 0x{expected_pd:08x}")
+    # 5h2. Hook 10 (profile page date), and its data block filled by step 7.
+    PD_HOOK, PD_DATA = HOOK_SITES[10].hook, 0x023C4E00
     try:
         from build_boot_hook import assemble_profile_date_hook
         hook10 = assemble_profile_date_hook()
@@ -404,10 +403,29 @@ def main() -> int:
             and all(data[16:19]) and all(data[20:27]) and all(data[29:60]), f"data {data[:32].hex()}...")
 
     # 5i. Heap guard: the game's heap must end where the text bank starts.
-    hg_word = struct.unpack_from("<I", arm9, 0x0201C0A4 - ARM9_RAM_BASE)[0]
-    expected_hg = 0xE3A02600 | (SCRIPT_REGION_BASE >> 20)   # mov r2, #SCRIPT_REGION_BASE
-    chk(f"Heap guard 0x0201c0a4 = mov r2, #0x{SCRIPT_REGION_BASE:08x}",
-        hg_word == expected_hg, f"got 0x{hg_word:08x}, expected 0x{expected_hg:08x}")
+    hg_word = struct.unpack_from("<I", arm9, HEAP_END_SITE - ARM9_RAM_BASE)[0]
+    chk(f"Heap guard 0x{HEAP_END_SITE:08x} = mov r2, #0x{SCRIPT_REGION_BASE:08x}",
+        hg_word == HEAP_END_NEW_WORD, f"got 0x{hg_word:08x}, expected 0x{HEAP_END_NEW_WORD:08x}")
+
+    # 5h3. Sales Pitch quiz: each speech points at its own question list.
+    for addr, _orig, want, what in SALES_PITCH_LISTS:
+        got = struct.unpack_from("<I", arm9, addr - ARM9_RAM_BASE)[0]
+        chk(f"Sales Pitch 0x{addr:08x} -> 0x{want:08x} ({what})", got == want, f"got 0x{got:08x}")
+
+    # 5j. Pointers of text the game composes itself (weekdays, schedule, jobs...)
+    if PTR_PATCHES_BIN.is_file():
+        patches = load_ptr_patches(PTR_PATCHES_BIN)
+        bank_end = SCRIPT_REGION_BASE + n_script
+        bad = [off for off, want in patches
+               if struct.unpack_from("<I", arm9, off)[0] != want
+               or not SCRIPT_REGION_BASE <= want < bank_end]
+        chk(f"All {len(patches)} text pointers of {PTR_PATCHES_BIN.name} are in place",
+            bool(patches) and not bad,
+            f"{len(bad)} wrong, first at 0x{ARM9_RAM_BASE + bad[0]:08x}" if bad else "")
+    else:
+        chk(f"{PTR_PATCHES_BIN.name} exists", False, "run relocate_script.py")
+
+    check_graphics(chk, rom, args.rom, args.graphics)
 
     # 6. NDS header CRC
     raw = args.rom.read_bytes()
@@ -426,6 +444,11 @@ def main() -> int:
     actual = crc16_modbus(raw[:0x15E])
     chk(f"Header CRC valid (0x{expected_crc:04x})", actual == expected_crc,
         f"computed 0x{actual:04x}")
+
+    # 7. DS menu title
+    import banner
+    chk("DS menu title is English in all six languages, checksum valid",
+        banner.is_translated(bytes(rom.iconBanner)))
 
     print()
     if chk.failed:

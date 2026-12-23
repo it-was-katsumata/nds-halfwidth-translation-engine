@@ -25,6 +25,8 @@ FONTS = {
                      "f3245f5f38f61bd1ceefb0f1338a5b88a21e6220832c2f43a38bbc7e1547c36f"),
     "verdanaz.ttf": (("Verdana Bold Italic.ttf", "Verdana_Bold_Italic.ttf"),
                      "d71f81c83ec63eaa32d36d5df7be1d9e71d3ea9150f47cebda2924923cbbf18a"),
+    "seguisym.ttf": (("Segoe UI Symbol.ttf",),      # only for ★ (the career jobs)
+                     "a4a35dcc62cd30e1a6c97b695ecef83e59d2b149e3af834f6a49f11851d56b37"),
 }
 
 

@@ -4,15 +4,15 @@ All addresses are in the **ARM9 main-RAM** window `**0x02000000..0x023FFFFF`** (
 A **linear 4MB dump** (No$GBA / melonDS export) uses **file offset 0 = `0x02000000`**.
 Derived from three independent diffs plus live no$gba breakpoint captures.
 
-**Cross-checks:** `python src/inspect_tile_table_ptr.py` (pointer at `0x0202A150` + u16 table at `ptr+0x3C`); [`encoding_second_byte_model.md`](encoding_second_byte_model.md) (script two-byte model + Ghidra xrefs).
+**Cross-checks:** `python src/investigation/inspect_tile_table_ptr.py` (pointer at `0x0202A150` + u16 table at `ptr+0x3C`); [`encoding_second_byte_model.md`](encoding_second_byte_model.md) (script two-byte model + Ghidra xrefs).
 
 ## Confirmed regions
 
 
 | Addr                      | Size        | Role                                                    | Evidence                                                                                                                                    |
 | ------------------------- | ----------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0x0205F000..0x02062000`  | ~12 KB      | Font glyph descriptor tables (big + small font)         | Loaded at boot, stable across scenes; TMGS↔internal table at ROM `0x000630C8` (MRAM `0x0205F0C8`). Export: `python src/encoding_rom_map.py` |
-| `0x0206A276`              | 30,720 B    | **1BPP staff/dialog font sheet** (2560 glyphs × 12 B)   | 32×80 grid, pages `0x90`..`0xA3`, cells `0x10`..`0x8F` per glyph; `python src/extract_1bpp_font_sheet.py`                                   |
+| `0x0205F000..0x02062000`  | ~12 KB      | Font glyph descriptor tables (big + small font)         | Loaded at boot, stable across scenes; TMGS↔internal table at ROM `0x000630C8` (MRAM `0x0205F0C8`). Export: `python src/investigation/encoding_rom_map.py` |
+| `0x0206A276`              | 30,720 B    | **1BPP staff/dialog font sheet** (2560 glyphs × 12 B)   | 32×80 grid, pages `0x90`..`0xA3`, cells `0x10`..`0x8F` per glyph; `python src/investigation/extract_1bpp_font_sheet.py`                                   |
 | `0x02074000..0x020A0000`  | (span)      | **Script / dialog text** region (engine buffers)        | Scanned for `script_digraph_freq` in `build_encoding_full_coverage.py` across `sample_*_main_4mb.bin` + `paired_dumps/main_ram_4mb.bin`     |
 | `0x020EC200..0x020ECAC0`  | ~2.2 KB     | **Scene task/object graph** (24 B records, self-linked) | Pointer-heavy; record count at `0x020EC230` differs per scene                                                                               |
 | `0x021BA000..0x021BA7FF`  | 2 KB        | **BG tilemap** — "which tile goes where" grid           | u16 LE entries, written by `Write_F0xx_Tilemap` at `0x0202A5E4` (older notes cited `0x0202A6E8` before rename)                              |
@@ -51,7 +51,7 @@ The struct at `0x02072FF8` contains the `BMP/CHARA.R00` chunk directory:
 
 - `+0x00`: total file size / flags
 - `+0x08`: filename string `"BMP/CHARA.R00"`
-- `+0x1C`: **65** entries of `(u32 compressed_size, u32 file_offset)` pairs (see `src/decode_chara_font_chunks.py` / `translation_data/chara_lzss_chunks/`)
+- `+0x1C`: **65** entries of `(u32 compressed_size, u32 file_offset)` pairs (see `src/investigation/decode_chara_font_chunks.py` / `translation_data/chara_lzss_chunks/`)
 
 The ROM loader at `0x0201BF24` cart-reads directly from `chara.R00` at the
 chunk's offset into `0x021C6F40`. The ROM data IS the LZSS bitstream -- no
@@ -182,7 +182,7 @@ The runtime translation patch grows the ARM9 image, appends a third autoload ent
 | RAM addr     | Size    | Source                                 | Purpose                                                                               |
 | ------------ | ------- | -------------------------------------- | ------------------------------------------------------------------------------------- |
 | `0x02300000` | ~282 KB | `/sou/script_en.bin` (NitroFS, lazy)   | Packed EN text bank (CMD prefix + EN glyphs + 0x00 0x00 per message). Loaded on first `Script_Launch` call (Phase 1). |
-| `0x023A0000` | ~60 KB  | `/sou/script_remap.bin` (NitroFS, lazy)| Sorted `(jp_va, en_va)` pair table (7,650 entries) for binary-search address translation. Includes message VAs, shifted bogus VAs, embedded-null segment VAs, CMD prefix VAs, narration pointer table entries, and job name VAs. Room for 128 KB. |
+| `0x023A0000` | ~60 KB  | `/sou/script_remap.bin` (NitroFS, lazy)| Sorted `(jp_va, en_va)` pair table (7,630 entries) for binary-search address translation. Includes message VAs, shifted bogus VAs, embedded-null segment VAs, CMD prefix VAs, narration pointer table entries, and job name VAs. Room for 128 KB. |
 | `0x023C0000` | 32 B    | `boot_hook.bin` (autoload init-data)   | Hook 1 (Script_Launch): r0 translation for narration, chain. |
 | `0x023C0400` | 28 B    | (within `boot_hook.bin`)               | Hook 2 (Translate_Script_To_TileIndices): remap redirect for dialog. |
 | `0x023C0600` | 352 B   | (within `boot_hook.bin`)               | Info block (`NANAHOOK`, two file sizes), then the loader/lookup routine (`xlat`, +0x10) shared by Hooks 1-4. |
@@ -266,7 +266,7 @@ targets this word). In: r1 = name buffer, r7 = output pointer, r5 = page byte.
 3. `B 0x02029DF0` (re-emits r5, continues the handler). Clobbers r0-r3, r12 only.
 
 Offline test: `src/test_name_hook.py` (unicorn). The speaker name tag above
-the dialog box uses a different renderer and is not covered.
+the dialog box uses a different renderer; Hook 6 covers it (`src/test_name_tag_hook.py`).
 
 **Narration rendering — two distinct styles:**
 
@@ -480,11 +480,11 @@ correct width and formatting for each range.
 | Range | Count | Screen | Wrap width | Notes |
 |-------|-------|--------|------------|-------|
 | `0x02065890..0x0206605C` | 117 | Sevens card game dialogs | 38 (default) | Pass/ranking dialog, card game reactions. Start of script region. |
-| `0x020669B8..0x02066ED0` | 71 | Location info bubbles | 15 chars (bubble) / skip (names) | 34 locations at `0x02066700` (stride 0x14): +0x00 = name ptrs (wider label, skip), +0x0C = info ptrs (bubble, 15 chars). 8 status labels at `0x02066158` (bubble). Wrapper uses Ghidra-verified `LOCATION_BUBBLE_VAS` set (42 VAs) to distinguish; `wrap_preserve_breaks` keeps existing `␤` hard breaks intact. |
+| `0x020669B8..0x02066ED0` | 71 | Location info bubbles | 16 chars (bubble) / skip (names) | 34 locations at `0x02066700` (stride 0x14): +0x00 = name ptrs (wider label, skip), +0x0C = info ptrs (bubble, 16 chars). 8 status labels at `0x02066158` (bubble). Wrapper uses Ghidra-verified `LOCATION_BUBBLE_VAS` set (42 VAs) to distinguish; `wrap_preserve_breaks` keeps existing `␤` hard breaks intact. |
 | `0x02066F1C..0x0206A244` | 38 | Character names | N/A (short strings) | Rearrange table at `0x02067094` (40 entries, 35 non-empty). 42 hardcoded in `CHAR_NAME_TRANSLATIONS` + "ちゃん" suffix (empty in EN). |
 | `0x02074AA8..0x0207941C` | 205 | Narration + emails | 34 chars, 9 lines + 3-space indent | 182-entry pointer table at `0x02073680` (`DAT_0202bb04`, index 0..0xB5). Read by `Narration_Question_Router` (0x0202B9D0). Preamble entries (leading `␤␤` positioning) are excluded — only content VAs are translated. |
 | `0x0207CAC0..0x0207E70C` | 224 | Item descriptions | 14 chars, 6 lines | Shop screen 14 chars, inventory 15 chars — use 14 for both. |
-| `0x0207EF70..0x0207FCEC` | 89 | Memo / character info | 32 chars, 8 lines | Bottom screen memo notebook. No pointer table — reached by script parser only. |
+| `0x0207EF70..0x0207FCEC` | 89 | Memo / character info | 32 chars, 8 lines | Bottom screen memo notebook. Pointer table `0x0207EBA8`: 9 characters x 13 pairs (hint flag u32, text pointer), `0xFFFF` ends; FUN_02036EE8 skips a hint whose flag is not set (`beq` at `0x02036F50`). |
 | `0x02080118..0x02080650` | 63 | Schedule events | 26 chars, 3 lines | Calendar grid entries from 3 Ghidra-verified tables: character events (`0x0207FF64`, 50 ptrs), band events (`0x0207FD58`, 5 ptrs), fixed DATs (6 ptrs). Wrapped via `wrap_preserve_breaks` (keeps existing `␤` intact). |
 | `0x02082728..0x02083A58` | 192 | Job data + listings + constraints | 26 chars (schedule) / 28 chars (other) | Job table at `0x02082218` (54 entries × 0x18): +0x10/+0x14 descriptions (108 VAs) wrapped at 26 chars via `JOB_SCHEDULE_VAS`; +0x00 job names (54 VAs) used in dialog via CMD 0x05, not wrapped at 26. Remaining entries (help text, constraints, menu options, day names) at 28 chars, 8 lines. |
 | `0x02084000..0x020E3FFF` | 5,824 | Main game dialog | 38 chars, 3 lines (default) | Conversations, events, phone calls, work scenes. Includes CMD-prefix and glyph-start variants of the same messages. Reached by script parser only (no pointer table). |
@@ -553,7 +553,7 @@ wrong data and crash.
 
 | File | ARM9 table addr | Entries | ANCG indices | Content |
 |------|----------------|---------|--------------|---------|
-| `bmp/st1.R00` | `0x020E8CA0` | 3 | 1 | Character creation labels (Hair, Color, Fit, etc.) |
+| `bmp/st1.R00` | `0x020E8CA0` | 3 | 1 | Character creation labels (Hair, Color, Outfit, etc.) |
 | `bmp/st0.R00` | `0x020E40F0` | 26 | 7-25 | Quiz answer buttons (19 labels, 96 tiles each) |
 
 ### st1.R00 chunk layout
@@ -564,9 +564,9 @@ wrong data and crash.
 | 1 | ANCG — 412 OBJ tiles (4bpp) | 13,192 B |
 | 2 | ANCL — 10 palettes (16 colors each) | 328 B |
 
-Label tile ranges in chunk 1: Hair(192), Color(200), Fit(208), Color(216),
+Label tile ranges in chunk 1: Hair(192), Color(200), Outfit(208), Color(216),
 Face(224), Skin(232). Each label is 4×2 tiles (32×16 px). Single-kanji
-labels (Fit/Face/Skin) have transparent borders that are expanded to white
+labels (Outfit/Face/Skin) have transparent borders that are expanded to white
 for English text readability. Palette 3 (blue) is the active palette.
 
 ### st0.R00 chunk layout
@@ -593,7 +593,7 @@ ARM9 decoder at `0x0201DD44`. Wrapper at `0x0201DDDC` (alloc + decompress).
 
 ## Notes
 
-- **Dump format:** for tools that expect `main_ram_4mb.bin`, the file must be **4,194,304** bytes with **offset 0 = VA `0x02000000`** (not a DeSmuME `.sav` with a 0xC6A0 prefix — that path is `src/inspect_ram_address.py`).
+- **Dump format:** for tools that expect `main_ram_4mb.bin`, the file must be **4,194,304** bytes with **offset 0 = VA `0x02000000`** (not a DeSmuME `.sav` with a 0xC6A0 prefix — that path is `src/investigation/inspect_ram_address.py`).
 - Read BPs on `0x021C7xxx` always catch **DMA** (PC in ARM9 BIOS at
 `0x01FF8230`), never the CPU decoder. The DMA reads occur before/during
 VRAM copy, not during LZSS decode.

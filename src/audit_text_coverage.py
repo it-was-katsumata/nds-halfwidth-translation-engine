@@ -30,7 +30,7 @@ TEXT_START, TEXT_END = 0x02065880, 0x020EADF9
 SCRIPT_START = 0x02084380           # dialogue scripts; tables and font data lie below
 # Pointers to Japanese that is meant to stay, or that is not text.
 KEEP = {
-    0x0207798C: "copyright line",
+    0x0207798C: "copyright line", 0x0207CA98: "price digits, drawn by Hook 9",
     0x020E9168: "hiragana keyboard", 0x020E9258: "katakana keyboard",
 }
 
@@ -77,8 +77,9 @@ class Audit:
             return None
         if d.n_out_of_range or d.n_missing > 0.1 * d.n_resolved:
             return None
-        n = sum(0x3040 <= ord(c) <= 0x30FF or 0x4E00 <= ord(c) <= 0x9FFF for c in d.text)
-        return d.text.replace("\n", "/") if n >= 2 else None
+        # one character is enough ("今" is a whole line), but dots and dashes are no text
+        n = sum(0x3040 <= ord(c) <= 0x30FA or 0x4E00 <= ord(c) <= 0x9FFF for c in d.text)
+        return d.text.replace("\n", "/") if n else None
 
     def pointers(self):
         for o in range(0, len(self.arm) - 3, 4):
@@ -92,7 +93,7 @@ class Audit:
                 and (t := self.japanese(v))]
 
     def is_text(self, va):
-        b = self.arm[va - BASE:self.arm.index(0, va - BASE)]
+        b = self.message(va)
         i = 0
         while i < len(b):
             if b[i] in CMD_2BYTE:
@@ -120,15 +121,15 @@ class Audit:
                     elif 0x10 <= op <= 0x16:
                         n = script_op_length(arm, p)
                         if op == 0x16 and n == 10:              # conditional: both sides
-                            todo.append(va + 10 + (arm[p + 8] << 8 | arm[p + 9]))
+                            todo.append(va + 10 + struct.unpack_from(">h", arm, p + 8)[0])
                         elif op == 0x16 and n == 4:             # jump
-                            n += arm[p + 2] << 8 | arm[p + 3]
+                            n += struct.unpack_from(">h", arm, p + 2)[0]    # loops jump back
                         va += n
                     elif not self.is_text(va):
                         break                                   # not a script after all
                     else:
                         yield va, start
-                        va = BASE + arm.index(0, p) + 1
+                        va += len(self.message(va)) + 1
 
     def early_rows(self):
         """Rows at no address the game uses whose text runs into a row at one that it does."""

@@ -1,13 +1,10 @@
-"""Autonomous R00 file translation pipeline.
+"""Look into a bmp/*.R00 file: chunk table, tile counts, pictures of its labels.
 
-Usage: python tools/translate_r00_file.py <filename> [--dump-only]
+Usage: python tools/translate_r00_file.py <filename> [--tile-count N] [--new-tsv]
 
-Steps:
-1. Find ARM9 chunk table
-2. Inventory chunks, find 96-tile ANCG labels
-3. Dump labels as images (8 per page)
-4. Output: translation_data/<name>_labels.tsv (with japanese column filled,
-   english column empty for manual translation or agent fill)
+Writes the labels as pictures (8 per page) to translation_data/r00_tile_dumps/.
+With --new-tsv it also writes an empty translation_data/<name>_labels.tsv to fill
+in; it never overwrites one that exists.
 """
 from __future__ import annotations
 
@@ -175,7 +172,10 @@ def main():
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument("filename", help="e.g., shop.R00")
-    parser.add_argument("--dump-only", action="store_true")
+    parser.add_argument("--new-tsv", action="store_true",
+                        help="Also write an empty label file, if there is none yet.")
+    parser.add_argument("--dump-only", action="store_true",
+                        help="The default now; kept for old command lines.")
     parser.add_argument("--tile-count", type=int, default=96)
     args = parser.parse_args()
 
@@ -215,11 +215,14 @@ def main():
     n_pages = (len(unique) + 7) // 8
     print(f"Dumped {len(unique)} unique labels ({n_pages} pages) to {out_dir}/")
 
-    if args.dump_only:
+    if args.dump_only or not args.new_tsv:
         return 0
 
     # Write empty TSV template
     tsv_path = Path(f"translation_data/{stem}_labels.tsv")
+    if tsv_path.exists():
+        print(f"ERROR: {tsv_path} exists and is left alone")
+        return 1
     with open(tsv_path, "w", encoding="utf-8") as f:
         f.write("index\tjapanese\tenglish\n")
         for li, (chunk_idx, dec) in enumerate(unique):

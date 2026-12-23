@@ -13,7 +13,7 @@ index	japanese	english
 11	映画を観る	Watch Movie
 12	カラオケをする	Do Karaoke
 13	写真をとる	Take Photo
-14	鑑賞する	Appreciate
+14	鑑賞する	View Art
 15	淳子	Junko
 16	ナナ	Nana
 17	ノブ	Nobu
@@ -25,7 +25,7 @@ index	japanese	english
 23	ナオキ	Naoki
 24	ハチ	Hachi
 25	美里	Misato
-26	人について	About Person
+26	人について	About People
 27	仕事について	About Work
 28	ギター	Guitar
 29	キーボード	Keyboard
@@ -44,8 +44,8 @@ index	japanese	english
 42	睡眠	Sleep
 43	外出	Go Out
 44	趣味	Hobby
-45	仕事管理	Jobs
-46	ライブを観る	Watch Live
+45	仕事管理	Job Manager
+46	ライブを観る	Watch Show
 47	練習する	Practice
 48	着替え	Change Clothes
 49	メイク	Makeup
@@ -71,7 +71,7 @@ index	japanese	english
 69	10時間	10 Hours
 70	11時間	11 Hours
 71	12時間	12 Hours
-72	店を出してみる	Try Open Shop
+72	店を出してみる	Open a Stall
 73	お客さんとして参加	Join as Guest
 74	フリマを出る	Leave Market
 75	餃子	Gyoza
@@ -80,15 +80,15 @@ index	japanese	english
 78	チャーハン	Fried Rice
 79	パスタセット	Pasta Set
 80	焼肉定食	Grilled Meat Set
-81	にんにく醤油漬け	Garlic Pickles
-82	ハンバーグセット	Hamburger Set
+81	にんにく醤油漬け	Pickled Garlic
+82	ハンバーグセット	Hamburg Steak Set
 83	ステーキセット	Steak Set
 84	漬物	Pickles
 85	納豆定食	Natto Set
 86	ビール	Beer
 87	牛丼	Beef Bowl
 88	カツ丼	Katsu Bowl
-89	カレー(生たまご付き)	Curry w/ Egg
+89	カレー(生たまご付き)	Curry w/ Raw Egg
 90	お茶	Tea
 91	カフェオレ	Cafe au Lait
 92	シナモン・コーヒー	Cinnamon Coffee

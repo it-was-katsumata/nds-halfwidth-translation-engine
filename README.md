@@ -10,18 +10,22 @@ To use these tools, you must provide your own legally dumped copy of the game. W
 
 ## Demo
 
-Gameplay footage from the patched ROM running on DeSmuME, playing at
+Gameplay footage from the patched ROM running in BizHawk, playing at
 1x (real-time) speed and including the translated tile graphics. Covers
-the intro sequence, dining, work shifts, calendar, job hunting,
-shopping, meeting characters, side jobs, sevens card game, interviews,
-and location info screens.
+the title menus, character creation, the intro, meeting the characters,
+sleeping, shopping, saving, makeup, the Notebook (schedule, jobs,
+character info, items), dining, the Sevens card game and a side job.
 
-The footage is from June 2026 and is older than the Schedule, job, minigame and status
+This footage is from June 2026 and is older than the Schedule, job, minigame and status
 screens listed under step 7.
 
 [Watch the demo on Vimeo](https://vimeo.com/1205638168)
 
 (Also included in-repo: [docs/demo_gameplay.mp4](docs/demo_gameplay.mp4).)
+
+**New (December 2026):** [V1 and V2 side by side](docs/videos/comparison_v1_v2.mp4) and
+[V2 on its own](docs/videos/demo_v2_2026-12-22.mp4). The [video page](docs/videos/README.md) lists
+good moments to look at.
 
 ## Overview
 
@@ -53,14 +57,13 @@ For technical details see:
 | [docs/opcode_table_complete.md](docs/opcode_table_complete.md) | Full parser dispatch table (opcodes 0x00, 0x10-0x16) |
 | [docs/SCREEN_RECIPES.md](docs/SCREEN_RECIPES.md) | **How to get around the game**: map screenshots, where to tap for each location, what each one contains, and routes to harder screens (job interview, shift screen, emails) |
 | [docs/NAVIGATION_GUIDE.md](docs/NAVIGATION_GUIDE.md) | Menus and boot sequence, written for driving BizHawk from scripts |
-| [docs/HANDOFF.md](docs/HANDOFF.md) | Working notes: what was done last, what is open |
 
 ## Requirements
 
-- Python 3.10+
-- `ndspy`, `Pillow`, `keystone-engine` (`pip install -r requirements.txt`)
+- Python 3.11
+- `pip install -r requirements.txt` (`ndspy`, `Pillow`, `numpy`, `keystone-engine`; `unicorn` for the hook tests)
 - Step 7 draws with Arial, Arial Bold, Arial Narrow Bold, Verdana Bold and
-  Verdana Bold Italic. They are found in the usual system font folders; set
+  Verdana Bold Italic, and Segoe UI Symbol for the ★ on six job buttons. They are found in the usual system font folders; set
   `NANA_FONT_DIR` to point at your own copies
 - Your own legally dumped ROM at `roms/YNAJA4_00.nds`
 
@@ -72,13 +75,15 @@ For technical details see:
 python src/populate_script_text.py
 ```
 
-**Input:** `roms/YNAJA4_00.nds` + `translation_data/script_map.tsv` (6,037 text entries)
+**Input:** `roms/YNAJA4_00.nds` + `translation_data/script_map.tsv` (6,021 text entries)
 **Output:** `translation_data/translated_script.tsv` with the `decoded` column filled from ROM
 
 If `translated_script.tsv` already exists, existing `english`
-translations are preserved — only the `decoded` column is regenerated.
+translations are preserved — only the `decoded` column is regenerated. The previous
+file is kept as `translated_script.tsv.bak`. If a translated line has an address that is
+not in the script map, the step stops and lists it instead of dropping it.
 
-**Starter lines.** Most of the script is yours to translate freely, but 1,354 of the 6,037 lines
+**Starter lines.** Most of the script is yours to translate freely, but 1,384 of the 6,021 lines
 break something when they are off, so the step fills in our English for them
 (`translation_data/starter_lines.tsv`):
 
@@ -87,7 +92,7 @@ break something when they are off, so the step fills in our English for them
 | `name` | 130 | Characters, places, jobs, weekdays: the game reuses them all over |
 | `layout` | 274 | Map info, Schedule, shop prices, pop-up warnings: small boxes with fixed line breaks |
 | `item` | 137 | Gift hints, "Sold ...", "Got ...", "New job added": must match the English buttons |
-| `value` | 689 | The game inserts a name or number while it runs |
+| `value` | 719 | The game inserts a name or number while it runs |
 | `email` | 91 | `FROM:` / `SUBJ:` layout, checked by the build |
 | `intro` | 33 | The opening scenes, so there is something to play from the start |
 
@@ -111,6 +116,7 @@ preserved exactly in the English translation:
 | `[TIME]` | Time value | `Let's practice guitar for [TIME] hours.` |
 | `[DAYS]` | Day count | `In [DAYS] days at [TIME]...` |
 | `[COST]` | Cost amount | `Rent....[COST] yen` |
+| `[PARTNER]` | The character who likes the player most (endings) | see the `decoded` column |
 | `[VAL]` | General number | `I placed [VAL], but it was fun!` |
 
 The `decoded` column shows where they go: `[NAME]` for a name or job, `[VAL]` for any number. In
@@ -165,11 +171,14 @@ for its game screen:
 | Job listings / help | 28 chars | 8 |
 | Memo (bottom screen) | 32 chars | 8 |
 | Narration / emails | 34 chars | 9 |
+| Staff credits | 40 chars, line breaks kept | 12 |
 | Location info (bubble) | 16 chars | 6 |
 | Shift screen warnings | 20 chars | 2 |
+| Name entry prompts | 18 chars | 1 |
 | Location names | preserved | — |
 
-Truncation warnings are printed for any entry that exceeds its max lines.
+The step stops when an entry needs more lines than its screen has, or when a single
+word is wider than its screen.
 
 ### Step 4: Build text bank and remap
 
@@ -181,7 +190,9 @@ Each placeholder is bound to a JP CMD of its type (`[NAME]` → name/job
 CMD, number placeholders → number CMD). If a placeholder has no matching
 CMD, or the JP has a name/number the English never uses, the step stops
 and writes the rows to `translation_data/relocate_cmd_report.tsv`. Fix the
-translation or allowlist the row (see Step 2b); `--warn-only` builds anyway.
+translation or allowlist the row (see Step 2b); `--warn-only` builds anyway. It also
+stops when a name or number would be printed in front of an English sentence that
+does not use it, and when a character is missing from the game's font.
 `--out-dir DIR` writes every output somewhere else (handy for diffing).
 
 **Input:** `roms/YNAJA4_00.nds`, `docs/user_encoding.tsv`, `translation_data/translated_wrapped.tsv`, `translation_data/script_map.tsv`
@@ -205,8 +216,8 @@ python src/build_boot_hook.py
 ```
 
 **Input:** `translation_data/script_en.bin`, `script_msg_remap.bin`
-**Output:** `translation_data/boot_hook.bin`, plus the 4-byte `B hook` words
-(`*_replacement.bin`) that step 6 plants
+**Output:** `translation_data/boot_hook.bin`. Step 6 plants the branches to the hooks; all
+hook addresses are in `src/patch_layout.py`
 
 Rerun this step whenever step 4 ran: the hook holds the two file sizes, and
 steps 6 and 8 refuse a hook built for other files. Hooks 1-4 share one loader
@@ -233,8 +244,8 @@ name goes through unchanged. Test offline with
 **Hooks 7-10: dates and prices.** Hook 7 (`0x023C1100`) draws the Schedule tab
 and Hook 8 (`0x023C1300`) the first line of the top-screen date box; step 7
 fills in their artwork. Hook 9 (`0x023C15A0`) writes " yen" in the item price
-bubble. Hook 10 (`0x023C4C00`) places the profile page's date; test it offline with
-`python src/test_profile_date_hook.py`. Details are in [docs/ram_map.md](docs/ram_map.md).
+bubble. Hook 10 (`0x023C4C00`) places the profile page's date. Test them offline with
+`python src/test_date_price_hooks.py` and `python src/test_profile_date_hook.py`. Details are in [docs/ram_map.md](docs/ram_map.md).
 
 ### Step 6: Patch ROM
 
@@ -248,6 +259,11 @@ python src/build_patched_rom.py
 This step also ends the game's heap at the text bank (`0x02300000`), so the
 game can never allocate over the patch. The RAM layout is in
 `src/patch_layout.py`.
+
+It also fixes one bug of the original game: in the Sales Pitch minigame, two of
+the three speeches were followed by questions about another speech. Each now
+gets its own questions (two pointers, `SALES_PITCH_LISTS`). The Japanese game
+behaves the same way, so this is a fix, not a translation.
 
 ### Step 7: Bake in translated graphics (buttons + top-screen tiles)
 
@@ -272,10 +288,11 @@ table. For every element the script decompresses the original Japanese
 tiles, erases the JP text (palette-matched fill, or cross-page background
 reconstruction for full-screen art), redraws the English in the game's own
 palette indices, recompresses, and rewrites the ARM9 chunk-table offsets so
-the game can find the new data. It also applies a few fixed-width ARM9
-string replacements (Wage, Money, …).
+the game can find the new data.
 
-Running this step again on its own output gives the same ROM.
+Running this step again on its own output gives the same ROM. It stops when a label is
+missing, empty or too long for its button. `--skip NAME ...` leaves groups of pictures
+out; `--help` lists the names.
 
 Coverage spans ~30 R00 files. Highlights:
 
@@ -286,13 +303,14 @@ Coverage spans ~30 R00 files. Highlights:
 | Notebook | tab labels, PAGE, Back, and the 9 full-screen **Character-Info bio pages** (top screen) |
 | World & menus | location buttons, shop items, job listings, map names, fashion menu, schedule + calendar buttons |
 | Dialogue | 577 choice buttons + L/R HUD labels |
-| Minigames | Sevens (Pass/OK/Continue/Quit, Left/Pass counter plate, 12 opponent name plates), interview, card game, result cards (SUCCESS / GAME OVER / TIME'S UP), topic & ending banners |
+| Minigames | Sevens (Pass/OK/Continue/Quit, Left/Pass counter plate, 12 opponent name plates), interview, card game, result cards (WELL DONE / GAME OVER / YOUR TIME IS UP!), topic & ending banners |
 | Minigame intros | the 20 rules pages and 20 title cards |
 | Dates and money | top-screen date box, Schedule header, tab, weekdays and Today button, shop and flea-market money bar |
 | Jobs | the 58 ad cards on the Find Work screen, and the work shift screen (labels, units, weekdays) |
 | Status & makeup | the ten skill ratings, the Makeup panel headings, the Hair & Makeup meter |
 
-The full per-file ledger is in [docs/r00_audit_ledger.md](docs/r00_audit_ledger.md).
+The English is in `translation_data/*_labels.tsv`. How the files were worked through is
+recorded in [docs/r00_audit_ledger.md](docs/r00_audit_ledger.md) (May and June 2026).
 
 ### Step 8: Verify
 
@@ -300,7 +318,10 @@ The full per-file ledger is in [docs/r00_audit_ledger.md](docs/r00_audit_ledger.
 python src/verify_patched_rom.py
 ```
 
-Runs the static checks (48 at the time of writing). Exit 0 on success.
+Runs the static checks: the hooks and their branches, the text files, every patched
+pointer, every redrawn picture (it must unpack and lie inside its file), and that no
+other file changed. Exit 0 on success. `--graphics` also runs step 7 again and requires
+the same ROM (about a minute and a half).
 
 For live in-game introspection (reading VRAM/OAM/IO during a specific
 scene, sampling tile layouts, screenshotting a patched render), use BizHawk
@@ -359,40 +380,48 @@ text-only patch to the full English build. It covers two kinds of asset:
   backdrop.
 
 So the full build is steps 1–6 (text engine) followed by step 7 (graphics).
-See Step 7 above for the coverage table and
-[docs/r00_audit_ledger.md](docs/r00_audit_ledger.md) for the per-file ledger.
+See Step 7 above for the coverage table.
 
 ## Coverage and known gaps
 
 This section describes a finished translation. The repository ships all of the
-English artwork and 1,354 of the 6,037 text lines; the rest is up to you.
+English artwork and 1,384 of the 6,021 text lines; the rest is up to you.
 
 - **Text:** the data files cover every line the game can ask for, as far as a
   walk through all stored pointers and dialogue scripts can tell (step 4b). Text
   that the game assembles in some other way would not show up there.
 - **Artwork:** all the Japanese found so far is translated, apart from the list below. The
-  main paths were played, not every branch. Not seen in game yet: most jobs' work trials,
-  including the Proofreading word cards.
+  main paths were played, not every branch.
 
 Left Japanese by choice:
 
-- the interview round headers (第N回) and the faint 第N問 on three minigame title cards
-- the title cards of shop items (the buttons below them are English)
 - the copyright line and the kana keyboards
+- the staff names in the ending credits (the band line-up after them is in English)
+- print that is part of a drawing: shop signs and posters in the backgrounds, the covers
+  of a few items (a manga, a sake bottle, two tickets), and the body text of the Album's
+  magazine pages, which is too small to be real letters
+- two faint lines at the top of Album picture 13, which cannot be read
+- the small vertical headline of Album picture 12, the あ of the MESSAGE icon in Options,
+  and ナナ under the title logo, which is part of the logo
 
-Known leftovers from the June 2026 artwork audit, not looked at since: the
-notebook's vertical column labels and a bonus strip in the minigame results.
+Changed from the original game: the Sales Pitch quiz asks about the speech you just heard
+(see step 6).
 
 See [docs/ram_map.md](docs/ram_map.md) for the R00 format and ARM9 chunk
-tables, and [docs/r00_audit_ledger.md](docs/r00_audit_ledger.md) for the
-status of every graphics group.
+tables.
 
-## Hardware testing
+## Where it was tested
 
-Builds up to June 2026 were tested on a Nintendo 3DS using TWiLight Menu++
-with the settings below. The changes since then (the heap limit, hooks 5-9 and
-the newer artwork) have been tested in BizHawk and offline, **not yet on
-hardware**.
+| Build | Emulators | Nintendo 3DS (TWiLight Menu++) |
+|-------|-----------|--------------------------------|
+| V1, up to June 2026 | BizHawk, DeSmuME | Yes, with the settings below |
+| V2, December 2026 | BizHawk (melonDS core), DeSmuME | **Not yet** |
+
+V2 adds the heap limit, hooks 5-10 and the newer artwork, so the hardware results below
+do not cover it. It also passes the checks of step 8 and the offline hook tests. If you try
+it on a real console, please open an issue with what you find.
+
+### Hardware results for V1
 
 **Maximum constraint** (proves logic under hardware bottleneck):
 VRAM Mode: Original, CPU Speed: NTR (67 MHz), Card Read DMA: Off.

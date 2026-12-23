@@ -17,7 +17,7 @@ from pathlib import Path
 
 # Location-info bubble VAs — Ghidra-verified from ROM pointer tables.
 # These entries render inside the narrow location-info bubble (FUN_02027120)
-# and must be wrapped at 15 halfwidth chars.
+# and must be wrapped at 16 halfwidth chars.
 #
 # Source: struct at 0x02066700 (34 entries x 0x14, pointer at +0x0C)
 #         + status label table at 0x02066158 (8 entries x 4B pointer)
@@ -88,14 +88,21 @@ JOB_SCHEDULE_VAS: frozenset[str] = frozenset({
 QUESTION_RANGE  = (0x020E4000, 0x020E5000)  # multiple-choice bubbles
 LOCATION_RANGE  = (0x02066000, 0x02067000)  # location names / data
 NARRATION_RANGE = (0x02074A00, 0x02079500)  # narration + emails
+# Staff credits and the band line-up at the end. Every message is one page of 12 rows
+# that scrolls by; the line breaks are the layout (one name per row).
+CREDITS_RANGE   = (0x020774A8, 0x02077C20)
+STAFF_NAMES_RANGE = (0x020774A8, 0x02077A1C)  # its staff pages: left Japanese by choice
 ITEM_DESC_RANGE = (0x0207CA00, 0x0207EF00)  # shop / inventory descriptions
 MEMO_RANGE      = (0x0207EF00, 0x02080000)  # bottom-screen memo / character info
 SCHEDULE_RANGE  = (0x02080000, 0x02081000)  # character / band / fixed events
 # Warnings in the small pop-up of the work shift screen (pointer table 0x02081870,
-# drawn by FUN_0203d624): two lines of 21 letters. Each has a second row 2 bytes on.
+# drawn by FUN_0203d624): two lines of 20 letters. Each has a second row 2 bytes on.
 SHIFT_WARNING_VAS: frozenset[int] = frozenset(
     va + d for d in (0, 2)
     for va in (0x020833CC, 0x020835C4, 0x02083438, 0x0208360C, 0x020835E8, 0x02083708))
+# The speech bubble of the name-entry screen (pointer table 0x020E8F3C, drawn by
+# FUN_02050cd4): one line of 18 letters, seen in game; the 19th is cut off.
+NAME_PROMPT_VAS: frozenset[int] = frozenset({0x020E913C, 0x020E9148, 0x020E9158})
 JOB_HELP_RANGE  = (0x02083000, 0x02084000)  # job help, constraints, menu options
 SHOP_ORDER_RANGE = (0x020DE480, 0x020DEC40)  # '所持金 円 / < item...price円 >' order prompts
 # First line of every shop order prompt (所持金 [value] 円); relocate_script builds the
@@ -110,7 +117,9 @@ SCREEN_LAYOUT: dict[str, tuple[int, int, bool]] = {
     "location_bubble": (16,  6, True),
     "schedule":        (26,  3, True),
     "narration":       (34,  9, False),
+    "credits":         (40, 12, True),
     "shift_warning":   (20,  2, True),
+    "name_prompt":     (18,  1, False),
     "job_help":        (28,  8, False),
     "item_desc":       (14,  6, False),
     "memo":            (32,  8, False),
@@ -132,10 +141,14 @@ def screen_kind(va: int) -> str:
         return "location"
     if _in(va, SCHEDULE_RANGE) or va_str in JOB_SCHEDULE_VAS:
         return "schedule"
+    if _in(va, CREDITS_RANGE):
+        return "credits"
     if _in(va, NARRATION_RANGE):
         return "narration"
     if va in SHIFT_WARNING_VAS:
         return "shift_warning"
+    if va in NAME_PROMPT_VAS:
+        return "name_prompt"
     if _in(va, JOB_HELP_RANGE):
         return "job_help"
     if _in(va, ITEM_DESC_RANGE):
@@ -152,15 +165,17 @@ def screen_kind(va: int) -> str:
 # Value CMDs, per Translate_Script_To_TileIndices (0x02029CB4):
 #   0x01 XX  character / player name     0x05 XX  job name (Job_Text_Lookup)
 #   0x02 XX  number, JP digit tiles      0x03 XX  number, sprintf on page 0x90
+#   0x06     the character who likes the player most (one byte; endings only)
 # 0x04 / 0x09 / 0x0B XX are copied through verbatim (layout / formatting) and
 # never stand in for a placeholder.
 TEXT_CMDS   = frozenset({0x01, 0x05})
 NUMBER_CMDS = frozenset({0x02, 0x03})
-VALUE_CMDS  = TEXT_CMDS | NUMBER_CMDS
+PARTNER_CMDS = frozenset({0x06})
+VALUE_CMDS  = TEXT_CMDS | NUMBER_CMDS | PARTNER_CMDS
 
 # Placeholder -> the CMD bytes it may bind to.
 PLACEHOLDER_CMDS: dict[str, frozenset[int]] = {
-    "[NAME]": TEXT_CMDS, "[STR]": TEXT_CMDS,
+    "[NAME]": TEXT_CMDS, "[STR]": TEXT_CMDS, "[PARTNER]": PARTNER_CMDS,
     "[TIME]": NUMBER_CMDS, "[DAYS]": NUMBER_CMDS, "[MONEY]": NUMBER_CMDS,
     "[PRICE]": NUMBER_CMDS, "[INCOME]": NUMBER_CMDS, "[PAYMENT]": NUMBER_CMDS,
     "[COUNT]": NUMBER_CMDS, "[HOUR]": NUMBER_CMDS, "[MIN]": NUMBER_CMDS,
@@ -171,13 +186,23 @@ PLACEHOLDER_CMDS: dict[str, frozenset[int]] = {
 # [NAME] is usually the player's name. It is typed in full-width letters, but
 # Hook 5 (build_boot_hook.py) prints it with the half-width cells, so it takes
 # at most 8 columns (the game copies at most 16 bytes = 8 letters); character
-# names are shorter. Job names bound through CMD 05 can be longer than this.
+# names are shorter. A [NAME] with a letter right after it ("[NAME]shift") is a job
+# name, which brings its own space and takes up to JOB_NAME_WIDTH columns.
+JOB_NAME_WIDTH = 26
 PLACEHOLDER_WIDTH: dict[str, int] = {
-    "[NAME]": 8, "[STR]": 8,
+    "[NAME]": 8, "[STR]": 8, "[PARTNER]": 9,
     "[MONEY]": 6, "[PRICE]": 6, "[INCOME]": 6, "[PAYMENT]": 6, "[COST]": 6,
     "[TIME]": 3, "[DAYS]": 3, "[COUNT]": 3, "[HOUR]": 3, "[MIN]": 3, "[VAL]": 3,
 }
 assert set(PLACEHOLDER_WIDTH) == set(PLACEHOLDER_CMDS)
+
+# Symbols drawn from the full-width font: two columns each.
+WIDE_CHARS = frozenset("♥♪☆★◎◇•\u3000")
+
+
+def columns(text: str) -> int:
+    """Columns a line without placeholders takes on screen."""
+    return len(text) + sum(c in WIDE_CHARS for c in text)
 
 
 # ---------------------------------------------------------------------------
@@ -193,7 +218,7 @@ CHECK_CODES = (
     # lint_translations.py
     "unknown_token", "truncated", "placeholder_adjacent",
     # relocate_script.py CMD binding
-    "cmd_type_mismatch", "cmd_missing", "cmd_dropped",
+    "cmd_type_mismatch", "cmd_missing", "cmd_dropped", "cmd_stray",
 )
 
 
