@@ -410,12 +410,18 @@ Changed from the original game: the Sales Pitch quiz asks about the speech you j
 See [docs/ram_map.md](docs/ram_map.md) for the R00 format and ARM9 chunk
 tables.
 
-## Hardware testing
+## Where it was tested
 
-Builds up to June 2026 were tested on a Nintendo 3DS using TWiLight Menu++
-with the settings below. The changes since then (the heap limit, hooks 5-10 and
-the newer artwork) have been tested in BizHawk and offline, **not yet on
-hardware**.
+| Build | Emulators | Nintendo 3DS (TWiLight Menu++) |
+|-------|-----------|--------------------------------|
+| V1, up to June 2026 | BizHawk, DeSmuME | Yes, with the settings below |
+| V2, December 2026 | BizHawk (melonDS core), DeSmuME | **Not yet** |
+
+V2 adds the heap limit, hooks 5-10 and the newer artwork, so the hardware results below
+do not cover it. It also passes the checks of step 8 and the offline hook tests. If you try
+it on a real console, please open an issue with what you find.
+
+### Hardware results for V1
 
 **Maximum constraint** (proves logic under hardware bottleneck):
 VRAM Mode: Original, CPU Speed: NTR (67 MHz), Card Read DMA: Off.

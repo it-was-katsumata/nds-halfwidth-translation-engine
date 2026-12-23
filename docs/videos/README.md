@@ -22,7 +22,10 @@ Both sides play the same scenes in step, so you can pause at any of these times 
 
 ## About the recordings
 
+- Both videos were recorded in BizHawk, an emulator, not on a console. V1 was also tested on a Nintendo
+  3DS; V2 has **not been tested on hardware yet**. See
+  [Where it was tested](../../README.md#where-it-was-tested).
 - V2 repeats the V1 playthrough from start to finish, with the same choices at the same times. It is one
-  unbroken recording, made in BizHawk by replaying scripted touches.
+  unbroken recording, made by replaying scripted touches.
 - The cards and opponents in Sevens are random, so that game plays out differently on each side.
 - The comparison plays the sound of V2.
