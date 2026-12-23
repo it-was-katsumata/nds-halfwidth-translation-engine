@@ -33,7 +33,7 @@ real DS address space (VRAM/OAM/IO at `0x04xxxxxx`/`0x06xxxxxx`/
 User captured DeSmuME save slot 1 (`StateSlots/YNAJA4_00.ds1`) with the
 system menu visible on the bottom screen. py-desmume loads that state
 via `emu.savestate.load_file()`, then `emu.memory.unsigned[addr]` reads
-any DS memory region. Dump script: [pydesmume_dump_sysmenu.py](../tools/pydesmume_dump_sysmenu.py).
+any DS memory region. The dump script is not in the repository.
 
 Key registers at the moment of capture:
 
@@ -161,9 +161,8 @@ Quit Game's left edge is intentionally inside the door icon's nominal
 x-extent so the leftmost stroke of `ゲ` (which overlaps the icon by a
 few pixels) gets fully cleared. Back uses a lower y-range because the
 original `戻る` sits in the bottom half of the button rather than
-center. Auto-detection script:
-[tools/detect_jp_bbox.py](../tools/detect_jp_bbox.py); palette-coded
-canvas visualisations: [tools/visualize_palette_indices.py](../tools/visualize_palette_indices.py).
+center. The scripts that detected
+these boxes and drew the palette-coded canvases are not in the repository.
 
 ## Verification workflow
 

@@ -10,13 +10,13 @@ To use these tools, you must provide your own legally dumped copy of the game. W
 
 ## Demo
 
-Gameplay footage from the patched ROM running on DeSmuME, playing at
+Gameplay footage from the patched ROM running in BizHawk, playing at
 1x (real-time) speed and including the translated tile graphics. Covers
-the intro sequence, dining, work shifts, calendar, job hunting,
-shopping, meeting characters, side jobs, sevens card game, interviews,
-and location info screens.
+the title menus, character creation, the intro, meeting the characters,
+sleeping, shopping, saving, makeup, the Notebook (schedule, jobs,
+character info, items), dining, the Sevens card game and a side job.
 
-The footage is from June 2026 and is older than the Schedule, job, minigame and status
+This footage is from June 2026 and is older than the Schedule, job, minigame and status
 screens listed under step 7.
 
 [Watch the demo on Vimeo](https://vimeo.com/1205638168)

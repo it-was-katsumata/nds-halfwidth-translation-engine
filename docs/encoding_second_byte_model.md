@@ -8,7 +8,7 @@
 
 - Two-byte keys: first `0x90`..`0x9F` (16 pages), second `0x00`..`0xFF` = **4096** pairs
 (`translation_data/encoding_full_coverage.tsv` — local-only artifact, regenerate via `python src/regen_encoding_pipeline.py`).
-- **1BPP RAM grid** ([`src/extract_1bpp_font_sheet.py`](../src/extract_1bpp_font_sheet.py) @ `0x0206A276`): **128** cells per page
+- **1BPP RAM grid** ([`src/investigation/extract_1bpp_font_sheet.py`](../src/investigation/extract_1bpp_font_sheet.py) @ `0x0206A276`): **128** cells per page
   in the classic layout: second byte **`0x10`..`0x8F`** only. That is **2048** pairs
 (16×128) with a direct `idx_1bpp_2560` column; the other **2048** pairs (second
 byte `0x00`..`0x0F` or `0x90`..`0xFF`) have **no** 1BPP index in the 32×80 sheet

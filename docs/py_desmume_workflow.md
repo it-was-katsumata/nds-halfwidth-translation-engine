@@ -93,9 +93,8 @@ scene-specific BG/OBJ work:
    numbered slot. The state file lives at
    `E:/Emulators/desmume-0.9.13-win64/StateSlots/<ROM>.ds1`.
 2. Copy that file into `roms/<ROM>.ds1`.
-3. Run [tools/pydesmume_dump_sysmenu.py](../tools/pydesmume_dump_sysmenu.py)
-   (adapt as needed — it's a template, not specific to the sysmenu).
-   It dumps:
+3. Dump the state with a py-desmume script (the author's is not in the
+   repository). Useful things to dump:
    - DISPCNT_A/B, VRAMCNT_A..I, POWCNT1
    - For each enabled BG: CNT register + 24×32 tilemap (raw u16
      entries and 10-bit tile index masks)
@@ -103,8 +102,7 @@ scene-specific BG/OBJ work:
    - SUB and MAIN OBJ VRAM (first 128 KB each)
    - SUB and MAIN BG VRAM (128 KB)
    - palette RAM (1 KB BG + 512 B OBJ for each engine)
-4. Parse the OAM with [tools/parse_main_oam.py](../tools/parse_main_oam.py)
-   `main|sub` to get a printed `# Y X tile WxH pri pal` table.
+4. Parse the OAM into a `# Y X tile WxH pri pal` table.
 
 ## Verifying patched tiles
 
